@@ -1,0 +1,194 @@
+import { Layout } from "@/components/layout";
+import { 
+  useGetStatsSummary, 
+  getGetStatsSummaryQueryKey,
+  useGetTagBreakdown,
+  getGetTagBreakdownQueryKey
+} from "@workspace/api-client-react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Flame, BrainCircuit, Library, CheckCircle2, Target } from "lucide-react";
+import { Link } from "wouter";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { format } from "date-fns";
+
+export default function Dashboard() {
+  const { data: stats, isLoading: statsLoading } = useGetStatsSummary({
+    query: { queryKey: getGetStatsSummaryQueryKey() }
+  });
+  
+  const { data: tags, isLoading: tagsLoading } = useGetTagBreakdown({
+    query: { queryKey: getGetTagBreakdownQueryKey() }
+  });
+
+  return (
+    <Layout>
+      <div className="space-y-8 animate-in fade-in duration-500">
+        <header className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div>
+            <h1 className="text-4xl font-bold tracking-tight text-foreground">Dashboard</h1>
+            <p className="text-muted-foreground mt-2 text-lg">Your linguistic command center.</p>
+          </div>
+          <Link href="/practice">
+            <Button size="lg" className="w-full md:w-auto font-semibold shadow-sm hover:shadow-md transition-shadow">
+              <BrainCircuit className="mr-2 h-5 w-5" />
+              Start Practice
+            </Button>
+          </Link>
+        </header>
+
+        {statsLoading ? (
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            {[1,2,3,4].map(i => <Skeleton key={i} className="h-32 rounded-xl" />)}
+          </div>
+        ) : stats ? (
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <Card className="border-l-4 border-l-primary shadow-sm">
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">Due Today</CardTitle>
+                <Target className="h-4 w-4 text-primary" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-3xl font-bold text-foreground">{stats.dueToday}</div>
+                <p className="text-xs text-muted-foreground mt-1">cards waiting for review</p>
+              </CardContent>
+            </Card>
+
+            <Card className="border-l-4 border-l-orange-500 shadow-sm">
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">Streak</CardTitle>
+                <Flame className="h-4 w-4 text-orange-500" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-3xl font-bold text-foreground">{stats.streakDays}</div>
+                <p className="text-xs text-muted-foreground mt-1">consecutive days</p>
+              </CardContent>
+            </Card>
+
+            <Card className="border-l-4 border-l-emerald-500 shadow-sm">
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">Accuracy</CardTitle>
+                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-3xl font-bold text-foreground">
+                  {stats.accuracy !== undefined ? Math.round(stats.accuracy) : 0}%
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">all-time retention</p>
+              </CardContent>
+            </Card>
+
+            <Card className="border-l-4 border-l-blue-500 shadow-sm">
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">Collection</CardTitle>
+                <Library className="h-4 w-4 text-blue-500" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-3xl font-bold text-foreground">{stats.totalQuestions}</div>
+                <p className="text-xs text-muted-foreground mt-1">total questions</p>
+              </CardContent>
+            </Card>
+          </div>
+        ) : null}
+
+        <div className="grid gap-6 md:grid-cols-2">
+          <Card className="shadow-sm">
+            <CardHeader>
+              <CardTitle>Learning Progress</CardTitle>
+              <CardDescription>How well you know your collection</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {statsLoading ? (
+                <div className="space-y-4"><Skeleton className="h-4 w-full"/><Skeleton className="h-4 w-3/4"/></div>
+              ) : stats ? (
+                <div className="space-y-6">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="font-medium text-foreground">Mastered ({stats.masteredCount})</span>
+                      <span className="text-muted-foreground">{stats.totalQuestions > 0 ? Math.round((stats.masteredCount / stats.totalQuestions) * 100) : 0}%</span>
+                    </div>
+                    <Progress value={stats.totalQuestions > 0 ? (stats.masteredCount / stats.totalQuestions) * 100 : 0} className="h-2 [&>div]:bg-emerald-500" />
+                  </div>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="font-medium text-foreground">Learning ({stats.learningCount})</span>
+                      <span className="text-muted-foreground">{stats.totalQuestions > 0 ? Math.round((stats.learningCount / stats.totalQuestions) * 100) : 0}%</span>
+                    </div>
+                    <Progress value={stats.totalQuestions > 0 ? (stats.learningCount / stats.totalQuestions) * 100 : 0} className="h-2 [&>div]:bg-blue-500" />
+                  </div>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="font-medium text-foreground">New ({stats.newCount})</span>
+                      <span className="text-muted-foreground">{stats.totalQuestions > 0 ? Math.round((stats.newCount / stats.totalQuestions) * 100) : 0}%</span>
+                    </div>
+                    <Progress value={stats.totalQuestions > 0 ? (stats.newCount / stats.totalQuestions) * 100 : 0} className="h-2 [&>div]:bg-slate-300" />
+                  </div>
+                </div>
+              ) : null}
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-sm">
+            <CardHeader>
+              <CardTitle>Tag Breakdown</CardTitle>
+              <CardDescription>Performance across categories</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {tagsLoading ? (
+                <div className="space-y-3">
+                  <Skeleton className="h-8 w-full"/><Skeleton className="h-8 w-full"/>
+                </div>
+              ) : tags && tags.length > 0 ? (
+                <div className="space-y-4">
+                  {tags.map((tag) => (
+                    <div key={tag.tag} className="flex items-center justify-between p-3 rounded-lg bg-secondary/50 border border-secondary">
+                      <div className="flex items-center gap-3">
+                        <Badge variant="outline" className="bg-background">{tag.tag}</Badge>
+                        <span className="text-sm text-muted-foreground">{tag.total} items</span>
+                      </div>
+                      <div className="text-sm font-medium">
+                        {Math.round(tag.accuracy)}% acc
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-8 text-muted-foreground text-sm bg-secondary/30 rounded-lg border border-dashed border-border">
+                  No tags added to questions yet.
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {stats?.recentSessions && stats.recentSessions.length > 0 && (
+          <Card className="shadow-sm">
+            <CardHeader>
+              <CardTitle>Recent Sessions</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                {stats.recentSessions.map(session => (
+                  <div key={session.id} className="flex items-center justify-between p-4 rounded-lg border border-border bg-card">
+                    <div>
+                      <div className="font-medium text-foreground">{format(new Date(session.startedAt), 'MMM d, h:mm a')}</div>
+                      <div className="text-sm text-muted-foreground">{session.cardsReviewed} cards reviewed</div>
+                    </div>
+                    <div className="text-right">
+                      <div className="font-bold text-primary">
+                        {session.cardsReviewed > 0 ? Math.round((session.correctCount / session.cardsReviewed) * 100) : 0}%
+                      </div>
+                      <div className="text-xs text-muted-foreground">score</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    </Layout>
+  );
+}

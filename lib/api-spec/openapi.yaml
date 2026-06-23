@@ -3,20 +3,26 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Conlang Practice App API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: questions
+    description: Question management
+  - name: practice
+    description: Practice sessions and SRS
+  - name: stats
+    description: Progress and statistics
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +30,218 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /questions:
+    get:
+      operationId: listQuestions
+      tags: [questions]
+      summary: List all questions
+      parameters:
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [multiple_choice, cloze, type_answer, connect]
+        - name: tag
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of questions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Question"
+    post:
+      operationId: createQuestion
+      tags: [questions]
+      summary: Create a new question
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuestionInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Question"
+
+  /questions/{id}:
+    get:
+      operationId: getQuestion
+      tags: [questions]
+      summary: Get a question by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Question
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Question"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateQuestion
+      tags: [questions]
+      summary: Update a question
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuestionUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Question"
+    delete:
+      operationId: deleteQuestion
+      tags: [questions]
+      summary: Delete a question
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /practice/due:
+    get:
+      operationId: getDueCards
+      tags: [practice]
+      summary: Get cards due for review (SRS)
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Cards due for review
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CardWithProgress"
+
+  /practice/review:
+    post:
+      operationId: submitReview
+      tags: [practice]
+      summary: Submit a review result for a card
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewInput"
+      responses:
+        "200":
+          description: Updated card progress
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardProgress"
+
+  /practice/session:
+    post:
+      operationId: startSession
+      tags: [practice]
+      summary: Start a new practice session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SessionInput"
+      responses:
+        "201":
+          description: Session started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeSession"
+
+  /practice/session/{id}/complete:
+    patch:
+      operationId: completeSession
+      tags: [practice]
+      summary: Complete a practice session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SessionComplete"
+      responses:
+        "200":
+          description: Session completed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeSession"
+
+  /stats/summary:
+    get:
+      operationId: getStatsSummary
+      tags: [stats]
+      summary: Get overall practice stats and progress summary
+      responses:
+        "200":
+          description: Stats summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatsSummary"
+
+  /stats/tags:
+    get:
+      operationId: getTagBreakdown
+      tags: [stats]
+      summary: Get performance breakdown by tag
+      responses:
+        "200":
+          description: Tag breakdown
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TagStat"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +252,184 @@ components:
       required:
         - status
 
+    Question:
+      type: object
+      required: [id, type, prompt, content, tags, createdAt]
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum: [multiple_choice, cloze, type_answer, connect]
+        prompt:
+          type: string
+          description: The question prompt shown to the user
+        content:
+          description: Type-specific question data (options, pairs, etc.)
+          type: object
+          additionalProperties: true
+        tags:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        progress:
+          $ref: "#/components/schemas/CardProgress"
+
+    QuestionInput:
+      type: object
+      required: [type, prompt, content]
+      properties:
+        type:
+          type: string
+          enum: [multiple_choice, cloze, type_answer, connect]
+        prompt:
+          type: string
+          minLength: 1
+        content:
+          type: object
+          additionalProperties: true
+        tags:
+          type: array
+          items:
+            type: string
+          default: []
+
+    QuestionUpdate:
+      type: object
+      properties:
+        prompt:
+          type: string
+          minLength: 1
+        content:
+          type: object
+          additionalProperties: true
+        tags:
+          type: array
+          items:
+            type: string
+
+    CardProgress:
+      type: object
+      required: [id, questionId, interval, easeFactor, reviewCount, nextReview]
+      properties:
+        id:
+          type: integer
+        questionId:
+          type: integer
+        interval:
+          type: integer
+          description: Days until next review
+        easeFactor:
+          type: number
+          description: SM-2 ease factor
+        reviewCount:
+          type: integer
+        correctCount:
+          type: integer
+        nextReview:
+          type: string
+          format: date-time
+        lastReviewed:
+          type: ["string", "null"]
+          format: date-time
+
+    CardWithProgress:
+      type: object
+      required: [question, progress]
+      properties:
+        question:
+          $ref: "#/components/schemas/Question"
+        progress:
+          $ref: "#/components/schemas/CardProgress"
+
+    ReviewInput:
+      type: object
+      required: [questionId, quality]
+      properties:
+        questionId:
+          type: integer
+        quality:
+          type: integer
+          minimum: 0
+          maximum: 5
+          description: "SM-2 quality: 0=blackout, 1=wrong, 2=wrong but recognized, 3=correct difficult, 4=correct, 5=perfect"
+        sessionId:
+          type: ["integer", "null"]
+
+    PracticeSession:
+      type: object
+      required: [id, startedAt, cardsReviewed, correctCount]
+      properties:
+        id:
+          type: integer
+        startedAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: ["string", "null"]
+          format: date-time
+        cardsReviewed:
+          type: integer
+        correctCount:
+          type: integer
+
+    SessionInput:
+      type: object
+      properties:
+        cardLimit:
+          type: integer
+          default: 20
+
+    SessionComplete:
+      type: object
+      required: [cardsReviewed, correctCount]
+      properties:
+        cardsReviewed:
+          type: integer
+        correctCount:
+          type: integer
+
+    StatsSummary:
+      type: object
+      required: [totalQuestions, dueToday, totalReviews, streakDays, masteredCount, learningCount, newCount]
+      properties:
+        totalQuestions:
+          type: integer
+        dueToday:
+          type: integer
+        totalReviews:
+          type: integer
+        streakDays:
+          type: integer
+        masteredCount:
+          type: integer
+          description: Cards with interval >= 21 days
+        learningCount:
+          type: integer
+          description: Cards seen at least once with interval < 21 days
+        newCount:
+          type: integer
+          description: Cards never reviewed
+        accuracy:
+          type: number
+          description: Overall correct percentage (0-100)
+        recentSessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/PracticeSession"
+
+    TagStat:
+      type: object
+      required: [tag, total, mastered, accuracy]
+      properties:
+        tag:
+          type: string
+        total:
+          type: integer
+        mastered:
+          type: integer
+        accuracy:
+          type: number
