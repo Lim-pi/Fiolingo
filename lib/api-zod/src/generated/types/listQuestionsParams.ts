@@ -10,4 +10,5 @@ import type { ListQuestionsType } from './listQuestionsType';
 export type ListQuestionsParams = {
 type?: ListQuestionsType;
 tag?: string;
+starred?: boolean;
 };

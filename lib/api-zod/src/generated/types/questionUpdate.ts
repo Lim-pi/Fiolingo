@@ -12,4 +12,5 @@ export interface QuestionUpdate {
   prompt?: string;
   content?: QuestionUpdateContent;
   tags?: string[];
+  starred?: boolean;
 }

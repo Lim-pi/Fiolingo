@@ -46,6 +46,10 @@ paths:
           in: query
           schema:
             type: string
+        - name: starred
+          in: query
+          schema:
+            type: boolean
       responses:
         "200":
           description: List of questions
@@ -72,6 +76,13 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Question"
+    delete:
+      operationId: deleteAllQuestions
+      tags: [questions]
+      summary: Delete all questions
+      responses:
+        "204":
+          description: All questions deleted
 
   /questions/{id}:
     get:
@@ -254,7 +265,7 @@ components:
 
     Question:
       type: object
-      required: [id, type, prompt, content, tags, createdAt]
+      required: [id, type, prompt, content, tags, starred, createdAt]
       properties:
         id:
           type: integer
@@ -272,6 +283,9 @@ components:
           type: array
           items:
             type: string
+        starred:
+          type: boolean
+          default: false
         createdAt:
           type: string
           format: date-time
@@ -310,6 +324,8 @@ components:
           type: array
           items:
             type: string
+        starred:
+          type: boolean
 
     CardProgress:
       type: object

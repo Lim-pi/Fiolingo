@@ -1,4 +1,4 @@
-import { Switch, Route, Router as WouterRouter } from "wouter";
+import { Switch, Route, Router as WouterRouter, useSearch } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -10,11 +10,17 @@ import QuestionForm from "@/pages/question-form";
 
 const queryClient = new QueryClient();
 
+// Remount Practice whenever the search string changes (e.g. ?all=true, ?starred=true, ?tag=nouns)
+function PracticeRoute() {
+  const search = useSearch();
+  return <Practice key={search} />;
+}
+
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Dashboard} />
-      <Route path="/practice" component={Practice} />
+      <Route path="/practice" component={PracticeRoute} />
       <Route path="/questions" component={QuestionsList} />
       <Route path="/questions/new" component={QuestionForm} />
       <Route path="/questions/:id/edit" component={QuestionForm} />

@@ -17,6 +17,7 @@ export interface Question {
   /** Type-specific question data (options, pairs, etc.) */
   content: QuestionContent;
   tags: string[];
+  starred: boolean;
   createdAt: Date;
   progress?: CardProgress;
 }

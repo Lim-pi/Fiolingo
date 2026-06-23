@@ -46,6 +46,7 @@ export interface Question {
   /** Type-specific question data (options, pairs, etc.) */
   content: QuestionContent;
   tags: string[];
+  starred: boolean;
   createdAt: string;
   progress?: CardProgress;
 }
@@ -77,6 +78,7 @@ export interface QuestionUpdate {
   prompt?: string;
   content?: QuestionUpdateContent;
   tags?: string[];
+  starred?: boolean;
 }
 
 export interface CardWithProgress {
@@ -140,6 +142,7 @@ export interface TagStat {
 export type ListQuestionsParams = {
 type?: ListQuestionsType;
 tag?: string;
+starred?: boolean;
 };
 
 export type ListQuestionsType = typeof ListQuestionsType[keyof typeof ListQuestionsType];

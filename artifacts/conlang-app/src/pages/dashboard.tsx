@@ -3,12 +3,14 @@ import {
   useGetStatsSummary, 
   getGetStatsSummaryQueryKey,
   useGetTagBreakdown,
-  getGetTagBreakdownQueryKey
+  getGetTagBreakdownQueryKey,
+  useListQuestions,
+  getListQuestionsQueryKey
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Flame, BrainCircuit, Library, CheckCircle2, Target } from "lucide-react";
+import { Flame, BrainCircuit, Library, CheckCircle2, Target, Star, Tag } from "lucide-react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -23,6 +25,14 @@ export default function Dashboard() {
     query: { queryKey: getGetTagBreakdownQueryKey() }
   });
 
+  const { data: questions } = useListQuestions(
+    {},
+    { query: { queryKey: getListQuestionsQueryKey() } }
+  );
+
+  const starredCount = questions?.filter(q => !!(q as { starred?: boolean }).starred).length ?? 0;
+  const allTags = [...new Set(questions?.flatMap(q => q.tags) ?? [])];
+
   return (
     <Layout>
       <div className="space-y-8 animate-in fade-in duration-500">
@@ -31,13 +41,38 @@ export default function Dashboard() {
             <h1 className="text-4xl font-bold tracking-tight text-foreground">Dashboard</h1>
             <p className="text-muted-foreground mt-2 text-lg">Your linguistic command center.</p>
           </div>
-          <Link href="/practice">
-            <Button size="lg" className="w-full md:w-auto font-semibold shadow-sm hover:shadow-md transition-shadow">
-              <BrainCircuit className="mr-2 h-5 w-5" />
-              Start Practice
-            </Button>
-          </Link>
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+            <Link href="/practice">
+              <Button size="lg" className="w-full sm:w-auto font-semibold shadow-sm hover:shadow-md transition-shadow">
+                <BrainCircuit className="mr-2 h-5 w-5" />
+                Start Practice
+              </Button>
+            </Link>
+          </div>
         </header>
+
+        {/* Quick practice filters */}
+        {(starredCount > 0 || allTags.length > 0) && (
+          <div className="flex flex-wrap gap-2 items-center">
+            <span className="text-xs text-muted-foreground font-medium uppercase tracking-wide mr-1">Quick practice:</span>
+            {starredCount > 0 && (
+              <Link href="/practice?starred=true">
+                <Badge variant="outline" className="cursor-pointer hover:bg-yellow-50 hover:border-yellow-400 transition-colors py-1 px-3 text-sm gap-1.5">
+                  <Star className="h-3.5 w-3.5 fill-yellow-400 stroke-yellow-500" />
+                  Starred ({starredCount})
+                </Badge>
+              </Link>
+            )}
+            {allTags.map(tag => (
+              <Link key={tag} href={`/practice?tag=${encodeURIComponent(tag)}`}>
+                <Badge variant="outline" className="cursor-pointer hover:bg-secondary transition-colors py-1 px-3 text-sm gap-1.5">
+                  <Tag className="h-3 w-3" />
+                  {tag}
+                </Badge>
+              </Link>
+            ))}
+          </div>
+        )}
 
         {statsLoading ? (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -143,15 +178,17 @@ export default function Dashboard() {
               ) : tags && tags.length > 0 ? (
                 <div className="space-y-4">
                   {tags.map((tag) => (
-                    <div key={tag.tag} className="flex items-center justify-between p-3 rounded-lg bg-secondary/50 border border-secondary">
-                      <div className="flex items-center gap-3">
-                        <Badge variant="outline" className="bg-background">{tag.tag}</Badge>
-                        <span className="text-sm text-muted-foreground">{tag.total} items</span>
+                    <Link key={tag.tag} href={`/practice?tag=${encodeURIComponent(tag.tag)}`}>
+                      <div className="flex items-center justify-between p-3 rounded-lg bg-secondary/50 border border-secondary hover:border-primary/40 transition-colors cursor-pointer">
+                        <div className="flex items-center gap-3">
+                          <Badge variant="outline" className="bg-background">{tag.tag}</Badge>
+                          <span className="text-sm text-muted-foreground">{tag.total} items</span>
+                        </div>
+                        <div className="text-sm font-medium">
+                          {Math.round(tag.accuracy)}% acc
+                        </div>
                       </div>
-                      <div className="text-sm font-medium">
-                        {Math.round(tag.accuracy)}% acc
-                      </div>
-                    </div>
+                    </Link>
                   ))}
                 </div>
               ) : (

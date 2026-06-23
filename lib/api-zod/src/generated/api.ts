@@ -21,8 +21,11 @@ export const HealthCheckResponse = zod.object({
  */
 export const ListQuestionsQueryParams = zod.object({
   "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect']).optional(),
-  "tag": zod.coerce.string().optional()
+  "tag": zod.coerce.string().optional(),
+  "starred": zod.coerce.boolean().optional()
 })
+
+export const listQuestionsResponseStarredDefault = false;
 
 export const ListQuestionsResponseItem = zod.object({
   "id": zod.number(),
@@ -30,6 +33,7 @@ export const ListQuestionsResponseItem = zod.object({
   "prompt": zod.string().describe('The question prompt shown to the user'),
   "content": zod.record(zod.string(), zod.unknown()).describe('Type-specific question data (options, pairs, etc.)'),
   "tags": zod.array(zod.string()),
+  "starred": zod.boolean().default(listQuestionsResponseStarredDefault),
   "createdAt": zod.coerce.date(),
   "progress": zod.object({
   "id": zod.number(),
@@ -66,12 +70,15 @@ export const GetQuestionParams = zod.object({
   "id": zod.coerce.number()
 })
 
+export const getQuestionResponseStarredDefault = false;
+
 export const GetQuestionResponse = zod.object({
   "id": zod.number(),
   "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect']),
   "prompt": zod.string().describe('The question prompt shown to the user'),
   "content": zod.record(zod.string(), zod.unknown()).describe('Type-specific question data (options, pairs, etc.)'),
   "tags": zod.array(zod.string()),
+  "starred": zod.boolean().default(getQuestionResponseStarredDefault),
   "createdAt": zod.coerce.date(),
   "progress": zod.object({
   "id": zod.number(),
@@ -99,8 +106,11 @@ export const UpdateQuestionParams = zod.object({
 export const UpdateQuestionBody = zod.object({
   "prompt": zod.string().min(1).optional(),
   "content": zod.record(zod.string(), zod.unknown()).optional(),
-  "tags": zod.array(zod.string()).optional()
+  "tags": zod.array(zod.string()).optional(),
+  "starred": zod.boolean().optional()
 })
+
+export const updateQuestionResponseStarredDefault = false;
 
 export const UpdateQuestionResponse = zod.object({
   "id": zod.number(),
@@ -108,6 +118,7 @@ export const UpdateQuestionResponse = zod.object({
   "prompt": zod.string().describe('The question prompt shown to the user'),
   "content": zod.record(zod.string(), zod.unknown()).describe('Type-specific question data (options, pairs, etc.)'),
   "tags": zod.array(zod.string()),
+  "starred": zod.boolean().default(updateQuestionResponseStarredDefault),
   "createdAt": zod.coerce.date(),
   "progress": zod.object({
   "id": zod.number(),
@@ -139,6 +150,8 @@ export const GetDueCardsQueryParams = zod.object({
   "limit": zod.coerce.number().default(getDueCardsQueryLimitDefault)
 })
 
+export const getDueCardsResponseQuestionStarredDefault = false;
+
 export const GetDueCardsResponseItem = zod.object({
   "question": zod.object({
   "id": zod.number(),
@@ -146,6 +159,7 @@ export const GetDueCardsResponseItem = zod.object({
   "prompt": zod.string().describe('The question prompt shown to the user'),
   "content": zod.record(zod.string(), zod.unknown()).describe('Type-specific question data (options, pairs, etc.)'),
   "tags": zod.array(zod.string()),
+  "starred": zod.boolean().default(getDueCardsResponseQuestionStarredDefault),
   "createdAt": zod.coerce.date(),
   "progress": zod.object({
   "id": zod.number(),

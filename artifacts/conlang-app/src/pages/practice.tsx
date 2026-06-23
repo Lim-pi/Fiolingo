@@ -12,7 +12,7 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Loader2, ArrowRight, XCircle, CheckCircle2, RotateCcw, Home, Shuffle } from "lucide-react";
+import { Loader2, ArrowRight, XCircle, CheckCircle2, RotateCcw, Home, Shuffle, Star, Tag } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // ---------------------------------------------------------------------------
@@ -40,18 +40,14 @@ function checkAnswer(
 ): { correct: boolean; matchedVia: "answer" | "variant" | null; canonical: string } {
   const inp = normalize(input);
   const canonicalExpansions = expandPattern(normalize(answer));
-
   if (canonicalExpansions.includes(inp)) {
     return { correct: true, matchedVia: "answer", canonical: answer };
   }
-
   for (const variant of acceptedVariants) {
-    const variantExpansions = expandPattern(normalize(variant));
-    if (variantExpansions.includes(inp)) {
+    if (expandPattern(normalize(variant)).includes(inp)) {
       return { correct: true, matchedVia: "variant", canonical: answer };
     }
   }
-
   return { correct: false, matchedVia: null, canonical: answer };
 }
 
@@ -66,6 +62,7 @@ interface CardItem {
     prompt: string;
     content: Record<string, unknown>;
     tags: string[];
+    starred?: boolean;
     createdAt: string;
   };
   progress: {
@@ -78,8 +75,10 @@ interface CardItem {
     nextReview: string;
     lastReviewed: string | null;
   };
-  flipped?: boolean; // for bidirectional questions
+  flipped?: boolean;
 }
+
+type PracticeMode = "srs" | "all" | "starred" | "tag";
 
 // ---------------------------------------------------------------------------
 // Main Practice component
@@ -88,7 +87,17 @@ interface CardItem {
 export default function Practice() {
   const [, setLocation] = useLocation();
   const searchString = useSearch();
-  const practiceAll = new URLSearchParams(searchString).get("all") === "true";
+  const urlParams = new URLSearchParams(searchString);
+
+  const mode: PracticeMode =
+    urlParams.get("starred") === "true" ? "starred" :
+    urlParams.get("all") === "true" ? "all" :
+    urlParams.get("tag") ? "tag" :
+    "srs";
+  const tagFilter = urlParams.get("tag") ?? undefined;
+
+  const isSrs = mode === "srs";
+  const isFiltered = !isSrs;
 
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -105,53 +114,51 @@ export default function Practice() {
 
   const { data: dueCardsData, isLoading: dueLoading } = useGetDueCards(
     { limit: 50 },
-    { query: { queryKey: getGetDueCardsQueryKey({ limit: 50 }), refetchOnWindowFocus: false, enabled: !practiceAll } }
+    { query: { queryKey: getGetDueCardsQueryKey({ limit: 50 }), refetchOnWindowFocus: false, enabled: isSrs } }
   );
 
-  const { data: allQuestionsData, isLoading: allLoading } = useListQuestions(
-    {},
-    { query: { queryKey: getListQuestionsQueryKey(), refetchOnWindowFocus: false, enabled: practiceAll } }
+  // Build listQuestions params based on mode
+  const listParams = mode === "starred" ? { starred: true } :
+    mode === "tag" && tagFilter ? { tag: tagFilter } : {};
+
+  const listQueryKey = [...getListQuestionsQueryKey(), mode, tagFilter];
+  const { data: listQuestionsData, isLoading: listLoading } = useListQuestions(
+    listParams,
+    { query: { queryKey: listQueryKey, refetchOnWindowFocus: false, enabled: isFiltered } }
   );
 
-  // Build the card list once data has loaded, applying bidirectional flipping
+  // Build card list once data arrives
   useEffect(() => {
-    if (cards !== null) return; // already built
-    // Wait until data has actually arrived
-    const dataReady = practiceAll ? !!allQuestionsData : !!dueCardsData;
+    if (cards !== null) return;
+    const dataReady = isSrs ? !!dueCardsData : !!listQuestionsData;
     if (!dataReady) return;
 
-    const rawCards: CardItem[] = practiceAll
-      ? (allQuestionsData ?? []).map(q => ({
+    const rawCards: CardItem[] = isSrs
+      ? (dueCardsData ?? []).map(c => ({
+          question: c.question as CardItem["question"],
+          progress: c.progress as CardItem["progress"]
+        }))
+      : (listQuestionsData ?? []).map(q => ({
           question: q as CardItem["question"],
           progress: {
             id: 0, questionId: q.id, interval: 1, easeFactor: 2.5,
             reviewCount: 0, correctCount: 0,
             nextReview: new Date().toISOString(), lastReviewed: null
           }
-        }))
-      : (dueCardsData ?? []).map(c => ({
-          question: c.question as CardItem["question"],
-          progress: c.progress as CardItem["progress"]
         }));
 
     // Apply bidirectional flipping
     const processed = rawCards.map(card => {
-      const content = card.question.content;
-      if (
-        card.question.type === "type_answer" &&
-        content.source &&
-        content.bidirectional
-      ) {
+      const c = card.question.content;
+      if (card.question.type === "type_answer" && c.source && c.bidirectional) {
         return { ...card, flipped: Math.random() < 0.5 };
       }
       return card;
     });
 
-    // Shuffle if practicing all
-    if (practiceAll) processed.sort(() => Math.random() - 0.5);
-
-    setCards(processed); // always set, even if empty (triggers "All caught up" state)
-  }, [dueCardsData, allQuestionsData, practiceAll, cards]);
+    if (isFiltered) processed.sort(() => Math.random() - 0.5);
+    setCards(processed);
+  }, [dueCardsData, listQuestionsData, isSrs, isFiltered, cards]);
 
   useEffect(() => {
     if (!sessionId && !startSession.isPending) {
@@ -180,9 +187,7 @@ export default function Practice() {
 
   useEffect(() => {
     if (!feedback) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Enter") { e.preventDefault(); handleNext(); }
-    };
+    const handler = (e: KeyboardEvent) => { if (e.key === "Enter") { e.preventDefault(); handleNext(); } };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [feedback, handleNext]);
@@ -192,46 +197,51 @@ export default function Practice() {
     setFeedbackMeta(meta ?? null);
     setCardsReviewed(prev => prev + 1);
     if (isCorrect) setCorrectCount(prev => prev + 1);
-
-    if (cards && cards[currentIndex]) {
+    if (cards?.[currentIndex]) {
       submitReview.mutate({
-        data: {
-          questionId: cards[currentIndex].question.id,
-          quality: isCorrect ? 5 : 1,
-          sessionId
-        }
+        data: { questionId: cards[currentIndex].question.id, quality: isCorrect ? 5 : 1, sessionId }
       });
     }
   };
 
-  const dataLoading = practiceAll ? allLoading : dueLoading;
-  // Show spinner while: data is fetching, session is starting, or cards haven't been built yet
+  const dataLoading = isSrs ? dueLoading : listLoading;
   const showSpinner = dataLoading || startSession.isPending || !sessionId || cards === null;
 
   if (showSpinner && !isFinished) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary mb-4" />
-        <p className="text-muted-foreground">Preparing your session...</p>
+        <p className="text-muted-foreground">Preparing your session…</p>
       </div>
     );
   }
 
+  // "All caught up" — only for SRS mode with no due cards
   if (!isFinished && (!cards || cards.length === 0)) {
+    const hasTagFilter = urlParams.get("tag");
+    const hasStarredFilter = urlParams.get("starred") === "true";
+    const filterLabel = hasTagFilter ? `"${hasTagFilter}"` : hasStarredFilter ? "starred" : null;
+
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
         <div className="max-w-md w-full text-center space-y-6">
           <div className="bg-secondary/50 w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-6">
             <CheckCircle2 className="h-12 w-12 text-primary" />
           </div>
-          <h2 className="text-3xl font-serif font-bold text-foreground">All caught up!</h2>
+          <h2 className="text-3xl font-serif font-bold text-foreground">
+            {filterLabel ? `No "${filterLabel}" cards` : "All caught up!"}
+          </h2>
           <p className="text-muted-foreground text-lg">
-            No cards are due right now — your schedule is clear.
+            {filterLabel
+              ? `No questions found for the ${filterLabel} filter.`
+              : "No cards are due right now — your schedule is clear."}
           </p>
           <div className="pt-4 space-y-3">
-            <Button size="lg" className="w-full" onClick={() => setLocation("/practice?all=true")}>
-              <Shuffle className="mr-2 h-4 w-4" /> Practice anyway
-            </Button>
+            {isSrs && (
+              <Button size="lg" className="w-full" onClick={() => setLocation("/practice?all=true")}>
+                <Shuffle className="mr-2 h-4 w-4" /> Practice anyway (all cards)
+              </Button>
+            )}
             <Button variant="outline" size="lg" className="w-full" onClick={() => setLocation("/")}>
               <Home className="mr-2 h-4 w-4" /> Back to Dashboard
             </Button>
@@ -273,8 +283,8 @@ export default function Practice() {
     );
   }
 
-  const currentCard = cards[currentIndex];
-  const progress = (currentIndex / cards.length) * 100;
+  const currentCard = cards![currentIndex];
+  const progress = (currentIndex / cards!.length) * 100;
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -286,8 +296,12 @@ export default function Practice() {
           <div className="flex-1">
             <Progress value={progress} className="h-2" />
           </div>
-          <div className="text-sm font-medium text-muted-foreground min-w-[3rem] text-right">
-            {currentIndex + 1} / {cards.length}
+          <div className="flex items-center gap-2">
+            {mode === "starred" && <Star className="h-4 w-4 fill-yellow-400 stroke-yellow-500" />}
+            {mode === "tag" && tagFilter && <span className="text-xs text-muted-foreground font-medium">{tagFilter}</span>}
+            <span className="text-sm font-medium text-muted-foreground min-w-[3rem] text-right">
+              {currentIndex + 1} / {cards!.length}
+            </span>
           </div>
         </div>
       </header>
@@ -364,18 +378,16 @@ function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
   useEffect(() => {
     setInputValue("");
     setSelectedOption(null);
-  }, [question.id]);
+  }, [question.id, flipped]);
 
   const content = question.content;
 
-  // Resolve effective prompt and answer, accounting for bidirectional flip
   let displayPrompt = question.prompt;
   let effectiveAnswer = content.answer as string | undefined;
   let effectiveVariants = (content.acceptedVariants as string[]) ?? [];
   let effectiveSource = content.source as string | undefined;
 
   if (flipped && content.source) {
-    // Reversed: show the translation as the stimulus, expect the source back
     displayPrompt = `Translate: \u201c${content.answer}\u201d`;
     effectiveAnswer = content.source as string;
     effectiveVariants = [];
@@ -385,11 +397,7 @@ function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
   const handleTextSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (feedback || !inputValue.trim()) return;
-
-    const answer = effectiveAnswer ?? "";
-    const variants = effectiveVariants;
-
-    const result = checkAnswer(inputValue, answer, variants);
+    const result = checkAnswer(inputValue, effectiveAnswer ?? "", effectiveVariants);
     onAnswer(result.correct, result);
   };
 
@@ -402,9 +410,6 @@ function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
     onAnswer(isCorrect, { matchedVia: isCorrect ? "answer" : null, canonical });
   };
 
-  // Resolved display prompt (may use source as stimulus)
-  const stimulus = effectiveSource ?? displayPrompt;
-
   return (
     <div className="w-full space-y-8 animate-in fade-in slide-in-from-right-4 duration-300">
       {displayPrompt && (
@@ -415,18 +420,18 @@ function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
 
       {question.type === "multiple_choice" && (
         <MultipleChoiceInput
-          options={content.options as string[]}
-          correctIndex={content.correctIndex as number}
+          options={(content.options as string[]) ?? []}
+          correctIndex={(content.correctIndex as number) ?? 0}
           selectedOption={selectedOption}
           feedback={feedback}
           onSelect={handleMultipleChoice}
         />
       )}
 
-      {(question.type === "cloze") && (
+      {question.type === "cloze" && (
         <ClozeInput
-          sentence={content.sentence as string}
-          answer={content.answer as string}
+          sentence={(content.sentence as string) ?? ""}
+          answer={(content.answer as string) ?? ""}
           inputValue={inputValue}
           feedback={feedback}
           onChange={setInputValue}
@@ -436,18 +441,17 @@ function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
 
       {question.type === "type_answer" && (
         <TypeAnswerInput
-          stimulus={!flipped && content.source ? (content.source as string) : undefined}
+          stimulus={!flipped && effectiveSource ? effectiveSource : undefined}
           inputValue={inputValue}
           feedback={feedback}
           onChange={setInputValue}
           onSubmit={handleTextSubmit}
-          correctAnswer={effectiveAnswer}
         />
       )}
 
       {question.type === "connect" && (
         <ConnectInput
-          pairs={content.pairs as { left: string; right: string }[]}
+          pairs={(content.pairs as { left: string; right: string }[] | undefined) ?? []}
           feedback={feedback}
           onAnswer={onAnswer}
         />
@@ -472,9 +476,7 @@ function MultipleChoiceInput({ options, correctIndex, selectedOption, feedback, 
       {options.map((opt, i) => {
         const isSelected = selectedOption === i;
         const isCorrectAnswer = i === correctIndex;
-
         let btnClass = "justify-start h-auto py-4 px-6 text-lg whitespace-normal text-left font-normal border-2 transition-all duration-150";
-
         if (feedback) {
           if (isCorrectAnswer) btnClass = cn(btnClass, "border-emerald-500 bg-emerald-50 text-emerald-900");
           else if (isSelected) btnClass = cn(btnClass, "border-destructive bg-destructive/10 text-destructive");
@@ -484,15 +486,8 @@ function MultipleChoiceInput({ options, correctIndex, selectedOption, feedback, 
         } else {
           btnClass = cn(btnClass, "hover:border-primary/50");
         }
-
         return (
-          <Button
-            key={i}
-            variant="outline"
-            className={btnClass}
-            onClick={() => onSelect(i)}
-            disabled={feedback !== null}
-          >
+          <Button key={i} variant="outline" className={btnClass} onClick={() => onSelect(i)} disabled={feedback !== null}>
             {opt}
           </Button>
         );
@@ -537,14 +532,7 @@ function ClozeInput({ sentence, answer, inputValue, feedback, onChange, onSubmit
           </span>
         ))}
       </div>
-      {!feedback && (
-        <Button type="submit" size="lg" disabled={!inputValue.trim()}>Check Answer</Button>
-      )}
-      {feedback === "incorrect" && (
-        <p className="text-emerald-700 font-medium text-lg">
-          Answer: <span className="font-bold">{answer}</span>
-        </p>
-      )}
+      {!feedback && <Button type="submit" size="lg" disabled={!inputValue.trim()}>Check Answer</Button>}
     </form>
   );
 }
@@ -553,31 +541,25 @@ function ClozeInput({ sentence, answer, inputValue, feedback, onChange, onSubmit
 // Type answer
 // ---------------------------------------------------------------------------
 
-function TypeAnswerInput({ stimulus, inputValue, feedback, onChange, onSubmit, correctAnswer }: {
+function TypeAnswerInput({ stimulus, inputValue, feedback, onChange, onSubmit }: {
   stimulus?: string;
   inputValue: string;
   feedback: "correct" | "incorrect" | null;
   onChange: (v: string) => void;
   onSubmit: (e: React.FormEvent) => void;
-  correctAnswer?: string;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!feedback) inputRef.current?.focus();
-  }, [feedback]);
+  useEffect(() => { if (!feedback) inputRef.current?.focus(); }, [feedback]);
 
   return (
     <form onSubmit={onSubmit} className="space-y-6 mt-8 max-w-lg mx-auto w-full">
       {stimulus && (
-        <p className="text-2xl sm:text-3xl font-serif font-medium text-foreground text-center">
-          {stimulus}
-        </p>
+        <p className="text-2xl sm:text-3xl font-serif font-medium text-foreground text-center">{stimulus}</p>
       )}
       <input
         ref={inputRef}
         autoFocus
-        placeholder="Type your answer..."
+        placeholder="Type your answer…"
         value={inputValue}
         onChange={(e) => onChange(e.target.value)}
         disabled={feedback !== null}
@@ -589,9 +571,7 @@ function TypeAnswerInput({ stimulus, inputValue, feedback, onChange, onSubmit, c
         )}
       />
       {!feedback && (
-        <Button type="submit" size="lg" className="w-full" disabled={!inputValue.trim()}>
-          Check Answer
-        </Button>
+        <Button type="submit" size="lg" className="w-full" disabled={!inputValue.trim()}>Check Answer</Button>
       )}
     </form>
   );
@@ -606,12 +586,27 @@ function ConnectInput({ pairs, feedback, onAnswer }: {
   feedback: "correct" | "incorrect" | null;
   onAnswer: (correct: boolean, meta?: { matchedVia: "answer" | "variant" | null; canonical: string }) => void;
 }) {
-  const [shuffledRight] = useState(() => [...pairs.map(p => p.right)].sort(() => Math.random() - 0.5));
+  const safePairs = pairs ?? [];
+
+  const [shuffledRight] = useState(() =>
+    [...safePairs.map(p => p.right)].sort(() => Math.random() - 0.5)
+  );
   const [selectedLeft, setSelectedLeft] = useState<number | null>(null);
   const [matched, setMatched] = useState<Map<number, number>>(new Map());
   const [wrongPair, setWrongPair] = useState<[number, number] | null>(null);
 
-  const rightToLeftIdx = new Map(pairs.map((p, i) => [p.right, i]));
+  if (safePairs.length === 0) {
+    return (
+      <div className="mt-8 text-center text-muted-foreground">
+        <p>This connect question has no pairs defined yet.</p>
+        <Button variant="outline" className="mt-4" onClick={() => onAnswer(true, { matchedVia: "answer", canonical: "" })}>
+          Skip
+        </Button>
+      </div>
+    );
+  }
+
+  const rightToLeftIdx = new Map(safePairs.map((p, i) => [p.right, i]));
 
   const handleLeftClick = (i: number) => {
     if (feedback || matched.has(i)) return;
@@ -623,13 +618,12 @@ function ConnectInput({ pairs, feedback, onAnswer }: {
     const rightIdx = shuffledRight.indexOf(rightItem);
     const correctLeftIdx = rightToLeftIdx.get(rightItem)!;
     const isCorrectMatch = correctLeftIdx === selectedLeft;
-
     if (isCorrectMatch) {
       const newMatched = new Map(matched);
       newMatched.set(selectedLeft, rightIdx);
       setMatched(newMatched);
       setSelectedLeft(null);
-      if (newMatched.size === pairs.length) {
+      if (newMatched.size === safePairs.length) {
         setTimeout(() => onAnswer(true, { matchedVia: "answer", canonical: "" }), 300);
       }
     } else {
@@ -643,7 +637,7 @@ function ConnectInput({ pairs, feedback, onAnswer }: {
   return (
     <div className="mt-8 grid grid-cols-2 gap-3 max-w-lg mx-auto w-full">
       <div className="space-y-2">
-        {pairs.map((pair, i) => {
+        {safePairs.map((pair, i) => {
           const isMatched = matched.has(i);
           const isSelected = selectedLeft === i;
           const isWrong = wrongPair?.[0] === i;

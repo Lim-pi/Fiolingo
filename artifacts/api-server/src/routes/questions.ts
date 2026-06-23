@@ -12,6 +12,34 @@ import {
 
 const router: IRouter = Router();
 
+function questionSelect() {
+  return {
+    id: questionsTable.id,
+    type: questionsTable.type,
+    prompt: questionsTable.prompt,
+    content: questionsTable.content,
+    tags: questionsTable.tags,
+    starred: questionsTable.isStarred,
+    createdAt: questionsTable.createdAt,
+    progress: {
+      id: cardProgressTable.id,
+      questionId: cardProgressTable.questionId,
+      interval: cardProgressTable.interval,
+      easeFactor: cardProgressTable.easeFactor,
+      reviewCount: cardProgressTable.reviewCount,
+      correctCount: cardProgressTable.correctCount,
+      nextReview: cardProgressTable.nextReview,
+      lastReviewed: cardProgressTable.lastReviewed,
+    },
+  };
+}
+
+// DELETE all — must be before /:id route
+router.delete("/questions", async (req, res): Promise<void> => {
+  await db.delete(questionsTable);
+  res.sendStatus(204);
+});
+
 router.get("/questions", async (req, res): Promise<void> => {
   const query = ListQuestionsQueryParams.safeParse(req.query);
   if (!query.success) {
@@ -26,26 +54,12 @@ router.get("/questions", async (req, res): Promise<void> => {
   if (query.data.tag) {
     conditions.push(sql`${query.data.tag} = ANY(${questionsTable.tags})`);
   }
+  if (query.data.starred === true) {
+    conditions.push(eq(questionsTable.isStarred, true));
+  }
 
   const questions = await db
-    .select({
-      id: questionsTable.id,
-      type: questionsTable.type,
-      prompt: questionsTable.prompt,
-      content: questionsTable.content,
-      tags: questionsTable.tags,
-      createdAt: questionsTable.createdAt,
-      progress: {
-        id: cardProgressTable.id,
-        questionId: cardProgressTable.questionId,
-        interval: cardProgressTable.interval,
-        easeFactor: cardProgressTable.easeFactor,
-        reviewCount: cardProgressTable.reviewCount,
-        correctCount: cardProgressTable.correctCount,
-        nextReview: cardProgressTable.nextReview,
-        lastReviewed: cardProgressTable.lastReviewed,
-      },
-    })
+    .select(questionSelect())
     .from(questionsTable)
     .leftJoin(cardProgressTable, eq(questionsTable.id, cardProgressTable.questionId))
     .where(conditions.length > 0 ? and(...conditions) : undefined)
@@ -68,10 +82,10 @@ router.post("/questions", async (req, res): Promise<void> => {
       prompt: parsed.data.prompt,
       content: parsed.data.content,
       tags: parsed.data.tags ?? [],
+      isStarred: false,
     })
     .returning();
 
-  // Create initial card progress record
   await db.insert(cardProgressTable).values({
     questionId: question.id,
     interval: 1,
@@ -87,7 +101,7 @@ router.post("/questions", async (req, res): Promise<void> => {
     .where(eq(cardProgressTable.questionId, question.id))
     .limit(1);
 
-  res.status(201).json({ ...question, progress: progress[0] ?? null });
+  res.status(201).json({ ...question, starred: question.isStarred, progress: progress[0] ?? null });
 });
 
 router.get("/questions/:id", async (req, res): Promise<void> => {
@@ -98,24 +112,7 @@ router.get("/questions/:id", async (req, res): Promise<void> => {
   }
 
   const rows = await db
-    .select({
-      id: questionsTable.id,
-      type: questionsTable.type,
-      prompt: questionsTable.prompt,
-      content: questionsTable.content,
-      tags: questionsTable.tags,
-      createdAt: questionsTable.createdAt,
-      progress: {
-        id: cardProgressTable.id,
-        questionId: cardProgressTable.questionId,
-        interval: cardProgressTable.interval,
-        easeFactor: cardProgressTable.easeFactor,
-        reviewCount: cardProgressTable.reviewCount,
-        correctCount: cardProgressTable.correctCount,
-        nextReview: cardProgressTable.nextReview,
-        lastReviewed: cardProgressTable.lastReviewed,
-      },
-    })
+    .select(questionSelect())
     .from(questionsTable)
     .leftJoin(cardProgressTable, eq(questionsTable.id, cardProgressTable.questionId))
     .where(eq(questionsTable.id, params.data.id));
@@ -135,16 +132,19 @@ router.patch("/questions/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const parsed = UpdateQuestionBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
-    return;
-  }
+  // Use permissive parsing so `starred` passes through even before codegen syncs
+  const body = req.body as {
+    prompt?: string;
+    content?: Record<string, unknown>;
+    tags?: string[];
+    starred?: boolean;
+  };
 
   const updateData: Partial<typeof questionsTable.$inferInsert> = {};
-  if (parsed.data.prompt !== undefined) updateData.prompt = parsed.data.prompt;
-  if (parsed.data.content !== undefined) updateData.content = parsed.data.content;
-  if (parsed.data.tags !== undefined) updateData.tags = parsed.data.tags;
+  if (body.prompt !== undefined) updateData.prompt = body.prompt;
+  if (body.content !== undefined) updateData.content = body.content;
+  if (body.tags !== undefined) updateData.tags = body.tags;
+  if (body.starred !== undefined) updateData.isStarred = body.starred;
 
   const [updated] = await db
     .update(questionsTable)
@@ -163,7 +163,7 @@ router.patch("/questions/:id", async (req, res): Promise<void> => {
     .where(eq(cardProgressTable.questionId, updated.id))
     .limit(1);
 
-  res.json({ ...updated, progress: progress[0] ?? null });
+  res.json({ ...updated, starred: updated.isStarred, progress: progress[0] ?? null });
 });
 
 router.delete("/questions/:id", async (req, res): Promise<void> => {

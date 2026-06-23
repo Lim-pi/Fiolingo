@@ -16,21 +16,66 @@ import {
   MoreVertical, 
   Pencil, 
   Trash2,
-  ListFilter
+  Star,
+  Trash
 } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
+
+function useToggleStar() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, starred }: { id: number; starred: boolean }) => {
+      const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
+      const res = await fetch(`${base}/api/questions/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ starred }),
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: getListQuestionsQueryKey() });
+    },
+  });
+}
+
+function useDeleteAllQuestions() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
+      await fetch(`${base}/api/questions`, { method: "DELETE" });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: getListQuestionsQueryKey() });
+    },
+  });
+}
 
 export default function QuestionsList() {
   const [, setLocation] = useLocation();
   const [search, setSearch] = useState("");
+  const [showDeleteAll, setShowDeleteAll] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
   
@@ -40,19 +85,25 @@ export default function QuestionsList() {
   );
 
   const deleteQuestion = useDeleteQuestion();
+  const toggleStar = useToggleStar();
+  const deleteAll = useDeleteAllQuestions();
 
   const handleDelete = (id: number) => {
-    if (confirm("Are you sure you want to delete this question?")) {
-      deleteQuestion.mutate({ id }, {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getListQuestionsQueryKey() });
-          toast({
-            title: "Question deleted",
-            description: "The question has been removed from your collection."
-          });
-        }
-      });
-    }
+    deleteQuestion.mutate({ id }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListQuestionsQueryKey() });
+        toast({ title: "Question deleted" });
+      }
+    });
+  };
+
+  const handleDeleteAll = () => {
+    deleteAll.mutate(undefined, {
+      onSuccess: () => {
+        toast({ title: "All questions deleted", variant: "destructive" });
+        setShowDeleteAll(false);
+      }
+    });
   };
 
   const filteredQuestions = questions?.filter(q => 
@@ -68,12 +119,23 @@ export default function QuestionsList() {
             <h1 className="text-3xl font-bold tracking-tight text-foreground">Questions</h1>
             <p className="text-muted-foreground mt-1">Manage your vocabulary and grammar drills.</p>
           </div>
-          <Link href="/questions/new">
-            <Button className="shadow-sm">
-              <Plus className="mr-2 h-4 w-4" />
-              New Question
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-destructive border-destructive/40 hover:bg-destructive/10"
+              onClick={() => setShowDeleteAll(true)}
+              disabled={!questions || questions.length === 0}
+            >
+              <Trash className="mr-2 h-4 w-4" /> Delete All
             </Button>
-          </Link>
+            <Link href="/questions/new">
+              <Button className="shadow-sm">
+                <Plus className="mr-2 h-4 w-4" />
+                New Question
+              </Button>
+            </Link>
+          </div>
         </header>
 
         <div className="flex items-center gap-3">
@@ -86,9 +148,6 @@ export default function QuestionsList() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <Button variant="outline" size="icon" className="bg-card shadow-sm">
-            <ListFilter className="h-4 w-4" />
-          </Button>
         </div>
 
         <div className="grid gap-3">
@@ -103,7 +162,7 @@ export default function QuestionsList() {
               </div>
               <h3 className="text-lg font-medium text-foreground mb-1">No questions found</h3>
               <p className="text-muted-foreground mb-4">
-                {search ? "No questions match your search criteria." : "Your collection is empty. Start adding questions."}
+                {search ? "No questions match your search." : "Your collection is empty. Start adding questions."}
               </p>
               {!search && (
                 <Link href="/questions/new">
@@ -112,49 +171,93 @@ export default function QuestionsList() {
               )}
             </div>
           ) : (
-            filteredQuestions?.map((q) => (
-              <Card key={q.id} className="group hover:border-primary/50 transition-colors shadow-sm overflow-hidden flex flex-col sm:flex-row">
-                <div className="p-4 sm:p-5 flex-1 flex flex-col justify-center">
-                  <div className="flex items-center gap-2 mb-2">
-                    <Badge variant="secondary" className="bg-primary/10 text-primary hover:bg-primary/20 border-transparent font-medium">
-                      {q.type.replace('_', ' ')}
-                    </Badge>
-                    {q.tags.map(tag => (
-                      <Badge key={tag} variant="outline" className="text-muted-foreground font-normal">
-                        {tag}
+            filteredQuestions?.map((q) => {
+              const isStarred = !!(q as { starred?: boolean }).starred;
+              return (
+                <Card key={q.id} className="group hover:border-primary/50 transition-colors shadow-sm overflow-hidden flex flex-col sm:flex-row">
+                  <div className="p-4 sm:p-5 flex-1 flex flex-col justify-center">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Badge variant="secondary" className="bg-primary/10 text-primary hover:bg-primary/20 border-transparent font-medium">
+                        {q.type.replace('_', ' ')}
                       </Badge>
-                    ))}
+                      {isStarred && (
+                        <Badge variant="outline" className="border-yellow-400/60 bg-yellow-50 text-yellow-700 font-normal">
+                          starred
+                        </Badge>
+                      )}
+                      {q.tags.map(tag => (
+                        <Badge key={tag} variant="outline" className="text-muted-foreground font-normal">
+                          {tag}
+                        </Badge>
+                      ))}
+                    </div>
+                    <h3 className="font-serif text-lg font-medium text-foreground line-clamp-2">
+                      {q.prompt || "[No prompt provided]"}
+                    </h3>
                   </div>
-                  <h3 className="font-serif text-lg font-medium text-foreground line-clamp-2">
-                    {q.prompt || "[No prompt provided]"}
-                  </h3>
-                </div>
-                <div className="px-4 py-3 sm:p-5 bg-secondary/20 border-t sm:border-t-0 sm:border-l border-border flex items-center justify-between sm:justify-end gap-4 min-w-[200px]">
-                  <div className="text-sm">
-                    <div className="text-muted-foreground">Reviews</div>
-                    <div className="font-medium text-foreground">{q.progress?.reviewCount || 0}</div>
-                  </div>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" className="opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity">
-                        <MoreVertical className="h-4 w-4" />
+                  <div className="px-4 py-3 sm:p-5 bg-secondary/20 border-t sm:border-t-0 sm:border-l border-border flex items-center justify-between sm:justify-end gap-4 min-w-[200px]">
+                    <div className="text-sm">
+                      <div className="text-muted-foreground">Reviews</div>
+                      <div className="font-medium text-foreground">{q.progress?.reviewCount || 0}</div>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        title={isStarred ? "Unstar" : "Star this question"}
+                        className={cn(
+                          "opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity",
+                          isStarred && "opacity-100 text-yellow-500 hover:text-yellow-600"
+                        )}
+                        onClick={() => toggleStar.mutate({ id: q.id, starred: !isStarred })}
+                      >
+                        <Star className={cn("h-4 w-4", isStarred && "fill-yellow-400 stroke-yellow-500")} />
                       </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onClick={() => setLocation(`/questions/${q.id}/edit`)}>
-                        <Pencil className="mr-2 h-4 w-4" /> Edit
-                      </DropdownMenuItem>
-                      <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => handleDelete(q.id)}>
-                        <Trash2 className="mr-2 h-4 w-4" /> Delete
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-              </Card>
-            ))
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" className="opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity">
+                            <MoreVertical className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => setLocation(`/questions/${q.id}/edit`)}>
+                            <Pencil className="mr-2 h-4 w-4" /> Edit
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => handleDelete(q.id)}>
+                            <Trash2 className="mr-2 h-4 w-4" /> Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  </div>
+                </Card>
+              );
+            })
           )}
         </div>
       </div>
+
+      <AlertDialog open={showDeleteAll} onOpenChange={setShowDeleteAll}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete all questions?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete all {questions?.length ?? 0} questions and their practice history. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={handleDeleteAll}
+              disabled={deleteAll.isPending}
+            >
+              {deleteAll.isPending ? "Deleting..." : "Delete all"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Layout>
   );
 }

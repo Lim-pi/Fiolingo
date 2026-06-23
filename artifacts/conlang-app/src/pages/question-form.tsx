@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, Plus, X, Loader2, ArrowLeftRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -40,21 +40,17 @@ function buildAutoPrompt(type: string, source: string): string {
 
 interface FormState {
   type: string;
-  source: string;           // what to translate FROM (shown as stimulus)
-  prompt: string;           // manual override for the prompt
-  promptOverridden: boolean; // user manually edited prompt
+  source: string;
+  prompt: string;
+  promptOverridden: boolean;
   tags: string;
-  // multiple_choice
   options: string[];
   correctIndex: number;
-  // cloze
   sentence: string;
   clozeAnswer: string;
-  // type_answer
   typeAnswer: string;
   variants: string[];
   bidirectional: boolean;
-  // connect
   pairs: { left: string; right: string }[];
 }
 
@@ -77,14 +73,13 @@ function defaultState(): FormState {
 }
 
 // ---------------------------------------------------------------------------
-// Main form component — keyed by questionId to force remount on navigation
+// Page wrapper — key forces remount when editing a different question
 // ---------------------------------------------------------------------------
 
 export default function QuestionFormPage() {
   const params = useParams();
   const isEditing = !!params.id;
   const questionId = isEditing ? parseInt(params.id as string, 10) : undefined;
-
   return <QuestionForm key={questionId ?? "new"} isEditing={isEditing} questionId={questionId} />;
 }
 
@@ -95,37 +90,46 @@ function QuestionForm({ isEditing, questionId }: { isEditing: boolean; questionI
   const [state, setState] = useState<FormState>(defaultState);
   const set = (patch: Partial<FormState>) => setState(prev => ({ ...prev, ...patch }));
 
+  // Prevent React Query refetches from overwriting in-progress edits.
+  // staleTime: Infinity + refetchOnWindowFocus: false ensures the data stays
+  // stable while the form is open, and a ref guards the one-time init.
+  const formInitialized = useRef(false);
+
   const { data: question, isLoading } = useGetQuestion(questionId ?? 0, {
     query: {
-      enabled: isEditing && !!questionId && !isNaN(questionId),
-      queryKey: getGetQuestionQueryKey(questionId ?? 0)
+      enabled: isEditing && !!questionId && !isNaN(questionId ?? NaN),
+      queryKey: getGetQuestionQueryKey(questionId ?? 0),
+      staleTime: Infinity,
+      refetchOnWindowFocus: false,
     }
   });
 
   const createQuestion = useCreateQuestion();
   const updateQuestion = useUpdateQuestion();
 
-  // Populate form when question data arrives
   useEffect(() => {
-    if (!question || !isEditing) return;
+    if (formInitialized.current || !question || !isEditing) return;
+    formInitialized.current = true;
 
     const c = question.content;
     const hasSource = typeof c.source === "string" && (c.source as string).length > 0;
+    const rawPairs = (c.pairs as { left: string; right: string }[] | undefined) ?? [{ left: "", right: "" }];
+    const rawOptions = (c.options as string[] | undefined) ?? ["", ""];
 
     setState({
       type: question.type,
       source: hasSource ? (c.source as string) : "",
       prompt: question.prompt ?? "",
-      promptOverridden: !hasSource, // if no source, assume prompt was manually set
+      promptOverridden: !hasSource,
       tags: question.tags.join(", "),
-      options: (c.options as string[]) ?? ["", ""],
+      options: rawOptions.length >= 2 ? rawOptions : ["", ""],
       correctIndex: (c.correctIndex as number) ?? 0,
       sentence: (c.sentence as string) ?? "",
       clozeAnswer: (c.answer as string) ?? "",
       typeAnswer: (c.answer as string) ?? "",
       variants: (c.acceptedVariants as string[]) ?? [],
       bidirectional: !!(c.bidirectional),
-      pairs: (c.pairs as { left: string; right: string }[]) ?? [{ left: "", right: "" }],
+      pairs: rawPairs.length >= 1 ? rawPairs : [{ left: "", right: "" }],
     });
   }, [question, isEditing]);
 
@@ -199,7 +203,7 @@ function QuestionForm({ isEditing, questionId }: { isEditing: boolean; questionI
   }
 
   const isSubmitting = createQuestion.isPending || updateQuestion.isPending;
-  const showSource = state.type !== "cloze"; // cloze is self-contained
+  const showSource = state.type !== "cloze";
 
   return (
     <Layout>
@@ -218,7 +222,6 @@ function QuestionForm({ isEditing, questionId }: { isEditing: boolean; questionI
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Type + Tags */}
           <Card>
             <CardContent className="p-6 space-y-5">
               <div className="grid gap-2">
@@ -237,13 +240,12 @@ function QuestionForm({ isEditing, questionId }: { isEditing: boolean; questionI
                 {isEditing && <p className="text-xs text-muted-foreground">Type cannot be changed after creation.</p>}
               </div>
 
-              {/* Source field — what to translate FROM */}
               {showSource && (
                 <div className="grid gap-2">
                   <Label htmlFor="source">
                     Source{" "}
                     <span className="text-muted-foreground font-normal text-xs">
-                      — the word or phrase to translate (shown as the question stimulus)
+                      — word/phrase to translate (shown as the question stimulus)
                     </span>
                   </Label>
                   <Input
@@ -260,7 +262,6 @@ function QuestionForm({ isEditing, questionId }: { isEditing: boolean; questionI
                 </div>
               )}
 
-              {/* Prompt — auto-generated or manually overridden */}
               <div className="grid gap-2">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="prompt">
@@ -283,12 +284,10 @@ function QuestionForm({ isEditing, questionId }: { isEditing: boolean; questionI
                   id="prompt"
                   value={effectivePrompt}
                   onChange={(e) => handlePromptChange(e.target.value)}
-                  placeholder="e.g. Translate: &quot;the cat&quot;"
+                  placeholder='e.g. Translate: "the cat"'
                 />
                 {!state.promptOverridden && autoPrompt && (
-                  <p className="text-xs text-muted-foreground">
-                    Generated from source. Edit to override.
-                  </p>
+                  <p className="text-xs text-muted-foreground">Generated from source. Edit to override.</p>
                 )}
               </div>
 
@@ -307,7 +306,6 @@ function QuestionForm({ isEditing, questionId }: { isEditing: boolean; questionI
             </CardContent>
           </Card>
 
-          {/* Type-specific content */}
           <Card>
             <CardContent className="p-6">
               {state.type === "multiple_choice" && (
@@ -396,7 +394,6 @@ function MultipleChoiceFields({ options, correctIndex, onOptionsChange, onCorrec
                 onOptionsChange(next);
               }}
               placeholder={`Option ${i + 1}`}
-              required
             />
             <Button
               type="button" variant="ghost" size="icon"
@@ -433,7 +430,6 @@ function ClozeFields({ sentence, answer, onSentenceChange, onAnswerChange }: {
           value={sentence}
           onChange={(e) => onSentenceChange(e.target.value)}
           placeholder="The cat sat on the ___."
-          required
         />
         <p className="text-xs text-muted-foreground">Use ___ (three underscores) to mark the blank.</p>
       </div>
@@ -443,10 +439,9 @@ function ClozeFields({ sentence, answer, onSentenceChange, onAnswerChange }: {
           value={answer}
           onChange={(e) => onAnswerChange(e.target.value)}
           placeholder="mat"
-          required
         />
         <p className="text-xs text-muted-foreground">
-          Use <code className="bg-secondary px-1 rounded text-xs">word1/word2</code> to accept multiple words, e.g.{" "}
+          Use <code className="bg-secondary px-1 rounded text-xs">word1/word2</code> to accept alternatives, e.g.{" "}
           <span className="font-medium">mat/rug</span>.
         </p>
       </div>
@@ -479,22 +474,17 @@ function TypeAnswerFields({ answer, variants, bidirectional, hasSource, onAnswer
           value={answer}
           onChange={(e) => onAnswerChange(e.target.value)}
           placeholder="e.g. i thariel druen"
-          required
         />
         <p className="text-xs text-muted-foreground">
-          Use <code className="bg-secondary px-1 rounded text-xs">word1/word2</code> for in-place alternatives, e.g.{" "}
-          <span className="font-medium">The cat/kitty sleeps on the mat/rug</span>.
+          Use <code className="bg-secondary px-1 rounded text-xs">word1/word2</code> for in-place alternatives.
         </p>
       </div>
 
-      {/* Bidirectional toggle — only meaningful when source is set */}
       {hasSource && (
         <div
           className={cn(
             "flex items-start gap-3 p-4 rounded-lg border-2 cursor-pointer transition-all duration-150",
-            bidirectional
-              ? "border-primary bg-primary/5"
-              : "border-border hover:border-primary/40"
+            bidirectional ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"
           )}
           onClick={() => onBidirectionalChange(!bidirectional)}
         >
@@ -507,7 +497,7 @@ function TypeAnswerFields({ answer, variants, bidirectional, hasSource, onAnswer
           <div>
             <p className="text-sm font-medium text-foreground">Practice both directions</p>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Randomly flips source and answer during practice — drills you in both translation directions.
+              Randomly flips source and answer during practice.
             </p>
           </div>
         </div>
@@ -516,28 +506,20 @@ function TypeAnswerFields({ answer, variants, bidirectional, hasSource, onAnswer
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <div>
-            <Label>Alternative full sentences <span className="text-muted-foreground font-normal">(optional)</span></Label>
+            <Label>Alternative answers <span className="text-muted-foreground font-normal">(optional)</span></Label>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Each entry is an entirely different correct answer. Also supports the{" "}
-              <code className="bg-secondary px-1 rounded text-xs">word1/word2</code> syntax.
+              Each is an entirely different correct answer. Also supports{" "}
+              <code className="bg-secondary px-1 rounded text-xs">word1/word2</code>.
             </p>
           </div>
           <Button type="button" variant="outline" size="sm" onClick={addVariant}>
             <Plus className="mr-2 h-4 w-4" /> Add
           </Button>
         </div>
-
-        {variants.length === 0 && (
-          <p className="text-xs text-muted-foreground italic">None added.</p>
-        )}
-
+        {variants.length === 0 && <p className="text-xs text-muted-foreground italic">None added.</p>}
         {variants.map((v, i) => (
           <div key={i} className="flex items-center gap-3">
-            <Input
-              value={v}
-              onChange={(e) => updateVariant(i, e.target.value)}
-              placeholder={`Alternative answer ${i + 1}`}
-            />
+            <Input value={v} onChange={(e) => updateVariant(i, e.target.value)} placeholder={`Alternative ${i + 1}`} />
             <Button type="button" variant="ghost" size="icon" onClick={() => removeVariant(i)}>
               <X className="h-4 w-4" />
             </Button>
@@ -555,8 +537,7 @@ function ConnectFields({ pairs, onPairsChange }: {
   const addPair = () => onPairsChange([...pairs, { left: "", right: "" }]);
   const removePair = (i: number) => { if (pairs.length > 1) onPairsChange(pairs.filter((_, idx) => idx !== i)); };
   const updatePair = (i: number, side: "left" | "right", val: string) => {
-    const next = pairs.map((p, idx) => idx === i ? { ...p, [side]: val } : p);
-    onPairsChange(next);
+    onPairsChange(pairs.map((p, idx) => idx === i ? { ...p, [side]: val } : p));
   };
 
   return (
@@ -567,19 +548,30 @@ function ConnectFields({ pairs, onPairsChange }: {
           <Plus className="mr-2 h-4 w-4" /> Add Pair
         </Button>
       </div>
-
       <div className="grid grid-cols-[1fr_1fr_2rem] gap-2 text-xs text-muted-foreground font-medium px-1">
         <span>Source language</span>
         <span>Target language</span>
         <span />
       </div>
-
       <div className="space-y-3">
         {pairs.map((pair, i) => (
           <div key={i} className="grid grid-cols-[1fr_1fr_2rem] items-center gap-2">
-            <Input value={pair.left} onChange={(e) => updatePair(i, "left", e.target.value)} placeholder="Word / phrase" required />
-            <Input value={pair.right} onChange={(e) => updatePair(i, "right", e.target.value)} placeholder="Translation" required />
-            <Button type="button" variant="ghost" size="icon" onClick={() => removePair(i)} disabled={pairs.length <= 1} className="h-8 w-8">
+            <Input
+              value={pair.left}
+              onChange={(e) => updatePair(i, "left", e.target.value)}
+              placeholder="Word / phrase"
+            />
+            <Input
+              value={pair.right}
+              onChange={(e) => updatePair(i, "right", e.target.value)}
+              placeholder="Translation"
+            />
+            <Button
+              type="button" variant="ghost" size="icon"
+              onClick={() => removePair(i)}
+              disabled={pairs.length <= 1}
+              className="h-8 w-8"
+            >
               <X className="h-4 w-4" />
             </Button>
           </div>
