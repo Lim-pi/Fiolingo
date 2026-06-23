@@ -1,31 +1,27 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import {
   useStartSession,
   useCompleteSession,
   useGetDueCards,
   getGetDueCardsQueryKey,
+  useListQuestions,
+  getListQuestionsQueryKey,
   useSubmitReview
 } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Loader2, ArrowRight, XCircle, CheckCircle2, RotateCcw, Home } from "lucide-react";
+import { Loader2, ArrowRight, XCircle, CheckCircle2, RotateCcw, Home, Shuffle } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Input } from "@/components/ui/input";
 
 // ---------------------------------------------------------------------------
 // Pattern matching helpers
 // ---------------------------------------------------------------------------
 
-/**
- * Parse a pattern like "cat/kitty" or "The cat/kitty sits on the mat/rug"
- * into every possible combination: ["The cat sits on the mat", "The cat sits on the rug", ...]
- */
 function expandPattern(pattern: string): string[] {
   const tokens = pattern.trim().split(/\s+/);
   const groups = tokens.map(token => token.split("/"));
-  // Cartesian product
   let combos: string[][] = [[]];
   for (const group of groups) {
     combos = combos.flatMap(existing => group.map(alt => [...existing, alt]));
@@ -37,11 +33,6 @@ function normalize(s: string) {
   return s.trim().toLowerCase().replace(/[.,!?;:'"]+$/, "").trim();
 }
 
-/**
- * Check if `input` matches `answer` or any of `acceptedVariants`.
- * Both answer and variants support the word/alternative syntax.
- * Returns the canonical answer if matched via a variant (to show "also accepted").
- */
 function checkAnswer(
   input: string,
   answer: string,
@@ -65,11 +56,40 @@ function checkAnswer(
 }
 
 // ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+interface CardItem {
+  question: {
+    id: number;
+    type: string;
+    prompt: string;
+    content: Record<string, unknown>;
+    tags: string[];
+    createdAt: string;
+  };
+  progress: {
+    id: number;
+    questionId: number;
+    interval: number;
+    easeFactor: number;
+    reviewCount: number;
+    correctCount: number;
+    nextReview: string;
+    lastReviewed: string | null;
+  };
+  flipped?: boolean; // for bidirectional questions
+}
+
+// ---------------------------------------------------------------------------
 // Main Practice component
 // ---------------------------------------------------------------------------
 
 export default function Practice() {
   const [, setLocation] = useLocation();
+  const searchString = useSearch();
+  const practiceAll = new URLSearchParams(searchString).get("all") === "true";
+
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [cardsReviewed, setCardsReviewed] = useState(0);
@@ -77,15 +97,61 @@ export default function Practice() {
   const [isFinished, setIsFinished] = useState(false);
   const [feedback, setFeedback] = useState<"correct" | "incorrect" | null>(null);
   const [feedbackMeta, setFeedbackMeta] = useState<{ matchedVia: "answer" | "variant" | null; canonical: string } | null>(null);
+  const [cards, setCards] = useState<CardItem[] | null>(null);
 
   const startSession = useStartSession();
   const completeSession = useCompleteSession();
   const submitReview = useSubmitReview();
 
-  const { data: cards, isLoading: cardsLoading } = useGetDueCards(
-    { limit: 20 },
-    { query: { queryKey: getGetDueCardsQueryKey({ limit: 20 }), refetchOnWindowFocus: false } }
+  const { data: dueCardsData, isLoading: dueLoading } = useGetDueCards(
+    { limit: 50 },
+    { query: { queryKey: getGetDueCardsQueryKey({ limit: 50 }), refetchOnWindowFocus: false, enabled: !practiceAll } }
   );
+
+  const { data: allQuestionsData, isLoading: allLoading } = useListQuestions(
+    {},
+    { query: { queryKey: getListQuestionsQueryKey(), refetchOnWindowFocus: false, enabled: practiceAll } }
+  );
+
+  // Build the card list once data has loaded, applying bidirectional flipping
+  useEffect(() => {
+    if (cards !== null) return; // already built
+    // Wait until data has actually arrived
+    const dataReady = practiceAll ? !!allQuestionsData : !!dueCardsData;
+    if (!dataReady) return;
+
+    const rawCards: CardItem[] = practiceAll
+      ? (allQuestionsData ?? []).map(q => ({
+          question: q as CardItem["question"],
+          progress: {
+            id: 0, questionId: q.id, interval: 1, easeFactor: 2.5,
+            reviewCount: 0, correctCount: 0,
+            nextReview: new Date().toISOString(), lastReviewed: null
+          }
+        }))
+      : (dueCardsData ?? []).map(c => ({
+          question: c.question as CardItem["question"],
+          progress: c.progress as CardItem["progress"]
+        }));
+
+    // Apply bidirectional flipping
+    const processed = rawCards.map(card => {
+      const content = card.question.content;
+      if (
+        card.question.type === "type_answer" &&
+        content.source &&
+        content.bidirectional
+      ) {
+        return { ...card, flipped: Math.random() < 0.5 };
+      }
+      return card;
+    });
+
+    // Shuffle if practicing all
+    if (practiceAll) processed.sort(() => Math.random() - 0.5);
+
+    setCards(processed); // always set, even if empty (triggers "All caught up" state)
+  }, [dueCardsData, allQuestionsData, practiceAll, cards]);
 
   useEffect(() => {
     if (!sessionId && !startSession.isPending) {
@@ -97,10 +163,7 @@ export default function Practice() {
 
   const finishSession = useCallback(() => {
     if (sessionId) {
-      completeSession.mutate({
-        id: sessionId,
-        data: { cardsReviewed, correctCount }
-      });
+      completeSession.mutate({ id: sessionId, data: { cardsReviewed, correctCount } });
     }
     setIsFinished(true);
   }, [sessionId, completeSession, cardsReviewed, correctCount]);
@@ -115,14 +178,10 @@ export default function Practice() {
     }
   }, [cards, currentIndex, finishSession]);
 
-  // Enter key → Continue when feedback is visible
   useEffect(() => {
     if (!feedback) return;
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        handleNext();
-      }
+      if (e.key === "Enter") { e.preventDefault(); handleNext(); }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
@@ -139,13 +198,17 @@ export default function Practice() {
         data: {
           questionId: cards[currentIndex].question.id,
           quality: isCorrect ? 5 : 1,
-          sessionId: sessionId
+          sessionId
         }
       });
     }
   };
 
-  if (cardsLoading || startSession.isPending || !sessionId) {
+  const dataLoading = practiceAll ? allLoading : dueLoading;
+  // Show spinner while: data is fetching, session is starting, or cards haven't been built yet
+  const showSpinner = dataLoading || startSession.isPending || !sessionId || cards === null;
+
+  if (showSpinner && !isFinished) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary mb-4" />
@@ -154,7 +217,7 @@ export default function Practice() {
     );
   }
 
-  if (!cards || cards.length === 0) {
+  if (!isFinished && (!cards || cards.length === 0)) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
         <div className="max-w-md w-full text-center space-y-6">
@@ -162,10 +225,15 @@ export default function Practice() {
             <CheckCircle2 className="h-12 w-12 text-primary" />
           </div>
           <h2 className="text-3xl font-serif font-bold text-foreground">All caught up!</h2>
-          <p className="text-muted-foreground text-lg">You have no cards due right now. Take a break or add some new questions.</p>
-          <div className="pt-8">
-            <Button size="lg" onClick={() => setLocation("/")} className="w-full">
-              Back to Dashboard
+          <p className="text-muted-foreground text-lg">
+            No cards are due right now — your schedule is clear.
+          </p>
+          <div className="pt-4 space-y-3">
+            <Button size="lg" className="w-full" onClick={() => setLocation("/practice?all=true")}>
+              <Shuffle className="mr-2 h-4 w-4" /> Practice anyway
+            </Button>
+            <Button variant="outline" size="lg" className="w-full" onClick={() => setLocation("/")}>
+              <Home className="mr-2 h-4 w-4" /> Back to Dashboard
             </Button>
           </div>
         </div>
@@ -179,7 +247,6 @@ export default function Practice() {
         <Card className="max-w-md w-full border-border shadow-xl">
           <CardContent className="p-8 text-center space-y-6">
             <h2 className="text-3xl font-serif font-bold text-foreground mb-2">Session Complete</h2>
-
             <div className="grid grid-cols-2 gap-4 my-8">
               <div className="bg-secondary/50 p-4 rounded-xl">
                 <div className="text-sm text-muted-foreground mb-1">Reviewed</div>
@@ -192,7 +259,6 @@ export default function Practice() {
                 </div>
               </div>
             </div>
-
             <div className="space-y-3 pt-4">
               <Button size="lg" className="w-full" onClick={() => window.location.reload()}>
                 <RotateCcw className="mr-2 h-4 w-4" /> Practice Again
@@ -230,6 +296,7 @@ export default function Practice() {
         <div className="w-full flex-1 flex flex-col justify-center max-w-2xl mx-auto py-8">
           <QuestionDisplay
             question={currentCard.question}
+            flipped={currentCard.flipped ?? false}
             feedback={feedback}
             onAnswer={handleAnswer}
           />
@@ -247,11 +314,9 @@ export default function Practice() {
                 "flex items-center gap-3 font-semibold text-lg",
                 feedback === "correct" ? "text-emerald-800" : "text-destructive"
               )}>
-                {feedback === "correct" ? (
-                  <><CheckCircle2 className="h-6 w-6 shrink-0" /> Correct!</>
-                ) : (
-                  <><XCircle className="h-6 w-6 shrink-0" /> Incorrect</>
-                )}
+                {feedback === "correct"
+                  ? <><CheckCircle2 className="h-6 w-6 shrink-0" /> Correct!</>
+                  : <><XCircle className="h-6 w-6 shrink-0" /> Incorrect</>}
               </div>
               {feedback === "correct" && feedbackMeta?.matchedVia === "variant" && (
                 <p className="text-sm text-emerald-700 pl-9">
@@ -287,8 +352,9 @@ export default function Practice() {
 // QuestionDisplay
 // ---------------------------------------------------------------------------
 
-function QuestionDisplay({ question, feedback, onAnswer }: {
-  question: any;
+function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
+  question: CardItem["question"];
+  flipped: boolean;
   feedback: "correct" | "incorrect" | null;
   onAnswer: (correct: boolean, meta?: { matchedVia: "answer" | "variant" | null; canonical: string }) => void;
 }) {
@@ -300,53 +366,67 @@ function QuestionDisplay({ question, feedback, onAnswer }: {
     setSelectedOption(null);
   }, [question.id]);
 
-  const handleMultipleChoice = (index: number) => {
-    if (feedback) return;
-    setSelectedOption(index);
-    const correctIndex = question.content.correctIndex as number;
-    const isCorrect = index === correctIndex;
-    const canonical = (question.content.options as string[])[correctIndex];
-    onAnswer(isCorrect, { matchedVia: isCorrect ? "answer" : null, canonical });
-  };
+  const content = question.content;
+
+  // Resolve effective prompt and answer, accounting for bidirectional flip
+  let displayPrompt = question.prompt;
+  let effectiveAnswer = content.answer as string | undefined;
+  let effectiveVariants = (content.acceptedVariants as string[]) ?? [];
+  let effectiveSource = content.source as string | undefined;
+
+  if (flipped && content.source) {
+    // Reversed: show the translation as the stimulus, expect the source back
+    displayPrompt = `Translate: \u201c${content.answer}\u201d`;
+    effectiveAnswer = content.source as string;
+    effectiveVariants = [];
+    effectiveSource = content.answer as string;
+  }
 
   const handleTextSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (feedback || !inputValue.trim()) return;
 
-    if (question.type === "cloze") {
-      const answer = question.content.answer as string;
-      const result = checkAnswer(inputValue, answer, []);
-      onAnswer(result.correct, result);
-    } else if (question.type === "type_answer") {
-      const answer = question.content.answer as string;
-      const variants = (question.content.acceptedVariants as string[]) || [];
-      const result = checkAnswer(inputValue, answer, variants);
-      onAnswer(result.correct, result);
-    }
+    const answer = effectiveAnswer ?? "";
+    const variants = effectiveVariants;
+
+    const result = checkAnswer(inputValue, answer, variants);
+    onAnswer(result.correct, result);
   };
+
+  const handleMultipleChoice = (index: number) => {
+    if (feedback) return;
+    setSelectedOption(index);
+    const correctIndex = content.correctIndex as number;
+    const isCorrect = index === correctIndex;
+    const canonical = (content.options as string[])[correctIndex];
+    onAnswer(isCorrect, { matchedVia: isCorrect ? "answer" : null, canonical });
+  };
+
+  // Resolved display prompt (may use source as stimulus)
+  const stimulus = effectiveSource ?? displayPrompt;
 
   return (
     <div className="w-full space-y-8 animate-in fade-in slide-in-from-right-4 duration-300">
-      {question.prompt && (
+      {displayPrompt && (
         <h2 className="text-2xl sm:text-3xl font-serif font-medium text-foreground text-center leading-relaxed">
-          {question.prompt}
+          {displayPrompt}
         </h2>
       )}
 
       {question.type === "multiple_choice" && (
         <MultipleChoiceInput
-          options={question.content.options as string[]}
-          correctIndex={question.content.correctIndex as number}
+          options={content.options as string[]}
+          correctIndex={content.correctIndex as number}
           selectedOption={selectedOption}
           feedback={feedback}
           onSelect={handleMultipleChoice}
         />
       )}
 
-      {(question.type === "cloze" || question.type === "type_answer") && (
-        <TextAnswerInput
-          type={question.type}
-          sentence={question.type === "cloze" ? (question.content.sentence as string) : undefined}
+      {(question.type === "cloze") && (
+        <ClozeInput
+          sentence={content.sentence as string}
+          answer={content.answer as string}
           inputValue={inputValue}
           feedback={feedback}
           onChange={setInputValue}
@@ -354,9 +434,20 @@ function QuestionDisplay({ question, feedback, onAnswer }: {
         />
       )}
 
+      {question.type === "type_answer" && (
+        <TypeAnswerInput
+          stimulus={!flipped && content.source ? (content.source as string) : undefined}
+          inputValue={inputValue}
+          feedback={feedback}
+          onChange={setInputValue}
+          onSubmit={handleTextSubmit}
+          correctAnswer={effectiveAnswer}
+        />
+      )}
+
       {question.type === "connect" && (
         <ConnectInput
-          pairs={question.content.pairs as { left: string; right: string }[]}
+          pairs={content.pairs as { left: string; right: string }[]}
           feedback={feedback}
           onAnswer={onAnswer}
         />
@@ -382,16 +473,12 @@ function MultipleChoiceInput({ options, correctIndex, selectedOption, feedback, 
         const isSelected = selectedOption === i;
         const isCorrectAnswer = i === correctIndex;
 
-        let btnClass = "justify-start h-auto py-4 px-6 text-lg whitespace-normal text-left font-normal border-2 transition-all";
+        let btnClass = "justify-start h-auto py-4 px-6 text-lg whitespace-normal text-left font-normal border-2 transition-all duration-150";
 
         if (feedback) {
-          if (isCorrectAnswer) {
-            btnClass = cn(btnClass, "border-emerald-500 bg-emerald-50 text-emerald-900");
-          } else if (isSelected && !isCorrectAnswer) {
-            btnClass = cn(btnClass, "border-destructive bg-destructive/10 text-destructive");
-          } else {
-            btnClass = cn(btnClass, "opacity-40");
-          }
+          if (isCorrectAnswer) btnClass = cn(btnClass, "border-emerald-500 bg-emerald-50 text-emerald-900");
+          else if (isSelected) btnClass = cn(btnClass, "border-destructive bg-destructive/10 text-destructive");
+          else btnClass = cn(btnClass, "opacity-40");
         } else if (isSelected) {
           btnClass = cn(btnClass, "border-primary bg-primary/5");
         } else {
@@ -415,67 +502,78 @@ function MultipleChoiceInput({ options, correctIndex, selectedOption, feedback, 
 }
 
 // ---------------------------------------------------------------------------
-// Text answer (cloze + type_answer)
+// Cloze
 // ---------------------------------------------------------------------------
 
-function TextAnswerInput({ type, sentence, inputValue, feedback, onChange, onSubmit }: {
-  type: "cloze" | "type_answer";
-  sentence?: string;
+function ClozeInput({ sentence, answer, inputValue, feedback, onChange, onSubmit }: {
+  sentence: string;
+  answer: string;
   inputValue: string;
   feedback: "correct" | "incorrect" | null;
   onChange: (v: string) => void;
   onSubmit: (e: React.FormEvent) => void;
 }) {
+  const parts = sentence.split("___");
+  return (
+    <form onSubmit={onSubmit} className="space-y-6 mt-8 text-center">
+      <div className="text-2xl sm:text-3xl font-medium leading-relaxed flex flex-wrap items-baseline justify-center gap-x-2 gap-y-1">
+        {parts.map((part, i) => (
+          <span key={i} className="flex items-baseline gap-x-2">
+            <span>{part}</span>
+            {i < parts.length - 1 && (
+              <input
+                autoFocus
+                value={inputValue}
+                onChange={(e) => onChange(e.target.value)}
+                disabled={feedback !== null}
+                className={cn(
+                  "inline-block w-40 text-center text-2xl sm:text-3xl font-bold border-b-2 border-t-0 border-x-0 rounded-none px-0 shadow-none focus:outline-none bg-transparent transition-colors duration-150",
+                  feedback === "correct" && "border-emerald-500 text-emerald-700",
+                  feedback === "incorrect" && "border-destructive text-destructive",
+                  !feedback && "border-foreground/40 focus:border-primary"
+                )}
+              />
+            )}
+          </span>
+        ))}
+      </div>
+      {!feedback && (
+        <Button type="submit" size="lg" disabled={!inputValue.trim()}>Check Answer</Button>
+      )}
+      {feedback === "incorrect" && (
+        <p className="text-emerald-700 font-medium text-lg">
+          Answer: <span className="font-bold">{answer}</span>
+        </p>
+      )}
+    </form>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Type answer
+// ---------------------------------------------------------------------------
+
+function TypeAnswerInput({ stimulus, inputValue, feedback, onChange, onSubmit, correctAnswer }: {
+  stimulus?: string;
+  inputValue: string;
+  feedback: "correct" | "incorrect" | null;
+  onChange: (v: string) => void;
+  onSubmit: (e: React.FormEvent) => void;
+  correctAnswer?: string;
+}) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!feedback) inputRef.current?.focus();
-  }, [feedback, inputValue]);
-
-  const inputClass = cn(
-    "text-2xl sm:text-3xl font-medium text-center border-b-2 border-t-0 border-x-0 rounded-none px-0 shadow-none focus-visible:ring-0 bg-transparent h-auto py-2",
-    feedback === "correct" && "border-emerald-500 text-emerald-700",
-    feedback === "incorrect" && "border-destructive text-destructive",
-    !feedback && "border-foreground/30 focus-visible:border-primary"
-  );
-
-  if (type === "cloze" && sentence) {
-    const parts = sentence.split("___");
-    return (
-      <form onSubmit={onSubmit} className="space-y-6 mt-8 text-center">
-        <div className="text-2xl sm:text-3xl font-medium leading-relaxed flex flex-wrap items-baseline justify-center gap-x-2 gap-y-1">
-          {parts.map((part, i) => (
-            <span key={i} className="flex items-baseline gap-x-2">
-              <span>{part}</span>
-              {i < parts.length - 1 && (
-                <input
-                  ref={inputRef}
-                  autoFocus
-                  value={inputValue}
-                  onChange={(e) => onChange(e.target.value)}
-                  disabled={feedback !== null}
-                  className={cn(
-                    "inline-block w-40 text-center text-2xl sm:text-3xl font-bold border-b-2 border-t-0 border-x-0 rounded-none px-0 shadow-none focus:outline-none bg-transparent",
-                    feedback === "correct" && "border-emerald-500 text-emerald-700",
-                    feedback === "incorrect" && "border-destructive text-destructive",
-                    !feedback && "border-foreground/40 focus:border-primary"
-                  )}
-                />
-              )}
-            </span>
-          ))}
-        </div>
-        {!feedback && (
-          <Button type="submit" size="lg" disabled={!inputValue.trim()}>
-            Check Answer
-          </Button>
-        )}
-      </form>
-    );
-  }
+  }, [feedback]);
 
   return (
     <form onSubmit={onSubmit} className="space-y-6 mt-8 max-w-lg mx-auto w-full">
+      {stimulus && (
+        <p className="text-2xl sm:text-3xl font-serif font-medium text-foreground text-center">
+          {stimulus}
+        </p>
+      )}
       <input
         ref={inputRef}
         autoFocus
@@ -483,7 +581,12 @@ function TextAnswerInput({ type, sentence, inputValue, feedback, onChange, onSub
         value={inputValue}
         onChange={(e) => onChange(e.target.value)}
         disabled={feedback !== null}
-        className={cn(inputClass, "w-full placeholder:text-foreground/25 placeholder:text-xl")}
+        className={cn(
+          "w-full text-center text-2xl sm:text-3xl font-medium border-b-2 border-t-0 border-x-0 rounded-none px-0 py-2 shadow-none focus:outline-none bg-transparent placeholder:text-foreground/25 placeholder:text-xl transition-colors duration-150",
+          feedback === "correct" && "border-emerald-500 text-emerald-700",
+          feedback === "incorrect" && "border-destructive text-destructive",
+          !feedback && "border-foreground/30 focus:border-primary"
+        )}
       />
       {!feedback && (
         <Button type="submit" size="lg" className="w-full" disabled={!inputValue.trim()}>
@@ -505,7 +608,7 @@ function ConnectInput({ pairs, feedback, onAnswer }: {
 }) {
   const [shuffledRight] = useState(() => [...pairs.map(p => p.right)].sort(() => Math.random() - 0.5));
   const [selectedLeft, setSelectedLeft] = useState<number | null>(null);
-  const [matched, setMatched] = useState<Map<number, number>>(new Map()); // leftIdx -> rightIdx
+  const [matched, setMatched] = useState<Map<number, number>>(new Map());
   const [wrongPair, setWrongPair] = useState<[number, number] | null>(null);
 
   const rightToLeftIdx = new Map(pairs.map((p, i) => [p.right, i]));
@@ -526,16 +629,12 @@ function ConnectInput({ pairs, feedback, onAnswer }: {
       newMatched.set(selectedLeft, rightIdx);
       setMatched(newMatched);
       setSelectedLeft(null);
-
       if (newMatched.size === pairs.length) {
         setTimeout(() => onAnswer(true, { matchedVia: "answer", canonical: "" }), 300);
       }
     } else {
       setWrongPair([selectedLeft, rightIdx]);
-      setTimeout(() => {
-        setWrongPair(null);
-        setSelectedLeft(null);
-      }, 600);
+      setTimeout(() => { setWrongPair(null); setSelectedLeft(null); }, 600);
     }
   };
 
@@ -554,7 +653,7 @@ function ConnectInput({ pairs, feedback, onAnswer }: {
               onClick={() => handleLeftClick(i)}
               disabled={!!feedback || isMatched}
               className={cn(
-                "w-full py-3 px-4 rounded-lg border-2 text-left font-medium transition-all text-sm cursor-pointer",
+                "w-full py-3 px-4 rounded-lg border-2 text-left font-medium transition-all duration-150 text-sm cursor-pointer",
                 isMatched && "border-emerald-500 bg-emerald-50 text-emerald-800 opacity-70 cursor-default",
                 isSelected && !isMatched && "border-primary bg-primary/10 shadow-sm",
                 isWrong && "border-destructive bg-destructive/10 animate-pulse",
@@ -576,7 +675,7 @@ function ConnectInput({ pairs, feedback, onAnswer }: {
               onClick={() => handleRightClick(rightItem)}
               disabled={!!feedback || isMatched || selectedLeft === null}
               className={cn(
-                "w-full py-3 px-4 rounded-lg border-2 text-left font-medium transition-all text-sm cursor-pointer",
+                "w-full py-3 px-4 rounded-lg border-2 text-left font-medium transition-all duration-150 text-sm cursor-pointer",
                 isMatched && "border-emerald-500 bg-emerald-50 text-emerald-800 opacity-70 cursor-default",
                 isWrong && "border-destructive bg-destructive/10 animate-pulse",
                 !isMatched && !isWrong && selectedLeft !== null && "border-border hover:border-primary/50 hover:bg-secondary/50",

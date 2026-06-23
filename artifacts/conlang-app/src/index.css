@@ -97,6 +97,15 @@
   --app-font-mono: 'JetBrains Mono', monospace;
   --radius: 0.5rem;
 
+  --primary-border: hsl(11 63% 48%);
+  --destructive-border: hsl(0 72% 50%);
+  --secondary-border: hsl(215 25% 84%);
+  --muted-border: hsl(215 20% 86%);
+  --accent-border: hsl(40 25% 82%);
+  --sidebar-primary-border: hsl(11 63% 48%);
+  --sidebar-accent-border: hsl(40 20% 82%);
+  --button-outline: hsl(215 20% 82%);
+
   --chart-1: 11 63% 58%;
   --chart-2: 215 47% 30%;
   --chart-3: 142 40% 45%;

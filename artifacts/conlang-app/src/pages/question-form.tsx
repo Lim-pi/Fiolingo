@@ -11,160 +11,179 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Plus, X, Loader2, Sparkles } from "lucide-react";
+import { ArrowLeft, Plus, X, Loader2, ArrowLeftRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // ---------------------------------------------------------------------------
-// Auto-prompt helpers
+// Auto-prompt generation
 // ---------------------------------------------------------------------------
 
-function buildAutoPrompt(type: string, answer: string, sentence?: string): string {
-  if (type === "type_answer" && answer.trim()) {
-    return `Translate: \u201c${answer.trim()}\u201d`;
+function buildAutoPrompt(type: string, source: string): string {
+  if (!source.trim()) {
+    if (type === "connect") return "Connect the translations:";
+    if (type === "multiple_choice") return "Choose the correct translation:";
+    if (type === "cloze") return "Fill in the blank:";
+    return "";
   }
-  if (type === "cloze" && sentence?.trim()) {
-    return "Fill in the blank:";
-  }
-  if (type === "connect") {
-    return "Match each word to its translation:";
-  }
-  return "";
+  if (type === "type_answer") return `Translate: \u201c${source.trim()}\u201d`;
+  if (type === "multiple_choice") return `Choose the correct translation of \u201c${source.trim()}\u201d:`;
+  if (type === "connect") return "Connect the translations:";
+  if (type === "cloze") return "Fill in the blank:";
+  return `Translate: \u201c${source.trim()}\u201d`;
 }
 
 // ---------------------------------------------------------------------------
-// Form
+// Form state
 // ---------------------------------------------------------------------------
 
-export default function QuestionForm() {
-  const [, setLocation] = useLocation();
+interface FormState {
+  type: string;
+  source: string;           // what to translate FROM (shown as stimulus)
+  prompt: string;           // manual override for the prompt
+  promptOverridden: boolean; // user manually edited prompt
+  tags: string;
+  // multiple_choice
+  options: string[];
+  correctIndex: number;
+  // cloze
+  sentence: string;
+  clozeAnswer: string;
+  // type_answer
+  typeAnswer: string;
+  variants: string[];
+  bidirectional: boolean;
+  // connect
+  pairs: { left: string; right: string }[];
+}
+
+function defaultState(): FormState {
+  return {
+    type: "type_answer",
+    source: "",
+    prompt: "",
+    promptOverridden: false,
+    tags: "",
+    options: ["", ""],
+    correctIndex: 0,
+    sentence: "",
+    clozeAnswer: "",
+    typeAnswer: "",
+    variants: [],
+    bidirectional: false,
+    pairs: [{ left: "", right: "" }],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Main form component — keyed by questionId to force remount on navigation
+// ---------------------------------------------------------------------------
+
+export default function QuestionFormPage() {
   const params = useParams();
   const isEditing = !!params.id;
-  const questionId = isEditing ? parseInt(params.id as string) : undefined;
+  const questionId = isEditing ? parseInt(params.id as string, 10) : undefined;
 
+  return <QuestionForm key={questionId ?? "new"} isEditing={isEditing} questionId={questionId} />;
+}
+
+function QuestionForm({ isEditing, questionId }: { isEditing: boolean; questionId?: number }) {
+  const [, setLocation] = useLocation();
   const { toast } = useToast();
 
-  const [type, setType] = useState<string>("multiple_choice");
-  const [prompt, setPrompt] = useState("");
-  const [promptTouched, setPromptTouched] = useState(false);
-  const [tags, setTags] = useState("");
+  const [state, setState] = useState<FormState>(defaultState);
+  const set = (patch: Partial<FormState>) => setState(prev => ({ ...prev, ...patch }));
 
-  // multiple_choice
-  const [options, setOptions] = useState<string[]>(["", ""]);
-  const [correctIndex, setCorrectIndex] = useState(0);
-
-  // cloze
-  const [sentence, setSentence] = useState("");
-  const [clozeAnswer, setClozeAnswer] = useState("");
-
-  // type_answer
-  const [typeAnswer, setTypeAnswer] = useState("");
-  const [variants, setVariants] = useState<string[]>([]);
-
-  // connect
-  const [pairs, setPairs] = useState<{ left: string; right: string }[]>([{ left: "", right: "" }]);
-
-  const prevAutoPromptRef = useRef("");
-
-  const { data: question, isLoading } = useGetQuestion(questionId as number, {
+  const { data: question, isLoading } = useGetQuestion(questionId ?? 0, {
     query: {
-      enabled: isEditing && !!questionId,
-      queryKey: getGetQuestionQueryKey(questionId as number)
+      enabled: isEditing && !!questionId && !isNaN(questionId),
+      queryKey: getGetQuestionQueryKey(questionId ?? 0)
     }
   });
 
   const createQuestion = useCreateQuestion();
   const updateQuestion = useUpdateQuestion();
 
+  // Populate form when question data arrives
   useEffect(() => {
-    if (question && isEditing) {
-      setType(question.type);
-      setPrompt(question.prompt || "");
-      setPromptTouched(true);
-      setTags(question.tags.join(", "));
+    if (!question || !isEditing) return;
 
-      if (question.type === "multiple_choice") {
-        setOptions(question.content.options as string[] || ["", ""]);
-        setCorrectIndex(question.content.correctIndex as number || 0);
-      } else if (question.type === "cloze") {
-        setSentence(question.content.sentence as string || "");
-        setClozeAnswer(question.content.answer as string || "");
-      } else if (question.type === "type_answer") {
-        setTypeAnswer(question.content.answer as string || "");
-        setVariants(question.content.acceptedVariants as string[] || []);
-      } else if (question.type === "connect") {
-        setPairs(question.content.pairs as { left: string; right: string }[] || [{ left: "", right: "" }]);
-      }
-    }
+    const c = question.content;
+    const hasSource = typeof c.source === "string" && (c.source as string).length > 0;
+
+    setState({
+      type: question.type,
+      source: hasSource ? (c.source as string) : "",
+      prompt: question.prompt ?? "",
+      promptOverridden: !hasSource, // if no source, assume prompt was manually set
+      tags: question.tags.join(", "),
+      options: (c.options as string[]) ?? ["", ""],
+      correctIndex: (c.correctIndex as number) ?? 0,
+      sentence: (c.sentence as string) ?? "",
+      clozeAnswer: (c.answer as string) ?? "",
+      typeAnswer: (c.answer as string) ?? "",
+      variants: (c.acceptedVariants as string[]) ?? [],
+      bidirectional: !!(c.bidirectional),
+      pairs: (c.pairs as { left: string; right: string }[]) ?? [{ left: "", right: "" }],
+    });
   }, [question, isEditing]);
 
-  // Auto-generate prompt when answer/sentence changes and prompt hasn't been manually touched
-  useEffect(() => {
-    if (promptTouched) return;
-    const suggested = buildAutoPrompt(type, typeAnswer, sentence);
-    if (suggested && (prompt === "" || prompt === prevAutoPromptRef.current)) {
-      prevAutoPromptRef.current = suggested;
-      setPrompt(suggested);
-    }
-  }, [type, typeAnswer, sentence, prompt, promptTouched]);
+  // Auto-generate prompt from source
+  const autoPrompt = buildAutoPrompt(state.type, state.source);
+  const effectivePrompt = state.promptOverridden ? state.prompt : (autoPrompt || state.prompt);
 
-  // Reset promptTouched when type changes
   const handleTypeChange = (newType: string) => {
-    setType(newType);
-    setPromptTouched(false);
-    setPrompt("");
-    prevAutoPromptRef.current = "";
+    set({ type: newType, promptOverridden: false, prompt: "" });
   };
 
-  const applySuggestedPrompt = () => {
-    const suggested = buildAutoPrompt(type, typeAnswer, sentence);
-    if (suggested) {
-      setPrompt(suggested);
-      prevAutoPromptRef.current = suggested;
-      setPromptTouched(false);
-    }
+  const handleSourceChange = (val: string) => {
+    set({ source: val, promptOverridden: false });
   };
 
-  const autoPromptSuggestion = buildAutoPrompt(type, typeAnswer, sentence);
-  const showSuggestButton = !isEditing && autoPromptSuggestion && promptTouched && prompt !== autoPromptSuggestion;
+  const handlePromptChange = (val: string) => {
+    set({ prompt: val, promptOverridden: true });
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
     let content: Record<string, unknown> = {};
-    if (type === "multiple_choice") {
-      content = { options: options.filter(o => o.trim() !== ""), correctIndex };
-    } else if (type === "cloze") {
-      content = { sentence, answer: clozeAnswer };
-    } else if (type === "type_answer") {
-      content = { answer: typeAnswer, acceptedVariants: variants.filter(v => v.trim() !== "") };
-    } else if (type === "connect") {
-      content = { pairs: pairs.filter(p => p.left.trim() !== "" && p.right.trim() !== "") };
+    if (state.type === "multiple_choice") {
+      content = {
+        options: state.options.filter(o => o.trim()),
+        correctIndex: state.correctIndex,
+        ...(state.source.trim() ? { source: state.source.trim() } : {})
+      };
+    } else if (state.type === "cloze") {
+      content = { sentence: state.sentence, answer: state.clozeAnswer };
+    } else if (state.type === "type_answer") {
+      content = {
+        answer: state.typeAnswer,
+        acceptedVariants: state.variants.filter(v => v.trim()),
+        ...(state.source.trim() ? { source: state.source.trim() } : {}),
+        ...(state.bidirectional ? { bidirectional: true } : {}),
+      };
+    } else if (state.type === "connect") {
+      content = { pairs: state.pairs.filter(p => p.left.trim() && p.right.trim()) };
     }
 
-    const effectivePrompt = prompt.trim() || buildAutoPrompt(type, typeAnswer, sentence) || "Translate this.";
+    const finalPrompt = effectivePrompt.trim() || buildAutoPrompt(state.type, "") || "Translate this.";
 
     const data = {
-      type: type as "multiple_choice" | "cloze" | "type_answer" | "connect",
-      prompt: effectivePrompt,
-      tags: tags.split(",").map(t => t.trim()).filter(t => t !== ""),
-      content
+      type: state.type as "multiple_choice" | "cloze" | "type_answer" | "connect",
+      prompt: finalPrompt,
+      tags: state.tags.split(",").map(t => t.trim()).filter(Boolean),
+      content,
     };
 
     if (isEditing && questionId) {
       updateQuestion.mutate({ id: questionId, data }, {
-        onSuccess: () => {
-          toast({ title: "Question updated" });
-          setLocation("/questions");
-        }
+        onSuccess: () => { toast({ title: "Question updated" }); setLocation("/questions"); }
       });
     } else {
       createQuestion.mutate({ data }, {
-        onSuccess: () => {
-          toast({ title: "Question created" });
-          setLocation("/questions");
-        }
+        onSuccess: () => { toast({ title: "Question created" }); setLocation("/questions"); }
       });
     }
   };
@@ -180,6 +199,7 @@ export default function QuestionForm() {
   }
 
   const isSubmitting = createQuestion.isPending || updateQuestion.isPending;
+  const showSource = state.type !== "cloze"; // cloze is self-contained
 
   return (
     <Layout>
@@ -197,109 +217,137 @@ export default function QuestionForm() {
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-8">
+        <form onSubmit={handleSubmit} className="space-y-6">
+          {/* Type + Tags */}
           <Card>
-            <CardContent className="p-6 space-y-6">
+            <CardContent className="p-6 space-y-5">
               <div className="grid gap-2">
                 <Label htmlFor="type">Question Type</Label>
-                <Select value={type} onValueChange={handleTypeChange} disabled={isEditing}>
+                <Select value={state.type} onValueChange={handleTypeChange} disabled={isEditing}>
                   <SelectTrigger id="type">
                     <SelectValue placeholder="Select type" />
                   </SelectTrigger>
                   <SelectContent>
+                    <SelectItem value="type_answer">Type Answer</SelectItem>
                     <SelectItem value="multiple_choice">Multiple Choice</SelectItem>
                     <SelectItem value="cloze">Cloze (fill in the blank)</SelectItem>
-                    <SelectItem value="type_answer">Type Answer</SelectItem>
                     <SelectItem value="connect">Connect Pairs</SelectItem>
                   </SelectContent>
                 </Select>
                 {isEditing && <p className="text-xs text-muted-foreground">Type cannot be changed after creation.</p>}
               </div>
 
+              {/* Source field — what to translate FROM */}
+              {showSource && (
+                <div className="grid gap-2">
+                  <Label htmlFor="source">
+                    Source{" "}
+                    <span className="text-muted-foreground font-normal text-xs">
+                      — the word or phrase to translate (shown as the question stimulus)
+                    </span>
+                  </Label>
+                  <Input
+                    id="source"
+                    value={state.source}
+                    onChange={(e) => handleSourceChange(e.target.value)}
+                    placeholder={
+                      state.type === "connect"
+                        ? "Optional — pairs already show both sides"
+                        : "e.g. the ancient forest"
+                    }
+                    disabled={state.type === "connect"}
+                  />
+                </div>
+              )}
+
+              {/* Prompt — auto-generated or manually overridden */}
               <div className="grid gap-2">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="prompt">
-                    Prompt{(type === "cloze" || type === "connect") && <span className="text-muted-foreground font-normal"> (optional)</span>}
+                    Prompt{" "}
+                    <span className="text-muted-foreground font-normal text-xs">
+                      {state.promptOverridden ? "— custom" : "— auto-generated"}
+                    </span>
                   </Label>
-                  {showSuggestButton && (
+                  {state.promptOverridden && autoPrompt && (
                     <button
                       type="button"
-                      onClick={applySuggestedPrompt}
-                      className="flex items-center gap-1 text-xs text-primary hover:underline cursor-pointer"
+                      onClick={() => set({ prompt: "", promptOverridden: false })}
+                      className="text-xs text-primary hover:underline cursor-pointer"
                     >
-                      <Sparkles className="h-3 w-3" />
-                      Use: &ldquo;{autoPromptSuggestion}&rdquo;
+                      Reset to auto
                     </button>
                   )}
                 </div>
                 <Input
                   id="prompt"
-                  value={prompt}
-                  onChange={(e) => {
-                    setPrompt(e.target.value);
-                    setPromptTouched(true);
-                  }}
-                  placeholder={
-                    type === "type_answer"
-                      ? "e.g. Translate: \u201cthe cat sleeps\u201d"
-                      : type === "cloze"
-                      ? "e.g. Fill in the blank:"
-                      : type === "connect"
-                      ? "e.g. Match each word to its translation:"
-                      : "e.g. What does this word mean?"
-                  }
-                  required={type === "multiple_choice"}
+                  value={effectivePrompt}
+                  onChange={(e) => handlePromptChange(e.target.value)}
+                  placeholder="e.g. Translate: &quot;the cat&quot;"
                 />
+                {!state.promptOverridden && autoPrompt && (
+                  <p className="text-xs text-muted-foreground">
+                    Generated from source. Edit to override.
+                  </p>
+                )}
               </div>
 
               <div className="grid gap-2">
-                <Label htmlFor="tags">Tags <span className="text-muted-foreground font-normal">(comma separated)</span></Label>
+                <Label htmlFor="tags">
+                  Tags{" "}
+                  <span className="text-muted-foreground font-normal text-xs">(comma separated)</span>
+                </Label>
                 <Input
                   id="tags"
-                  value={tags}
-                  onChange={(e) => setTags(e.target.value)}
+                  value={state.tags}
+                  onChange={(e) => set({ tags: e.target.value })}
                   placeholder="e.g. greetings, nouns, chapter 1"
                 />
               </div>
             </CardContent>
           </Card>
 
+          {/* Type-specific content */}
           <Card>
             <CardContent className="p-6">
-              {type === "multiple_choice" && (
+              {state.type === "multiple_choice" && (
                 <MultipleChoiceFields
-                  options={options}
-                  correctIndex={correctIndex}
-                  onOptionsChange={setOptions}
-                  onCorrectIndexChange={setCorrectIndex}
+                  options={state.options}
+                  correctIndex={state.correctIndex}
+                  onOptionsChange={(options) => set({ options })}
+                  onCorrectIndexChange={(correctIndex) => set({ correctIndex })}
                 />
               )}
-              {type === "cloze" && (
+              {state.type === "cloze" && (
                 <ClozeFields
-                  sentence={sentence}
-                  answer={clozeAnswer}
-                  onSentenceChange={setSentence}
-                  onAnswerChange={setClozeAnswer}
+                  sentence={state.sentence}
+                  answer={state.clozeAnswer}
+                  onSentenceChange={(sentence) => set({ sentence })}
+                  onAnswerChange={(clozeAnswer) => set({ clozeAnswer })}
                 />
               )}
-              {type === "type_answer" && (
+              {state.type === "type_answer" && (
                 <TypeAnswerFields
-                  answer={typeAnswer}
-                  variants={variants}
-                  onAnswerChange={setTypeAnswer}
-                  onVariantsChange={setVariants}
+                  answer={state.typeAnswer}
+                  variants={state.variants}
+                  bidirectional={state.bidirectional}
+                  hasSource={state.source.trim().length > 0}
+                  onAnswerChange={(typeAnswer) => set({ typeAnswer })}
+                  onVariantsChange={(variants) => set({ variants })}
+                  onBidirectionalChange={(bidirectional) => set({ bidirectional })}
                 />
               )}
-              {type === "connect" && (
-                <ConnectFields pairs={pairs} onPairsChange={setPairs} />
+              {state.type === "connect" && (
+                <ConnectFields
+                  pairs={state.pairs}
+                  onPairsChange={(pairs) => set({ pairs })}
+                />
               )}
             </CardContent>
           </Card>
 
           <div className="flex justify-end gap-3">
-            <Button type="button" variant="outline" onClick={() => setLocation("/questions")}>
-              Cancel
-            </Button>
+            <Button type="button" variant="outline" onClick={() => setLocation("/questions")}>Cancel</Button>
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {isEditing ? "Save Changes" : "Create Question"}
@@ -324,7 +372,7 @@ function MultipleChoiceFields({ options, correctIndex, onOptionsChange, onCorrec
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <Label>Options</Label>
+        <Label>Answer options</Label>
         <Button type="button" variant="outline" size="sm" onClick={() => onOptionsChange([...options, ""])}>
           <Plus className="mr-2 h-4 w-4" /> Add Option
         </Button>
@@ -337,7 +385,7 @@ function MultipleChoiceFields({ options, correctIndex, onOptionsChange, onCorrec
               name="correct_option"
               checked={correctIndex === i}
               onChange={() => onCorrectIndexChange(i)}
-              className="w-4 h-4 text-primary focus:ring-primary cursor-pointer shrink-0"
+              className="w-4 h-4 text-primary cursor-pointer shrink-0"
               title="Mark as correct answer"
             />
             <Input
@@ -351,13 +399,10 @@ function MultipleChoiceFields({ options, correctIndex, onOptionsChange, onCorrec
               required
             />
             <Button
-              type="button"
-              variant="ghost"
-              size="icon"
+              type="button" variant="ghost" size="icon"
               onClick={() => {
                 if (options.length > 2) {
-                  const next = options.filter((_, idx) => idx !== i);
-                  onOptionsChange(next);
+                  onOptionsChange(options.filter((_, idx) => idx !== i));
                   if (correctIndex === i) onCorrectIndexChange(0);
                   else if (correctIndex > i) onCorrectIndexChange(correctIndex - 1);
                 }
@@ -381,7 +426,7 @@ function ClozeFields({ sentence, answer, onSentenceChange, onAnswerChange }: {
   onAnswerChange: (s: string) => void;
 }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="grid gap-2">
         <Label>Sentence</Label>
         <Input
@@ -393,7 +438,7 @@ function ClozeFields({ sentence, answer, onSentenceChange, onAnswerChange }: {
         <p className="text-xs text-muted-foreground">Use ___ (three underscores) to mark the blank.</p>
       </div>
       <div className="grid gap-2">
-        <Label>Answer</Label>
+        <Label>Answer for the blank</Label>
         <Input
           value={answer}
           onChange={(e) => onAnswerChange(e.target.value)}
@@ -401,18 +446,22 @@ function ClozeFields({ sentence, answer, onSentenceChange, onAnswerChange }: {
           required
         />
         <p className="text-xs text-muted-foreground">
-          Use <code className="bg-secondary px-1 rounded text-xs">word1/word2</code> to accept multiple words in one position, e.g. <span className="font-medium">mat/rug</span>.
+          Use <code className="bg-secondary px-1 rounded text-xs">word1/word2</code> to accept multiple words, e.g.{" "}
+          <span className="font-medium">mat/rug</span>.
         </p>
       </div>
     </div>
   );
 }
 
-function TypeAnswerFields({ answer, variants, onAnswerChange, onVariantsChange }: {
+function TypeAnswerFields({ answer, variants, bidirectional, hasSource, onAnswerChange, onVariantsChange, onBidirectionalChange }: {
   answer: string;
   variants: string[];
+  bidirectional: boolean;
+  hasSource: boolean;
   onAnswerChange: (s: string) => void;
   onVariantsChange: (v: string[]) => void;
+  onBidirectionalChange: (b: boolean) => void;
 }) {
   const addVariant = () => onVariantsChange([...variants, ""]);
   const removeVariant = (i: number) => onVariantsChange(variants.filter((_, idx) => idx !== i));
@@ -425,24 +474,50 @@ function TypeAnswerFields({ answer, variants, onAnswerChange, onVariantsChange }
   return (
     <div className="space-y-6">
       <div className="grid gap-2">
-        <Label>Answer</Label>
+        <Label>Correct answer</Label>
         <Input
           value={answer}
           onChange={(e) => onAnswerChange(e.target.value)}
-          placeholder="e.g. The cat sleeps on the mat"
+          placeholder="e.g. i thariel druen"
           required
         />
         <p className="text-xs text-muted-foreground">
-          Use <code className="bg-secondary px-1 rounded text-xs">word1/word2</code> for alternatives within a sentence, e.g.{" "}
-          <span className="font-medium">The cat/kitty sleeps on the mat/rug</span> — any combination will be accepted.
+          Use <code className="bg-secondary px-1 rounded text-xs">word1/word2</code> for in-place alternatives, e.g.{" "}
+          <span className="font-medium">The cat/kitty sleeps on the mat/rug</span>.
         </p>
       </div>
+
+      {/* Bidirectional toggle — only meaningful when source is set */}
+      {hasSource && (
+        <div
+          className={cn(
+            "flex items-start gap-3 p-4 rounded-lg border-2 cursor-pointer transition-all duration-150",
+            bidirectional
+              ? "border-primary bg-primary/5"
+              : "border-border hover:border-primary/40"
+          )}
+          onClick={() => onBidirectionalChange(!bidirectional)}
+        >
+          <div className={cn(
+            "mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors duration-150",
+            bidirectional ? "border-primary bg-primary" : "border-muted-foreground"
+          )}>
+            {bidirectional && <ArrowLeftRight className="h-3 w-3 text-white" />}
+          </div>
+          <div>
+            <p className="text-sm font-medium text-foreground">Practice both directions</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Randomly flips source and answer during practice — drills you in both translation directions.
+            </p>
+          </div>
+        </div>
+      )}
 
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <div>
             <Label>Alternative full sentences <span className="text-muted-foreground font-normal">(optional)</span></Label>
-            <p className="text-xs text-muted-foreground mt-1">
+            <p className="text-xs text-muted-foreground mt-0.5">
               Each entry is an entirely different correct answer. Also supports the{" "}
               <code className="bg-secondary px-1 rounded text-xs">word1/word2</code> syntax.
             </p>
@@ -453,11 +528,11 @@ function TypeAnswerFields({ answer, variants, onAnswerChange, onVariantsChange }
         </div>
 
         {variants.length === 0 && (
-          <p className="text-xs text-muted-foreground italic py-1">No alternative sentences added.</p>
+          <p className="text-xs text-muted-foreground italic">None added.</p>
         )}
 
         {variants.map((v, i) => (
-          <div key={i} className={cn("flex items-center gap-3", i === 0 && variants.length > 0 && "mt-2")}>
+          <div key={i} className="flex items-center gap-3">
             <Input
               value={v}
               onChange={(e) => updateVariant(i, e.target.value)}
@@ -478,12 +553,9 @@ function ConnectFields({ pairs, onPairsChange }: {
   onPairsChange: (p: { left: string; right: string }[]) => void;
 }) {
   const addPair = () => onPairsChange([...pairs, { left: "", right: "" }]);
-  const removePair = (i: number) => {
-    if (pairs.length > 1) onPairsChange(pairs.filter((_, idx) => idx !== i));
-  };
+  const removePair = (i: number) => { if (pairs.length > 1) onPairsChange(pairs.filter((_, idx) => idx !== i)); };
   const updatePair = (i: number, side: "left" | "right", val: string) => {
-    const next = [...pairs];
-    next[i] = { ...next[i], [side]: val };
+    const next = pairs.map((p, idx) => idx === i ? { ...p, [side]: val } : p);
     onPairsChange(next);
   };
 
@@ -497,34 +569,17 @@ function ConnectFields({ pairs, onPairsChange }: {
       </div>
 
       <div className="grid grid-cols-[1fr_1fr_2rem] gap-2 text-xs text-muted-foreground font-medium px-1">
-        <span>Left</span>
-        <span>Right</span>
+        <span>Source language</span>
+        <span>Target language</span>
         <span />
       </div>
 
       <div className="space-y-3">
         {pairs.map((pair, i) => (
           <div key={i} className="grid grid-cols-[1fr_1fr_2rem] items-center gap-2">
-            <Input
-              value={pair.left}
-              onChange={(e) => updatePair(i, "left", e.target.value)}
-              placeholder="Word / phrase"
-              required
-            />
-            <Input
-              value={pair.right}
-              onChange={(e) => updatePair(i, "right", e.target.value)}
-              placeholder="Translation"
-              required
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => removePair(i)}
-              disabled={pairs.length <= 1}
-              className="h-8 w-8"
-            >
+            <Input value={pair.left} onChange={(e) => updatePair(i, "left", e.target.value)} placeholder="Word / phrase" required />
+            <Input value={pair.right} onChange={(e) => updatePair(i, "right", e.target.value)} placeholder="Translation" required />
+            <Button type="button" variant="ghost" size="icon" onClick={() => removePair(i)} disabled={pairs.length <= 1} className="h-8 w-8">
               <X className="h-4 w-4" />
             </Button>
           </div>
