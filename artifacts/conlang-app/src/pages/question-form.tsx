@@ -4,16 +4,17 @@ import {
   useGetQuestion,
   getGetQuestionQueryKey,
   useCreateQuestion,
-  useUpdateQuestion
+  useUpdateQuestion,
 } from "@workspace/api-client-react";
+import type { Question } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Plus, X, Loader2, ArrowLeftRight } from "lucide-react";
+import { ArrowLeft, Plus, X, Loader2, ArrowLeftRight, CheckSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // ---------------------------------------------------------------------------
@@ -44,13 +45,20 @@ interface FormState {
   prompt: string;
   promptOverridden: boolean;
   tags: string;
+  // multiple_choice
   options: string[];
   correctIndex: number;
+  // cloze
   sentence: string;
   clozeAnswer: string;
+  clozeTranslation: string;
+  clozeOptions: string[];     // empty = typed answer; non-empty = MC cloze
+  clozeCorrectIndex: number;
+  // type_answer
   typeAnswer: string;
   variants: string[];
   bidirectional: boolean;
+  // connect
   pairs: { left: string; right: string }[];
 }
 
@@ -61,39 +69,55 @@ function defaultState(): FormState {
     prompt: "",
     promptOverridden: false,
     tags: "",
-    options: ["", ""],
+    options: ["", "", "", ""],
     correctIndex: 0,
     sentence: "",
     clozeAnswer: "",
+    clozeTranslation: "",
+    clozeOptions: [],
+    clozeCorrectIndex: 0,
     typeAnswer: "",
     variants: [],
     bidirectional: false,
-    pairs: [{ left: "", right: "" }],
+    pairs: [{ left: "", right: "" }, { left: "", right: "" }],
+  };
+}
+
+function stateFromQuestion(q: Question): FormState {
+  const c = q.content as Record<string, unknown>;
+  const hasSource = typeof c.source === "string" && (c.source as string).length > 0;
+  const rawPairs = (c.pairs as { left: string; right: string }[] | undefined) ?? [];
+  const rawOptions = (c.options as string[] | undefined) ?? [];
+  const rawClozeOptions = (c.clozeOptions as string[] | undefined) ?? [];
+
+  return {
+    type: q.type,
+    source: hasSource ? (c.source as string) : "",
+    prompt: q.prompt ?? "",
+    promptOverridden: true, // when editing, always treat prompt as custom
+    tags: q.tags.join(", "),
+    options: rawOptions.length > 0 ? rawOptions : ["", "", "", ""],
+    correctIndex: (c.correctIndex as number) ?? 0,
+    sentence: (c.sentence as string) ?? "",
+    clozeAnswer: (c.answer as string) ?? "",
+    clozeTranslation: (c.translation as string) ?? "",
+    clozeOptions: rawClozeOptions,
+    clozeCorrectIndex: (c.clozeCorrectIndex as number) ?? 0,
+    typeAnswer: (c.answer as string) ?? "",
+    variants: (c.acceptedVariants as string[]) ?? [],
+    bidirectional: !!(c.bidirectional),
+    pairs: rawPairs.length > 0 ? rawPairs : [{ left: "", right: "" }, { left: "", right: "" }],
   };
 }
 
 // ---------------------------------------------------------------------------
-// Page wrapper — key forces remount when editing a different question
+// Page wrapper — fetches data, shows spinner, then mounts form with data
 // ---------------------------------------------------------------------------
 
 export default function QuestionFormPage() {
   const params = useParams();
   const isEditing = !!params.id;
   const questionId = isEditing ? parseInt(params.id as string, 10) : undefined;
-  return <QuestionForm key={questionId ?? "new"} isEditing={isEditing} questionId={questionId} />;
-}
-
-function QuestionForm({ isEditing, questionId }: { isEditing: boolean; questionId?: number }) {
-  const [, setLocation] = useLocation();
-  const { toast } = useToast();
-
-  const [state, setState] = useState<FormState>(defaultState);
-  const set = (patch: Partial<FormState>) => setState(prev => ({ ...prev, ...patch }));
-
-  // Prevent React Query refetches from overwriting in-progress edits.
-  // staleTime: Infinity + refetchOnWindowFocus: false ensures the data stays
-  // stable while the form is open, and a ref guards the one-time init.
-  const formInitialized = useRef(false);
 
   const { data: question, isLoading } = useGetQuestion(questionId ?? 0, {
     query: {
@@ -101,41 +125,65 @@ function QuestionForm({ isEditing, questionId }: { isEditing: boolean; questionI
       queryKey: getGetQuestionQueryKey(questionId ?? 0),
       staleTime: Infinity,
       refetchOnWindowFocus: false,
-    }
+    },
   });
+
+  if (isEditing && isLoading) {
+    return (
+      <Layout>
+        <div className="flex items-center justify-center min-h-[50vh]">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      </Layout>
+    );
+  }
+
+  // Key changes when a different question is loaded, forcing fresh state
+  const formKey = isEditing ? `edit-${questionId}` : "new";
+
+  return (
+    <QuestionForm
+      key={formKey}
+      isEditing={isEditing}
+      questionId={questionId}
+      initialQuestion={question}
+    />
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Inner form — state initialized synchronously from initialQuestion
+// ---------------------------------------------------------------------------
+
+function QuestionForm({
+  isEditing,
+  questionId,
+  initialQuestion,
+}: {
+  isEditing: boolean;
+  questionId?: number;
+  initialQuestion?: Question;
+}) {
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
+
+  const [state, setState] = useState<FormState>(() => {
+    if (isEditing && initialQuestion) {
+      return stateFromQuestion(initialQuestion);
+    }
+    return defaultState();
+  });
+
+  const set = (patch: Partial<FormState>) => setState(prev => ({ ...prev, ...patch }));
 
   const createQuestion = useCreateQuestion();
   const updateQuestion = useUpdateQuestion();
 
-  useEffect(() => {
-    if (formInitialized.current || !question || !isEditing) return;
-    formInitialized.current = true;
-
-    const c = question.content;
-    const hasSource = typeof c.source === "string" && (c.source as string).length > 0;
-    const rawPairs = (c.pairs as { left: string; right: string }[] | undefined) ?? [{ left: "", right: "" }];
-    const rawOptions = (c.options as string[] | undefined) ?? ["", ""];
-
-    setState({
-      type: question.type,
-      source: hasSource ? (c.source as string) : "",
-      prompt: question.prompt ?? "",
-      promptOverridden: !hasSource,
-      tags: question.tags.join(", "),
-      options: rawOptions.length >= 2 ? rawOptions : ["", ""],
-      correctIndex: (c.correctIndex as number) ?? 0,
-      sentence: (c.sentence as string) ?? "",
-      clozeAnswer: (c.answer as string) ?? "",
-      typeAnswer: (c.answer as string) ?? "",
-      variants: (c.acceptedVariants as string[]) ?? [],
-      bidirectional: !!(c.bidirectional),
-      pairs: rawPairs.length >= 1 ? rawPairs : [{ left: "", right: "" }],
-    });
-  }, [question, isEditing]);
-
   // Auto-generate prompt from source
   const autoPrompt = buildAutoPrompt(state.type, state.source);
-  const effectivePrompt = state.promptOverridden ? state.prompt : (autoPrompt || state.prompt);
+  const effectivePrompt = state.promptOverridden
+    ? state.prompt
+    : (autoPrompt || state.prompt);
 
   const handleTypeChange = (newType: string) => {
     set({ type: newType, promptOverridden: false, prompt: "" });
@@ -153,15 +201,53 @@ function QuestionForm({ isEditing, questionId }: { isEditing: boolean; questionI
     e.preventDefault();
 
     let content: Record<string, unknown> = {};
+
     if (state.type === "multiple_choice") {
+      const nonEmptyOptions = state.options.filter(o => o.trim());
+      if (nonEmptyOptions.length < 2) {
+        toast({ title: "Add at least 2 options", variant: "destructive" });
+        return;
+      }
       content = {
-        options: state.options.filter(o => o.trim()),
+        options: state.options, // save all (including empties — practice will skip empties)
         correctIndex: state.correctIndex,
-        ...(state.source.trim() ? { source: state.source.trim() } : {})
+        ...(state.source.trim() ? { source: state.source.trim() } : {}),
       };
     } else if (state.type === "cloze") {
-      content = { sentence: state.sentence, answer: state.clozeAnswer };
+      if (!state.sentence.includes("___")) {
+        toast({ title: 'Sentence must contain ___ for the blank', variant: "destructive" });
+        return;
+      }
+      const isMcCloze = state.clozeOptions.length >= 2;
+      if (isMcCloze) {
+        const nonEmpty = state.clozeOptions.filter(o => o.trim());
+        if (nonEmpty.length < 2) {
+          toast({ title: "Add at least 2 choices for MC cloze", variant: "destructive" });
+          return;
+        }
+        content = {
+          sentence: state.sentence,
+          answer: state.clozeOptions[state.clozeCorrectIndex] ?? "",
+          clozeOptions: state.clozeOptions,
+          clozeCorrectIndex: state.clozeCorrectIndex,
+          ...(state.clozeTranslation.trim() ? { translation: state.clozeTranslation.trim() } : {}),
+        };
+      } else {
+        if (!state.clozeAnswer.trim()) {
+          toast({ title: "Enter the answer for the blank", variant: "destructive" });
+          return;
+        }
+        content = {
+          sentence: state.sentence,
+          answer: state.clozeAnswer,
+          ...(state.clozeTranslation.trim() ? { translation: state.clozeTranslation.trim() } : {}),
+        };
+      }
     } else if (state.type === "type_answer") {
+      if (!state.typeAnswer.trim()) {
+        toast({ title: "Enter the correct answer", variant: "destructive" });
+        return;
+      }
       content = {
         answer: state.typeAnswer,
         acceptedVariants: state.variants.filter(v => v.trim()),
@@ -169,38 +255,51 @@ function QuestionForm({ isEditing, questionId }: { isEditing: boolean; questionI
         ...(state.bidirectional ? { bidirectional: true } : {}),
       };
     } else if (state.type === "connect") {
-      content = { pairs: state.pairs.filter(p => p.left.trim() && p.right.trim()) };
+      const validPairs = state.pairs.filter(p => p.left.trim() && p.right.trim());
+      if (validPairs.length < 2) {
+        toast({ title: "Add at least 2 complete pairs", variant: "destructive" });
+        return;
+      }
+      content = { pairs: validPairs };
     }
 
-    const finalPrompt = effectivePrompt.trim() || buildAutoPrompt(state.type, "") || "Translate this.";
+    const finalPrompt =
+      effectivePrompt.trim() ||
+      buildAutoPrompt(state.type, "") ||
+      "Translate this.";
 
     const data = {
       type: state.type as "multiple_choice" | "cloze" | "type_answer" | "connect",
       prompt: finalPrompt,
-      tags: state.tags.split(",").map(t => t.trim()).filter(Boolean),
+      tags: state.tags
+        .split(",")
+        .map(t => t.trim())
+        .filter(Boolean),
       content,
     };
 
     if (isEditing && questionId) {
       updateQuestion.mutate({ id: questionId, data }, {
-        onSuccess: () => { toast({ title: "Question updated" }); setLocation("/questions"); }
+        onSuccess: () => {
+          toast({ title: "Question updated" });
+          setLocation("/questions");
+        },
+        onError: () => {
+          toast({ title: "Failed to save", variant: "destructive" });
+        },
       });
     } else {
       createQuestion.mutate({ data }, {
-        onSuccess: () => { toast({ title: "Question created" }); setLocation("/questions"); }
+        onSuccess: () => {
+          toast({ title: "Question created" });
+          setLocation("/questions");
+        },
+        onError: () => {
+          toast({ title: "Failed to create", variant: "destructive" });
+        },
       });
     }
   };
-
-  if (isEditing && isLoading) {
-    return (
-      <Layout>
-        <div className="flex items-center justify-center min-h-[50vh]">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        </div>
-      </Layout>
-    );
-  }
 
   const isSubmitting = createQuestion.isPending || updateQuestion.isPending;
   const showSource = state.type !== "cloze";
@@ -208,7 +307,11 @@ function QuestionForm({ isEditing, questionId }: { isEditing: boolean; questionI
   return (
     <Layout>
       <div className="max-w-2xl mx-auto space-y-6 animate-in fade-in duration-300">
-        <Button variant="ghost" className="mb-2 -ml-4" onClick={() => setLocation("/questions")}>
+        <Button
+          variant="ghost"
+          className="mb-2 -ml-4"
+          onClick={() => setLocation("/questions")}
+        >
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to Questions
         </Button>
 
@@ -217,16 +320,23 @@ function QuestionForm({ isEditing, questionId }: { isEditing: boolean; questionI
             {isEditing ? "Edit Question" : "New Question"}
           </h1>
           <p className="text-muted-foreground mt-1">
-            {isEditing ? "Update this drill." : "Add a new drill to your collection."}
+            {isEditing
+              ? "Update this drill."
+              : "Add a new drill to your collection."}
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">
+          {/* Card 1: meta */}
           <Card>
             <CardContent className="p-6 space-y-5">
               <div className="grid gap-2">
                 <Label htmlFor="type">Question Type</Label>
-                <Select value={state.type} onValueChange={handleTypeChange} disabled={isEditing}>
+                <Select
+                  value={state.type}
+                  onValueChange={handleTypeChange}
+                  disabled={isEditing}
+                >
                   <SelectTrigger id="type">
                     <SelectValue placeholder="Select type" />
                   </SelectTrigger>
@@ -237,7 +347,11 @@ function QuestionForm({ isEditing, questionId }: { isEditing: boolean; questionI
                     <SelectItem value="connect">Connect Pairs</SelectItem>
                   </SelectContent>
                 </Select>
-                {isEditing && <p className="text-xs text-muted-foreground">Type cannot be changed after creation.</p>}
+                {isEditing && (
+                  <p className="text-xs text-muted-foreground">
+                    Type cannot be changed after creation.
+                  </p>
+                )}
               </div>
 
               {showSource && (
@@ -251,7 +365,7 @@ function QuestionForm({ isEditing, questionId }: { isEditing: boolean; questionI
                   <Input
                     id="source"
                     value={state.source}
-                    onChange={(e) => handleSourceChange(e.target.value)}
+                    onChange={e => handleSourceChange(e.target.value)}
                     placeholder={
                       state.type === "connect"
                         ? "Optional — pairs already show both sides"
@@ -283,45 +397,56 @@ function QuestionForm({ isEditing, questionId }: { isEditing: boolean; questionI
                 <Input
                   id="prompt"
                   value={effectivePrompt}
-                  onChange={(e) => handlePromptChange(e.target.value)}
+                  onChange={e => handlePromptChange(e.target.value)}
                   placeholder='e.g. Translate: "the cat"'
                 />
                 {!state.promptOverridden && autoPrompt && (
-                  <p className="text-xs text-muted-foreground">Generated from source. Edit to override.</p>
+                  <p className="text-xs text-muted-foreground">
+                    Generated from source. Edit to override.
+                  </p>
                 )}
               </div>
 
               <div className="grid gap-2">
                 <Label htmlFor="tags">
                   Tags{" "}
-                  <span className="text-muted-foreground font-normal text-xs">(comma separated)</span>
+                  <span className="text-muted-foreground font-normal text-xs">
+                    (comma separated)
+                  </span>
                 </Label>
                 <Input
                   id="tags"
                   value={state.tags}
-                  onChange={(e) => set({ tags: e.target.value })}
+                  onChange={e => set({ tags: e.target.value })}
                   placeholder="e.g. greetings, nouns, chapter 1"
                 />
               </div>
             </CardContent>
           </Card>
 
+          {/* Card 2: type-specific fields */}
           <Card>
             <CardContent className="p-6">
               {state.type === "multiple_choice" && (
                 <MultipleChoiceFields
                   options={state.options}
                   correctIndex={state.correctIndex}
-                  onOptionsChange={(options) => set({ options })}
-                  onCorrectIndexChange={(correctIndex) => set({ correctIndex })}
+                  onOptionsChange={options => set({ options })}
+                  onCorrectIndexChange={correctIndex => set({ correctIndex })}
                 />
               )}
               {state.type === "cloze" && (
                 <ClozeFields
                   sentence={state.sentence}
                   answer={state.clozeAnswer}
-                  onSentenceChange={(sentence) => set({ sentence })}
-                  onAnswerChange={(clozeAnswer) => set({ clozeAnswer })}
+                  translation={state.clozeTranslation}
+                  clozeOptions={state.clozeOptions}
+                  clozeCorrectIndex={state.clozeCorrectIndex}
+                  onSentenceChange={sentence => set({ sentence })}
+                  onAnswerChange={clozeAnswer => set({ clozeAnswer })}
+                  onTranslationChange={clozeTranslation => set({ clozeTranslation })}
+                  onClozeOptionsChange={clozeOptions => set({ clozeOptions })}
+                  onClozeCorrectIndexChange={clozeCorrectIndex => set({ clozeCorrectIndex })}
                 />
               )}
               {state.type === "type_answer" && (
@@ -330,22 +455,28 @@ function QuestionForm({ isEditing, questionId }: { isEditing: boolean; questionI
                   variants={state.variants}
                   bidirectional={state.bidirectional}
                   hasSource={state.source.trim().length > 0}
-                  onAnswerChange={(typeAnswer) => set({ typeAnswer })}
-                  onVariantsChange={(variants) => set({ variants })}
-                  onBidirectionalChange={(bidirectional) => set({ bidirectional })}
+                  onAnswerChange={typeAnswer => set({ typeAnswer })}
+                  onVariantsChange={variants => set({ variants })}
+                  onBidirectionalChange={bidirectional => set({ bidirectional })}
                 />
               )}
               {state.type === "connect" && (
                 <ConnectFields
                   pairs={state.pairs}
-                  onPairsChange={(pairs) => set({ pairs })}
+                  onPairsChange={pairs => set({ pairs })}
                 />
               )}
             </CardContent>
           </Card>
 
           <div className="flex justify-end gap-3">
-            <Button type="button" variant="outline" onClick={() => setLocation("/questions")}>Cancel</Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setLocation("/questions")}
+            >
+              Cancel
+            </Button>
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {isEditing ? "Save Changes" : "Create Question"}
@@ -358,20 +489,38 @@ function QuestionForm({ isEditing, questionId }: { isEditing: boolean; questionI
 }
 
 // ---------------------------------------------------------------------------
-// Sub-form components
+// Multiple Choice fields
 // ---------------------------------------------------------------------------
 
-function MultipleChoiceFields({ options, correctIndex, onOptionsChange, onCorrectIndexChange }: {
+function MultipleChoiceFields({
+  options,
+  correctIndex,
+  onOptionsChange,
+  onCorrectIndexChange,
+}: {
   options: string[];
   correctIndex: number;
   onOptionsChange: (opts: string[]) => void;
   onCorrectIndexChange: (i: number) => void;
 }) {
+  const addOption = () => onOptionsChange([...options, ""]);
+  const removeOption = (i: number) => {
+    if (options.length <= 2) return;
+    onOptionsChange(options.filter((_, idx) => idx !== i));
+    if (correctIndex === i) onCorrectIndexChange(0);
+    else if (correctIndex > i) onCorrectIndexChange(correctIndex - 1);
+  };
+  const updateOption = (i: number, val: string) => {
+    const next = options.slice();
+    next[i] = val;
+    onOptionsChange(next);
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <Label>Answer options</Label>
-        <Button type="button" variant="outline" size="sm" onClick={() => onOptionsChange([...options, ""])}>
+        <Button type="button" variant="outline" size="sm" onClick={addOption}>
           <Plus className="mr-2 h-4 w-4" /> Add Option
         </Button>
       </div>
@@ -388,22 +537,14 @@ function MultipleChoiceFields({ options, correctIndex, onOptionsChange, onCorrec
             />
             <Input
               value={opt}
-              onChange={(e) => {
-                const next = [...options];
-                next[i] = e.target.value;
-                onOptionsChange(next);
-              }}
+              onChange={e => updateOption(i, e.target.value)}
               placeholder={`Option ${i + 1}`}
             />
             <Button
-              type="button" variant="ghost" size="icon"
-              onClick={() => {
-                if (options.length > 2) {
-                  onOptionsChange(options.filter((_, idx) => idx !== i));
-                  if (correctIndex === i) onCorrectIndexChange(0);
-                  else if (correctIndex > i) onCorrectIndexChange(correctIndex - 1);
-                }
-              }}
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => removeOption(i)}
               disabled={options.length <= 2}
             >
               <X className="h-4 w-4" />
@@ -411,45 +552,194 @@ function MultipleChoiceFields({ options, correctIndex, onOptionsChange, onCorrec
           </div>
         ))}
       </div>
-      <p className="text-xs text-muted-foreground">Select the radio button next to the correct option.</p>
+      <p className="text-xs text-muted-foreground">
+        Select the radio button next to the correct option.
+      </p>
     </div>
   );
 }
 
-function ClozeFields({ sentence, answer, onSentenceChange, onAnswerChange }: {
+// ---------------------------------------------------------------------------
+// Cloze fields
+// ---------------------------------------------------------------------------
+
+function ClozeFields({
+  sentence,
+  answer,
+  translation,
+  clozeOptions,
+  clozeCorrectIndex,
+  onSentenceChange,
+  onAnswerChange,
+  onTranslationChange,
+  onClozeOptionsChange,
+  onClozeCorrectIndexChange,
+}: {
   sentence: string;
   answer: string;
+  translation: string;
+  clozeOptions: string[];
+  clozeCorrectIndex: number;
   onSentenceChange: (s: string) => void;
   onAnswerChange: (s: string) => void;
+  onTranslationChange: (s: string) => void;
+  onClozeOptionsChange: (opts: string[]) => void;
+  onClozeCorrectIndexChange: (i: number) => void;
 }) {
+  const isMcMode = clozeOptions.length >= 1;
+
+  const toggleMc = () => {
+    if (isMcMode) {
+      onClozeOptionsChange([]);
+    } else {
+      // Seed with the current answer as correct option
+      onClozeOptionsChange([answer || "", "", "", ""]);
+      onClozeCorrectIndexChange(0);
+    }
+  };
+
+  const addClozeOption = () => onClozeOptionsChange([...clozeOptions, ""]);
+  const removeClozeOption = (i: number) => {
+    if (clozeOptions.length <= 2) return;
+    onClozeOptionsChange(clozeOptions.filter((_, idx) => idx !== i));
+    if (clozeCorrectIndex === i) onClozeCorrectIndexChange(0);
+    else if (clozeCorrectIndex > i) onClozeCorrectIndexChange(clozeCorrectIndex - 1);
+  };
+  const updateClozeOption = (i: number, val: string) => {
+    const next = clozeOptions.slice();
+    next[i] = val;
+    onClozeOptionsChange(next);
+  };
+
   return (
     <div className="space-y-5">
       <div className="grid gap-2">
         <Label>Sentence</Label>
         <Input
           value={sentence}
-          onChange={(e) => onSentenceChange(e.target.value)}
-          placeholder="The cat sat on the ___."
-        />
-        <p className="text-xs text-muted-foreground">Use ___ (three underscores) to mark the blank.</p>
-      </div>
-      <div className="grid gap-2">
-        <Label>Answer for the blank</Label>
-        <Input
-          value={answer}
-          onChange={(e) => onAnswerChange(e.target.value)}
-          placeholder="mat"
+          onChange={e => onSentenceChange(e.target.value)}
+          placeholder="The cat ___ on the mat."
         />
         <p className="text-xs text-muted-foreground">
-          Use <code className="bg-secondary px-1 rounded text-xs">word1/word2</code> to accept alternatives, e.g.{" "}
-          <span className="font-medium">mat/rug</span>.
+          Use <code className="bg-secondary px-1 rounded text-xs">___</code> (three underscores) for the blank.
         </p>
       </div>
+
+      <div className="grid gap-2">
+        <Label>
+          Translation hint{" "}
+          <span className="text-muted-foreground font-normal">(optional)</span>
+        </Label>
+        <Input
+          value={translation}
+          onChange={e => onTranslationChange(e.target.value)}
+          placeholder='e.g. "The cat is sleeping."'
+        />
+        <p className="text-xs text-muted-foreground">
+          Shown during practice to give context. Leave blank to make it harder.
+        </p>
+      </div>
+
+      {/* MC toggle */}
+      <div
+        className={cn(
+          "flex items-start gap-3 p-4 rounded-lg border-2 cursor-pointer transition-all duration-150",
+          isMcMode
+            ? "border-primary bg-primary/5"
+            : "border-border hover:border-primary/40"
+        )}
+        onClick={toggleMc}
+      >
+        <div
+          className={cn(
+            "mt-0.5 w-5 h-5 rounded border-2 flex items-center justify-center shrink-0 transition-colors duration-150",
+            isMcMode ? "border-primary bg-primary" : "border-muted-foreground"
+          )}
+        >
+          {isMcMode && <CheckSquare className="h-3.5 w-3.5 text-white" />}
+        </div>
+        <div>
+          <p className="text-sm font-medium text-foreground">Multiple choice mode</p>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Show clickable answer choices instead of a free-text input.
+          </p>
+        </div>
+      </div>
+
+      {!isMcMode && (
+        <div className="grid gap-2">
+          <Label>Answer for the blank</Label>
+          <Input
+            value={answer}
+            onChange={e => onAnswerChange(e.target.value)}
+            placeholder="e.g. sīl"
+          />
+          <p className="text-xs text-muted-foreground">
+            Use{" "}
+            <code className="bg-secondary px-1 rounded text-xs">word1/word2</code> to accept
+            alternatives.
+          </p>
+        </div>
+      )}
+
+      {isMcMode && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <Label>Answer choices</Label>
+            <Button type="button" variant="outline" size="sm" onClick={addClozeOption}>
+              <Plus className="mr-2 h-4 w-4" /> Add Choice
+            </Button>
+          </div>
+          <div className="space-y-3">
+            {clozeOptions.map((opt, i) => (
+              <div key={i} className="flex items-center gap-3">
+                <input
+                  type="radio"
+                  name="cloze_correct"
+                  checked={clozeCorrectIndex === i}
+                  onChange={() => onClozeCorrectIndexChange(i)}
+                  className="w-4 h-4 text-primary cursor-pointer shrink-0"
+                  title="Mark as correct answer"
+                />
+                <Input
+                  value={opt}
+                  onChange={e => updateClozeOption(i, e.target.value)}
+                  placeholder={`Choice ${i + 1}`}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => removeClozeOption(i)}
+                  disabled={clozeOptions.length <= 2}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Select the radio button next to the correct choice.
+          </p>
+        </div>
+      )}
     </div>
   );
 }
 
-function TypeAnswerFields({ answer, variants, bidirectional, hasSource, onAnswerChange, onVariantsChange, onBidirectionalChange }: {
+// ---------------------------------------------------------------------------
+// Type Answer fields
+// ---------------------------------------------------------------------------
+
+function TypeAnswerFields({
+  answer,
+  variants,
+  bidirectional,
+  hasSource,
+  onAnswerChange,
+  onVariantsChange,
+  onBidirectionalChange,
+}: {
   answer: string;
   variants: string[];
   bidirectional: boolean;
@@ -459,9 +749,10 @@ function TypeAnswerFields({ answer, variants, bidirectional, hasSource, onAnswer
   onBidirectionalChange: (b: boolean) => void;
 }) {
   const addVariant = () => onVariantsChange([...variants, ""]);
-  const removeVariant = (i: number) => onVariantsChange(variants.filter((_, idx) => idx !== i));
+  const removeVariant = (i: number) =>
+    onVariantsChange(variants.filter((_, idx) => idx !== i));
   const updateVariant = (i: number, val: string) => {
-    const next = [...variants];
+    const next = variants.slice();
     next[i] = val;
     onVariantsChange(next);
   };
@@ -472,11 +763,13 @@ function TypeAnswerFields({ answer, variants, bidirectional, hasSource, onAnswer
         <Label>Correct answer</Label>
         <Input
           value={answer}
-          onChange={(e) => onAnswerChange(e.target.value)}
-          placeholder="e.g. i thariel druen"
+          onChange={e => onAnswerChange(e.target.value)}
+          placeholder="e.g. i sīl druen"
         />
         <p className="text-xs text-muted-foreground">
-          Use <code className="bg-secondary px-1 rounded text-xs">word1/word2</code> for in-place alternatives.
+          Use{" "}
+          <code className="bg-secondary px-1 rounded text-xs">word1/word2</code> for in-place
+          alternatives.
         </p>
       </div>
 
@@ -484,14 +777,18 @@ function TypeAnswerFields({ answer, variants, bidirectional, hasSource, onAnswer
         <div
           className={cn(
             "flex items-start gap-3 p-4 rounded-lg border-2 cursor-pointer transition-all duration-150",
-            bidirectional ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"
+            bidirectional
+              ? "border-primary bg-primary/5"
+              : "border-border hover:border-primary/40"
           )}
           onClick={() => onBidirectionalChange(!bidirectional)}
         >
-          <div className={cn(
-            "mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors duration-150",
-            bidirectional ? "border-primary bg-primary" : "border-muted-foreground"
-          )}>
+          <div
+            className={cn(
+              "mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors duration-150",
+              bidirectional ? "border-primary bg-primary" : "border-muted-foreground"
+            )}
+          >
             {bidirectional && <ArrowLeftRight className="h-3 w-3 text-white" />}
           </div>
           <div>
@@ -506,21 +803,34 @@ function TypeAnswerFields({ answer, variants, bidirectional, hasSource, onAnswer
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <div>
-            <Label>Alternative answers <span className="text-muted-foreground font-normal">(optional)</span></Label>
+            <Label>
+              Alternative answers{" "}
+              <span className="text-muted-foreground font-normal">(optional)</span>
+            </Label>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Each is an entirely different correct answer. Also supports{" "}
-              <code className="bg-secondary px-1 rounded text-xs">word1/word2</code>.
+              Each is an entirely different correct answer.
             </p>
           </div>
           <Button type="button" variant="outline" size="sm" onClick={addVariant}>
             <Plus className="mr-2 h-4 w-4" /> Add
           </Button>
         </div>
-        {variants.length === 0 && <p className="text-xs text-muted-foreground italic">None added.</p>}
+        {variants.length === 0 && (
+          <p className="text-xs text-muted-foreground italic">None added.</p>
+        )}
         {variants.map((v, i) => (
           <div key={i} className="flex items-center gap-3">
-            <Input value={v} onChange={(e) => updateVariant(i, e.target.value)} placeholder={`Alternative ${i + 1}`} />
-            <Button type="button" variant="ghost" size="icon" onClick={() => removeVariant(i)}>
+            <Input
+              value={v}
+              onChange={e => updateVariant(i, e.target.value)}
+              placeholder={`Alternative ${i + 1}`}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => removeVariant(i)}
+            >
               <X className="h-4 w-4" />
             </Button>
           </div>
@@ -530,14 +840,24 @@ function TypeAnswerFields({ answer, variants, bidirectional, hasSource, onAnswer
   );
 }
 
-function ConnectFields({ pairs, onPairsChange }: {
+// ---------------------------------------------------------------------------
+// Connect fields
+// ---------------------------------------------------------------------------
+
+function ConnectFields({
+  pairs,
+  onPairsChange,
+}: {
   pairs: { left: string; right: string }[];
   onPairsChange: (p: { left: string; right: string }[]) => void;
 }) {
   const addPair = () => onPairsChange([...pairs, { left: "", right: "" }]);
-  const removePair = (i: number) => { if (pairs.length > 1) onPairsChange(pairs.filter((_, idx) => idx !== i)); };
+  const removePair = (i: number) => {
+    if (pairs.length <= 1) return;
+    onPairsChange(pairs.filter((_, idx) => idx !== i));
+  };
   const updatePair = (i: number, side: "left" | "right", val: string) => {
-    onPairsChange(pairs.map((p, idx) => idx === i ? { ...p, [side]: val } : p));
+    onPairsChange(pairs.map((p, idx) => (idx === i ? { ...p, [side]: val } : p)));
   };
 
   return (
@@ -549,8 +869,8 @@ function ConnectFields({ pairs, onPairsChange }: {
         </Button>
       </div>
       <div className="grid grid-cols-[1fr_1fr_2rem] gap-2 text-xs text-muted-foreground font-medium px-1">
-        <span>Source language</span>
-        <span>Target language</span>
+        <span>Left column</span>
+        <span>Right column</span>
         <span />
       </div>
       <div className="space-y-3">
@@ -558,16 +878,18 @@ function ConnectFields({ pairs, onPairsChange }: {
           <div key={i} className="grid grid-cols-[1fr_1fr_2rem] items-center gap-2">
             <Input
               value={pair.left}
-              onChange={(e) => updatePair(i, "left", e.target.value)}
+              onChange={e => updatePair(i, "left", e.target.value)}
               placeholder="Word / phrase"
             />
             <Input
               value={pair.right}
-              onChange={(e) => updatePair(i, "right", e.target.value)}
+              onChange={e => updatePair(i, "right", e.target.value)}
               placeholder="Translation"
             />
             <Button
-              type="button" variant="ghost" size="icon"
+              type="button"
+              variant="ghost"
+              size="icon"
               onClick={() => removePair(i)}
               disabled={pairs.length <= 1}
               className="h-8 w-8"

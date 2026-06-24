@@ -432,10 +432,14 @@ function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
         <ClozeInput
           sentence={(content.sentence as string) ?? ""}
           answer={(content.answer as string) ?? ""}
+          translation={(content.translation as string | undefined)}
+          clozeOptions={(content.clozeOptions as string[] | undefined)}
+          clozeCorrectIndex={(content.clozeCorrectIndex as number | undefined) ?? 0}
           inputValue={inputValue}
           feedback={feedback}
           onChange={setInputValue}
           onSubmit={handleTextSubmit}
+          onAnswer={onAnswer}
         />
       )}
 
@@ -500,22 +504,57 @@ function MultipleChoiceInput({ options, correctIndex, selectedOption, feedback, 
 // Cloze
 // ---------------------------------------------------------------------------
 
-function ClozeInput({ sentence, answer, inputValue, feedback, onChange, onSubmit }: {
+function ClozeInput({
+  sentence,
+  answer,
+  translation,
+  clozeOptions,
+  clozeCorrectIndex,
+  inputValue,
+  feedback,
+  onChange,
+  onSubmit,
+  onAnswer,
+}: {
   sentence: string;
   answer: string;
+  translation?: string;
+  clozeOptions?: string[];
+  clozeCorrectIndex: number;
   inputValue: string;
   feedback: "correct" | "incorrect" | null;
   onChange: (v: string) => void;
   onSubmit: (e: React.FormEvent) => void;
+  onAnswer: (correct: boolean, meta?: { matchedVia: "answer" | "variant" | null; canonical: string }) => void;
 }) {
   const parts = sentence.split("___");
-  return (
-    <form onSubmit={onSubmit} className="space-y-6 mt-8 text-center">
-      <div className="text-2xl sm:text-3xl font-medium leading-relaxed flex flex-wrap items-baseline justify-center gap-x-2 gap-y-1">
-        {parts.map((part, i) => (
-          <span key={i} className="flex items-baseline gap-x-2">
-            <span>{part}</span>
-            {i < parts.length - 1 && (
+  const isMcMode = clozeOptions && clozeOptions.length >= 2;
+  const [selectedClozeOpt, setSelectedClozeOpt] = useState<number | null>(null);
+
+  const handleMcSelect = (i: number) => {
+    if (feedback) return;
+    setSelectedClozeOpt(i);
+    const isCorrect = i === clozeCorrectIndex;
+    const canonical = clozeOptions![clozeCorrectIndex] ?? answer;
+    onAnswer(isCorrect, { matchedVia: isCorrect ? "answer" : null, canonical });
+  };
+
+  const sentenceDisplay = (
+    <div className="text-2xl sm:text-3xl font-medium leading-relaxed flex flex-wrap items-baseline justify-center gap-x-2 gap-y-1">
+      {parts.map((part, i) => (
+        <span key={i} className="flex items-baseline gap-x-2">
+          <span>{part}</span>
+          {i < parts.length - 1 && (
+            isMcMode ? (
+              <span className={cn(
+                "inline-block min-w-[6rem] px-3 border-b-2 text-center font-bold transition-colors duration-150",
+                feedback === "correct" && "border-emerald-500 text-emerald-700",
+                feedback === "incorrect" && "border-destructive text-destructive",
+                !feedback && "border-foreground/30"
+              )}>
+                {feedback && (clozeOptions![clozeCorrectIndex] ?? "")}
+              </span>
+            ) : (
               <input
                 autoFocus
                 value={inputValue}
@@ -528,10 +567,49 @@ function ClozeInput({ sentence, answer, inputValue, feedback, onChange, onSubmit
                   !feedback && "border-foreground/40 focus:border-primary"
                 )}
               />
-            )}
-          </span>
-        ))}
+            )
+          )}
+        </span>
+      ))}
+    </div>
+  );
+
+  if (isMcMode) {
+    return (
+      <div className="space-y-6 mt-8 text-center">
+        {sentenceDisplay}
+        {translation && (
+          <p className="text-base text-muted-foreground italic">"{translation}"</p>
+        )}
+        <div className="grid grid-cols-2 gap-3 max-w-lg mx-auto mt-4">
+          {clozeOptions!.filter(o => o.trim()).map((opt, i) => {
+            const isSelected = selectedClozeOpt === i;
+            const isCorrectAnswer = i === clozeCorrectIndex;
+            let btnClass = "h-auto py-3 px-4 text-base whitespace-normal font-normal border-2 transition-all duration-150";
+            if (feedback) {
+              if (isCorrectAnswer) btnClass = cn(btnClass, "border-emerald-500 bg-emerald-50 text-emerald-900");
+              else if (isSelected) btnClass = cn(btnClass, "border-destructive bg-destructive/10 text-destructive");
+              else btnClass = cn(btnClass, "opacity-40");
+            } else {
+              btnClass = cn(btnClass, "hover:border-primary/50");
+            }
+            return (
+              <Button key={i} variant="outline" className={btnClass} onClick={() => handleMcSelect(i)} disabled={!!feedback}>
+                {opt}
+              </Button>
+            );
+          })}
+        </div>
       </div>
+    );
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="space-y-6 mt-8 text-center">
+      {sentenceDisplay}
+      {translation && (
+        <p className="text-base text-muted-foreground italic">"{translation}"</p>
+      )}
       {!feedback && <Button type="submit" size="lg" disabled={!inputValue.trim()}>Check Answer</Button>}
     </form>
   );
