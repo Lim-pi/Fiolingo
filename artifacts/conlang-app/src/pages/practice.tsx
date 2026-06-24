@@ -21,12 +21,26 @@ import { cn } from "@/lib/utils";
 
 function expandPattern(pattern: string): string[] {
   const tokens = pattern.trim().split(/\s+/);
-  const groups = tokens.map(token => token.split("/"));
+  // Each token → list of alternatives, where "" means "omit this word"
+  const groups: string[][] = tokens.map(token => {
+    // [word] or (word) → optional: can appear or be omitted
+    const optMatch = token.match(/^\[(.+)\]$/) || token.match(/^\((.+)\)$/);
+    if (optMatch) {
+      return ["", ...optMatch[1].split("/")];
+    }
+    // word1/word2 → pick one
+    return token.split("/");
+  });
+
   let combos: string[][] = [[]];
   for (const group of groups) {
-    combos = combos.flatMap(existing => group.map(alt => [...existing, alt]));
+    combos = combos.flatMap(existing =>
+      group.map(alt => (alt ? [...existing, alt] : existing))
+    );
   }
-  return combos.map(c => c.join(" "));
+
+  // Join, normalise whitespace, deduplicate
+  return [...new Set(combos.map(c => c.join(" ").replace(/\s+/g, " ").trim()))];
 }
 
 function normalize(s: string) {

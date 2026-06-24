@@ -13,8 +13,10 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, Plus, X, Loader2, ArrowLeftRight, CheckSquare } from "lucide-react";
+import { getListQuestionsQueryKey } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
 
 // ---------------------------------------------------------------------------
@@ -166,6 +168,7 @@ function QuestionForm({
 }) {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   const [state, setState] = useState<FormState>(() => {
     if (isEditing && initialQuestion) {
@@ -203,14 +206,18 @@ function QuestionForm({
     let content: Record<string, unknown> = {};
 
     if (state.type === "multiple_choice") {
-      const nonEmptyOptions = state.options.filter(o => o.trim());
+      // Filter out blank options; remap correctIndex to the trimmed array
+      const nonEmptyOptions = state.options
+        .map((o, i) => ({ o, i }))
+        .filter(({ o }) => o.trim());
       if (nonEmptyOptions.length < 2) {
         toast({ title: "Add at least 2 options", variant: "destructive" });
         return;
       }
+      const remappedCorrect = nonEmptyOptions.findIndex(({ i }) => i === state.correctIndex);
       content = {
-        options: state.options, // save all (including empties — practice will skip empties)
-        correctIndex: state.correctIndex,
+        options: nonEmptyOptions.map(({ o }) => o),
+        correctIndex: remappedCorrect >= 0 ? remappedCorrect : 0,
         ...(state.source.trim() ? { source: state.source.trim() } : {}),
       };
     } else if (state.type === "cloze") {
@@ -220,16 +227,22 @@ function QuestionForm({
       }
       const isMcCloze = state.clozeOptions.length >= 2;
       if (isMcCloze) {
-        const nonEmpty = state.clozeOptions.filter(o => o.trim());
+        // Filter blank choices; remap clozeCorrectIndex
+        const nonEmpty = state.clozeOptions
+          .map((o, i) => ({ o, i }))
+          .filter(({ o }) => o.trim());
         if (nonEmpty.length < 2) {
           toast({ title: "Add at least 2 choices for MC cloze", variant: "destructive" });
           return;
         }
+        const remappedCorrect = nonEmpty.findIndex(({ i }) => i === state.clozeCorrectIndex);
+        const finalCorrect = remappedCorrect >= 0 ? remappedCorrect : 0;
+        const finalOptions = nonEmpty.map(({ o }) => o);
         content = {
           sentence: state.sentence,
-          answer: state.clozeOptions[state.clozeCorrectIndex] ?? "",
-          clozeOptions: state.clozeOptions,
-          clozeCorrectIndex: state.clozeCorrectIndex,
+          answer: finalOptions[finalCorrect] ?? "",
+          clozeOptions: finalOptions,
+          clozeCorrectIndex: finalCorrect,
           ...(state.clozeTranslation.trim() ? { translation: state.clozeTranslation.trim() } : {}),
         };
       } else {
@@ -281,6 +294,9 @@ function QuestionForm({
     if (isEditing && questionId) {
       updateQuestion.mutate({ id: questionId, data }, {
         onSuccess: () => {
+          // Bust the stale cached copy so re-opening edit shows fresh data
+          queryClient.invalidateQueries({ queryKey: getGetQuestionQueryKey(questionId) });
+          queryClient.invalidateQueries({ queryKey: getListQuestionsQueryKey() });
           toast({ title: "Question updated" });
           setLocation("/questions");
         },
@@ -291,6 +307,7 @@ function QuestionForm({
     } else {
       createQuestion.mutate({ data }, {
         onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getListQuestionsQueryKey() });
           toast({ title: "Question created" });
           setLocation("/questions");
         },
