@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Plus, X, Loader2, ArrowLeftRight, CheckSquare } from "lucide-react";
+import { ArrowLeft, Plus, X, Loader2, CheckSquare } from "lucide-react";
 import { getListQuestionsQueryKey } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
 
@@ -59,7 +59,7 @@ interface FormState {
   // type_answer
   typeAnswer: string;
   variants: string[];
-  bidirectional: boolean;
+  direction: "forward" | "reverse";
   // connect
   pairs: { left: string; right: string }[];
 }
@@ -80,7 +80,7 @@ function defaultState(): FormState {
     clozeCorrectIndex: 0,
     typeAnswer: "",
     variants: [],
-    bidirectional: false,
+    direction: "forward" as const,
     pairs: [{ left: "", right: "" }, { left: "", right: "" }],
   };
 }
@@ -107,7 +107,7 @@ function stateFromQuestion(q: Question): FormState {
     clozeCorrectIndex: (c.clozeCorrectIndex as number) ?? 0,
     typeAnswer: (c.answer as string) ?? "",
     variants: (c.acceptedVariants as string[]) ?? [],
-    bidirectional: !!(c.bidirectional),
+    direction: c.direction === "reverse" ? "reverse" : "forward",
     pairs: rawPairs.length > 0 ? rawPairs : [{ left: "", right: "" }, { left: "", right: "" }],
   };
 }
@@ -265,7 +265,7 @@ function QuestionForm({
         answer: state.typeAnswer,
         acceptedVariants: state.variants.filter(v => v.trim()),
         ...(state.source.trim() ? { source: state.source.trim() } : {}),
-        ...(state.bidirectional ? { bidirectional: true } : {}),
+        ...(state.direction === "reverse" ? { direction: "reverse" } : {}),
       };
     } else if (state.type === "connect") {
       const validPairs = state.pairs.filter(p => p.left.trim() && p.right.trim());
@@ -470,11 +470,11 @@ function QuestionForm({
                 <TypeAnswerFields
                   answer={state.typeAnswer}
                   variants={state.variants}
-                  bidirectional={state.bidirectional}
+                  direction={state.direction}
                   hasSource={state.source.trim().length > 0}
                   onAnswerChange={typeAnswer => set({ typeAnswer })}
                   onVariantsChange={variants => set({ variants })}
-                  onBidirectionalChange={bidirectional => set({ bidirectional })}
+                  onDirectionChange={direction => set({ direction })}
                 />
               )}
               {state.type === "connect" && (
@@ -751,19 +751,19 @@ function ClozeFields({
 function TypeAnswerFields({
   answer,
   variants,
-  bidirectional,
+  direction,
   hasSource,
   onAnswerChange,
   onVariantsChange,
-  onBidirectionalChange,
+  onDirectionChange,
 }: {
   answer: string;
   variants: string[];
-  bidirectional: boolean;
+  direction: "forward" | "reverse";
   hasSource: boolean;
   onAnswerChange: (s: string) => void;
   onVariantsChange: (v: string[]) => void;
-  onBidirectionalChange: (b: boolean) => void;
+  onDirectionChange: (d: "forward" | "reverse") => void;
 }) {
   const addVariant = () => onVariantsChange([...variants, ""]);
   const removeVariant = (i: number) =>
@@ -791,28 +791,36 @@ function TypeAnswerFields({
       </div>
 
       {hasSource && (
-        <div
-          className={cn(
-            "flex items-start gap-3 p-4 rounded-lg border-2 cursor-pointer transition-all duration-150",
-            bidirectional
-              ? "border-primary bg-primary/5"
-              : "border-border hover:border-primary/40"
-          )}
-          onClick={() => onBidirectionalChange(!bidirectional)}
-        >
-          <div
-            className={cn(
-              "mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors duration-150",
-              bidirectional ? "border-primary bg-primary" : "border-muted-foreground"
-            )}
-          >
-            {bidirectional && <ArrowLeftRight className="h-3 w-3 text-white" />}
-          </div>
-          <div>
-            <p className="text-sm font-medium text-foreground">Practice both directions</p>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Randomly flips source and answer during practice.
-            </p>
+        <div className="space-y-2">
+          <Label>Practice direction</Label>
+          <div className="grid grid-cols-2 gap-2">
+            {(["forward", "reverse"] as const).map(d => (
+              <div
+                key={d}
+                className={cn(
+                  "flex items-start gap-2 p-3 rounded-lg border-2 cursor-pointer transition-all duration-150",
+                  direction === d
+                    ? "border-primary bg-primary/5"
+                    : "border-border hover:border-primary/40"
+                )}
+                onClick={() => onDirectionChange(d)}
+              >
+                <div className={cn(
+                  "mt-0.5 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors duration-150",
+                  direction === d ? "border-primary bg-primary" : "border-muted-foreground"
+                )}>
+                  {direction === d && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-foreground leading-tight">
+                    {d === "forward" ? "Source → Answer" : "Answer → Source"}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {d === "forward" ? "Show source, type the answer" : "Show answer, type the source"}
+                  </p>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}

@@ -43,7 +43,7 @@ export default function Dashboard() {
           </div>
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
             <Link href="/practice">
-              <Button size="lg" className="w-full sm:w-auto font-semibold shadow-sm hover:shadow-md transition-shadow">
+              <Button size="lg" className="w-full sm:w-auto font-semibold shadow-sm hover:shadow-md transition-all duration-200">
                 <BrainCircuit className="mr-2 h-5 w-5" />
                 Start Practice
               </Button>
@@ -91,16 +91,34 @@ export default function Dashboard() {
               </CardContent>
             </Card>
 
-            <Card className="border-l-4 border-l-orange-500 shadow-sm">
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">Streak</CardTitle>
-                <Flame className="h-4 w-4 text-orange-500" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-3xl font-bold text-foreground">{stats.streakDays}</div>
-                <p className="text-xs text-muted-foreground mt-1">consecutive days</p>
-              </CardContent>
-            </Card>
+            {(() => {
+              const today = new Date().toISOString().split("T")[0];
+              const practicedToday = (stats as { practicedToday?: boolean }).practicedToday ??
+                (stats.recentSessions?.some(s =>
+                  s.completedAt && new Date(s.completedAt as unknown as string).toISOString().split("T")[0] === today
+                ) ?? false);
+              const hasStreak = stats.streakDays > 0;
+              return (
+                <Card className={`border-l-4 shadow-sm ${practicedToday ? "border-l-orange-500" : hasStreak ? "border-l-orange-200" : "border-l-orange-100"}`}>
+                  <CardHeader className="flex flex-row items-center justify-between pb-2">
+                    <CardTitle className="text-sm font-medium text-muted-foreground">Streak</CardTitle>
+                    <Flame className={`h-4 w-4 ${practicedToday ? "text-orange-500" : "text-orange-200"}`} />
+                  </CardHeader>
+                  <CardContent>
+                    <div className={`text-3xl font-bold ${practicedToday ? "text-foreground" : "text-muted-foreground"}`}>
+                      {stats.streakDays}
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {practicedToday
+                        ? "consecutive days"
+                        : hasStreak
+                        ? "days — practice today to keep it!"
+                        : "start your streak today!"}
+                    </p>
+                  </CardContent>
+                </Card>
+              );
+            })()}
 
             <Card className="border-l-4 border-l-emerald-500 shadow-sm">
               <CardHeader className="flex flex-row items-center justify-between pb-2">

@@ -65,11 +65,15 @@ router.get("/stats/summary", async (_req, res): Promise<void> => {
   const uniqueDays = [...new Set(recentSessionDays.map((r) => r.day))].sort().reverse();
   let streakDays = 0;
   const today = new Date().toISOString().split("T")[0];
+  const practicedToday = uniqueDays.length > 0 && uniqueDays[0] === today;
+  // Allow the streak to remain alive if today hasn't been practiced yet
+  // (start counting from yesterday in that case)
+  const startOffset = practicedToday ? 0 : 1;
   for (let i = 0; i < uniqueDays.length; i++) {
     const expected = new Date();
-    expected.setDate(expected.getDate() - i);
+    expected.setDate(expected.getDate() - startOffset - i);
     const expectedStr = expected.toISOString().split("T")[0];
-    if (uniqueDays[i] === expectedStr || (i === 0 && uniqueDays[i] === today)) {
+    if (uniqueDays[i] === expectedStr) {
       streakDays++;
     } else {
       break;
@@ -89,6 +93,7 @@ router.get("/stats/summary", async (_req, res): Promise<void> => {
     dueToday: Number(dueRow.count),
     totalReviews: Number(reviewRow.total),
     streakDays,
+    practicedToday,
     masteredCount: Number(masteredRow.count),
     learningCount: Number(learningRow.count),
     newCount: Number(newRow.count),

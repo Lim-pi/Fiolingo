@@ -12,7 +12,7 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Loader2, ArrowRight, XCircle, CheckCircle2, RotateCcw, Home, Shuffle, Star, Tag } from "lucide-react";
+import { Loader2, ArrowRight, XCircle, CheckCircle2, RotateCcw, Home, Shuffle, Star, Tag, Trophy } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // ---------------------------------------------------------------------------
@@ -161,11 +161,11 @@ export default function Practice() {
           }
         }));
 
-    // Apply bidirectional flipping
+    // Apply fixed direction (reverse = show answer, type source)
     const processed = rawCards.map(card => {
       const c = card.question.content;
-      if (card.question.type === "type_answer" && c.source && c.bidirectional) {
-        return { ...card, flipped: Math.random() < 0.5 };
+      if (card.question.type === "type_answer" && c.source) {
+        return { ...card, flipped: c.direction === "reverse" };
       }
       return card;
     });
@@ -266,24 +266,44 @@ export default function Practice() {
   }
 
   if (isFinished) {
+    const score = cardsReviewed > 0 ? Math.round((correctCount / cardsReviewed) * 100) : 0;
+    const isPerfect = score === 100 && cardsReviewed > 0;
+    const isGreat = score >= 80;
+    const trophy = isPerfect
+      ? { bg: "bg-yellow-100", icon: "text-yellow-500", score: "text-yellow-600", card: "bg-yellow-50" }
+      : isGreat
+      ? { bg: "bg-emerald-100", icon: "text-emerald-500", score: "text-emerald-600", card: "bg-emerald-50" }
+      : { bg: "bg-secondary", icon: "text-muted-foreground", score: "text-primary", card: "bg-secondary/50" };
+
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4 animate-in fade-in zoom-in duration-500">
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4 animate-in fade-in zoom-in-95 duration-500">
         <Card className="max-w-md w-full border-border shadow-xl">
-          <CardContent className="p-8 text-center space-y-6">
-            <h2 className="text-3xl font-serif font-bold text-foreground mb-2">Session Complete</h2>
-            <div className="grid grid-cols-2 gap-4 my-8">
+          <CardContent className="p-8 text-center space-y-5">
+            <div className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto ${trophy.bg} animate-in zoom-in duration-700`}>
+              <Trophy className={`h-10 w-10 ${trophy.icon}`} />
+            </div>
+            <div>
+              <h2 className="text-3xl font-serif font-bold text-foreground">
+                {isPerfect ? "Perfect session!" : isGreat ? "Well done!" : "Session complete"}
+              </h2>
+              {isPerfect && (
+                <p className="text-sm text-muted-foreground mt-1">Every answer correct — flawless.</p>
+              )}
+              {isGreat && !isPerfect && (
+                <p className="text-sm text-muted-foreground mt-1">Great work keeping up the practice.</p>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-4">
               <div className="bg-secondary/50 p-4 rounded-xl">
                 <div className="text-sm text-muted-foreground mb-1">Reviewed</div>
-                <div className="text-3xl font-bold">{cardsReviewed}</div>
+                <div className="text-3xl font-bold text-foreground">{cardsReviewed}</div>
               </div>
-              <div className="bg-secondary/50 p-4 rounded-xl">
+              <div className={`p-4 rounded-xl ${trophy.card}`}>
                 <div className="text-sm text-muted-foreground mb-1">Score</div>
-                <div className="text-3xl font-bold text-primary">
-                  {cardsReviewed > 0 ? Math.round((correctCount / cardsReviewed) * 100) : 0}%
-                </div>
+                <div className={`text-3xl font-bold ${trophy.score}`}>{score}%</div>
               </div>
             </div>
-            <div className="space-y-3 pt-4">
+            <div className="space-y-3 pt-2">
               <Button size="lg" className="w-full" onClick={() => window.location.reload()}>
                 <RotateCcw className="mr-2 h-4 w-4" /> Practice Again
               </Button>
@@ -459,7 +479,12 @@ function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
 
       {question.type === "type_answer" && (
         <TypeAnswerInput
-          stimulus={!flipped && effectiveSource ? effectiveSource : undefined}
+          stimulus={(() => {
+            const src = effectiveSource?.split("/")[0]?.trim();
+            if (!src) return undefined;
+            if (displayPrompt.toLowerCase().includes(src.toLowerCase())) return undefined;
+            return src;
+          })()}
           inputValue={inputValue}
           feedback={feedback}
           onChange={setInputValue}
