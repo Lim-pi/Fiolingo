@@ -14,4 +14,6 @@ export const ListQuestionsType = {
   cloze: 'cloze',
   type_answer: 'type_answer',
   connect: 'connect',
+  arrange: 'arrange',
+  paradigm: 'paradigm',
 } as const;

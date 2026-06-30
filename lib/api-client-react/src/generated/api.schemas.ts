@@ -17,6 +17,8 @@ export const QuestionType = {
   cloze: 'cloze',
   type_answer: 'type_answer',
   connect: 'connect',
+  arrange: 'arrange',
+  paradigm: 'paradigm',
 } as const;
 
 /**
@@ -59,6 +61,8 @@ export const QuestionInputType = {
   cloze: 'cloze',
   type_answer: 'type_answer',
   connect: 'connect',
+  arrange: 'arrange',
+  paradigm: 'paradigm',
 } as const;
 
 export type QuestionInputContent = { [key: string]: unknown };
@@ -153,6 +157,8 @@ export const ListQuestionsType = {
   cloze: 'cloze',
   type_answer: 'type_answer',
   connect: 'connect',
+  arrange: 'arrange',
+  paradigm: 'paradigm',
 } as const;
 
 export type GetDueCardsParams = {

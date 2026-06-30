@@ -16,7 +16,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, Plus, X, Loader2, CheckSquare } from "lucide-react";
-import { getListQuestionsQueryKey } from "@workspace/api-client-react";
+import { getListQuestionsQueryKey, getGetDueCardsQueryKey } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
 
 // ---------------------------------------------------------------------------
@@ -28,12 +28,16 @@ function buildAutoPrompt(type: string, source: string): string {
     if (type === "connect") return "Connect the translations:";
     if (type === "multiple_choice") return "Choose the correct translation:";
     if (type === "cloze") return "Fill in the blank:";
+    if (type === "arrange") return "Put the words in the correct order:";
+    if (type === "paradigm") return "Fill in the paradigm:";
     return "";
   }
   if (type === "type_answer") return `Translate: \u201c${source.trim()}\u201d`;
   if (type === "multiple_choice") return `Choose the correct translation of \u201c${source.trim()}\u201d:`;
   if (type === "connect") return "Connect the translations:";
   if (type === "cloze") return "Fill in the blank:";
+  if (type === "arrange") return `Put in order: \u201c${source.trim()}\u201d`;
+  if (type === "paradigm") return `Paradigm for \u201c${source.trim()}\u201d:`;
   return `Translate: \u201c${source.trim()}\u201d`;
 }
 
@@ -60,6 +64,12 @@ interface FormState {
   typeAnswer: string;
   variants: string[];
   direction: "forward" | "reverse";
+  // arrange
+  arrangeTiles: string[];
+  arrangeDistractors: string[];
+  // paradigm
+  paradigmTitle: string;
+  paradigmRows: { label: string; answer: string }[];
   // connect
   pairs: { left: string; right: string }[];
 }
@@ -81,6 +91,10 @@ function defaultState(): FormState {
     typeAnswer: "",
     variants: [],
     direction: "forward" as const,
+    arrangeTiles: [""],
+    arrangeDistractors: [],
+    paradigmTitle: "",
+    paradigmRows: [{ label: "", answer: "" }, { label: "", answer: "" }],
     pairs: [{ left: "", right: "" }, { left: "", right: "" }],
   };
 }
@@ -108,6 +122,12 @@ function stateFromQuestion(q: Question): FormState {
     typeAnswer: (c.answer as string) ?? "",
     variants: (c.acceptedVariants as string[]) ?? [],
     direction: c.direction === "reverse" ? "reverse" : "forward",
+    arrangeTiles: Array.isArray(c.answer) ? (c.answer as string[]) : [""],
+    arrangeDistractors: (c.distractors as string[]) ?? [],
+    paradigmTitle: (c.title as string) ?? "",
+    paradigmRows: Array.isArray(c.rows) && (c.rows as unknown[]).length > 0
+      ? (c.rows as { label: string; answer: string }[])
+      : [{ label: "", answer: "" }],
     pairs: rawPairs.length > 0 ? rawPairs : [{ left: "", right: "" }, { left: "", right: "" }],
   };
 }
@@ -274,6 +294,26 @@ function QuestionForm({
         return;
       }
       content = { pairs: validPairs };
+    } else if (state.type === "arrange") {
+      const validTiles = state.arrangeTiles.filter(t => t.trim());
+      if (validTiles.length < 2) {
+        toast({ title: "Add at least 2 answer tiles", variant: "destructive" });
+        return;
+      }
+      content = {
+        answer: validTiles,
+        distractors: state.arrangeDistractors.filter(t => t.trim()),
+      };
+    } else if (state.type === "paradigm") {
+      const validRows = state.paradigmRows.filter(r => r.label.trim() && r.answer.trim());
+      if (validRows.length < 1) {
+        toast({ title: "Add at least 1 complete row", variant: "destructive" });
+        return;
+      }
+      content = {
+        ...(state.paradigmTitle.trim() ? { title: state.paradigmTitle.trim() } : {}),
+        rows: validRows,
+      };
     }
 
     const finalPrompt =
@@ -282,7 +322,7 @@ function QuestionForm({
       "Translate this.";
 
     const data = {
-      type: state.type as "multiple_choice" | "cloze" | "type_answer" | "connect",
+      type: state.type as "multiple_choice" | "cloze" | "type_answer" | "connect" | "arrange" | "paradigm",
       prompt: finalPrompt,
       tags: state.tags
         .split(",")
@@ -297,6 +337,7 @@ function QuestionForm({
           // Bust the stale cached copy so re-opening edit shows fresh data
           queryClient.invalidateQueries({ queryKey: getGetQuestionQueryKey(questionId) });
           queryClient.invalidateQueries({ queryKey: getListQuestionsQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getGetDueCardsQueryKey() });
           toast({ title: "Question updated" });
           setLocation("/questions");
         },
@@ -308,6 +349,7 @@ function QuestionForm({
       createQuestion.mutate({ data }, {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getListQuestionsQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getGetDueCardsQueryKey() });
           toast({ title: "Question created" });
           setLocation("/questions");
         },
@@ -362,6 +404,8 @@ function QuestionForm({
                     <SelectItem value="multiple_choice">Multiple Choice</SelectItem>
                     <SelectItem value="cloze">Cloze (fill in the blank)</SelectItem>
                     <SelectItem value="connect">Connect Pairs</SelectItem>
+                    <SelectItem value="arrange">Arrange (word order)</SelectItem>
+                    <SelectItem value="paradigm">Paradigm (fill table)</SelectItem>
                   </SelectContent>
                 </Select>
                 {isEditing && (
@@ -481,6 +525,22 @@ function QuestionForm({
                 <ConnectFields
                   pairs={state.pairs}
                   onPairsChange={pairs => set({ pairs })}
+                />
+              )}
+              {state.type === "arrange" && (
+                <ArrangeFields
+                  tiles={state.arrangeTiles}
+                  distractors={state.arrangeDistractors}
+                  onTilesChange={arrangeTiles => set({ arrangeTiles })}
+                  onDistractorsChange={arrangeDistractors => set({ arrangeDistractors })}
+                />
+              )}
+              {state.type === "paradigm" && (
+                <ParadigmFields
+                  title={state.paradigmTitle}
+                  rows={state.paradigmRows}
+                  onTitleChange={paradigmTitle => set({ paradigmTitle })}
+                  onRowsChange={paradigmRows => set({ paradigmRows })}
                 />
               )}
             </CardContent>
@@ -856,6 +916,131 @@ function TypeAnswerFields({
               size="icon"
               onClick={() => removeVariant(i)}
             >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// ArrangeFields component
+// ---------------------------------------------------------------------------
+
+function ArrangeFields({
+  tiles,
+  distractors,
+  onTilesChange,
+  onDistractorsChange,
+}: {
+  tiles: string[];
+  distractors: string[];
+  onTilesChange: (t: string[]) => void;
+  onDistractorsChange: (t: string[]) => void;
+}) {
+  const addTile = () => onTilesChange([...tiles, ""]);
+  const removeTile = (i: number) => onTilesChange(tiles.filter((_, idx) => idx !== i));
+  const updateTile = (i: number, v: string) => { const n = [...tiles]; n[i] = v; onTilesChange(n); };
+  const addDistractor = () => onDistractorsChange([...distractors, ""]);
+  const removeDistractor = (i: number) => onDistractorsChange(distractors.filter((_, idx) => idx !== i));
+  const updateDistractor = (i: number, v: string) => { const n = [...distractors]; n[i] = v; onDistractorsChange(n); };
+
+  return (
+    <div className="space-y-6">
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <Label>Answer tiles <span className="text-muted-foreground font-normal text-xs">(correct order)</span></Label>
+            <p className="text-xs text-muted-foreground mt-0.5">Each tile is one clickable unit.</p>
+          </div>
+          <Button type="button" variant="outline" size="sm" onClick={addTile}>
+            <Plus className="mr-2 h-4 w-4" /> Add tile
+          </Button>
+        </div>
+        {tiles.map((tile, i) => (
+          <div key={i} className="flex items-center gap-3">
+            <div className="flex items-center justify-center w-7 h-7 rounded-full bg-secondary text-xs font-medium shrink-0">{i + 1}</div>
+            <Input value={tile} onChange={e => updateTile(i, e.target.value)} placeholder={`Tile ${i + 1}`} />
+            <Button type="button" variant="ghost" size="icon" onClick={() => removeTile(i)} className="h-8 w-8">
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        ))}
+      </div>
+
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <Label>Distractors <span className="text-muted-foreground font-normal text-xs">(optional wrong tiles)</span></Label>
+            <p className="text-xs text-muted-foreground mt-0.5">Shown mixed in but not part of the answer.</p>
+          </div>
+          <Button type="button" variant="outline" size="sm" onClick={addDistractor}>
+            <Plus className="mr-2 h-4 w-4" /> Add
+          </Button>
+        </div>
+        {distractors.length === 0 && <p className="text-xs text-muted-foreground italic">None added.</p>}
+        {distractors.map((tile, i) => (
+          <div key={i} className="flex items-center gap-3">
+            <Input value={tile} onChange={e => updateDistractor(i, e.target.value)} placeholder={`Distractor ${i + 1}`} />
+            <Button type="button" variant="ghost" size="icon" onClick={() => removeDistractor(i)} className="h-8 w-8">
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// ParadigmFields component
+// ---------------------------------------------------------------------------
+
+function ParadigmFields({
+  title,
+  rows,
+  onTitleChange,
+  onRowsChange,
+}: {
+  title: string;
+  rows: { label: string; answer: string }[];
+  onTitleChange: (t: string) => void;
+  onRowsChange: (r: { label: string; answer: string }[]) => void;
+}) {
+  const addRow = () => onRowsChange([...rows, { label: "", answer: "" }]);
+  const removeRow = (i: number) => { if (rows.length <= 1) return; onRowsChange(rows.filter((_, idx) => idx !== i)); };
+  const updateRow = (i: number, field: "label" | "answer", v: string) =>
+    onRowsChange(rows.map((r, idx) => idx === i ? { ...r, [field]: v } : r));
+
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-2">
+        <Label>Table title <span className="text-muted-foreground font-normal text-xs">(optional)</span></Label>
+        <Input value={title} onChange={e => onTitleChange(e.target.value)} placeholder="e.g. Present tense conjugation" />
+      </div>
+
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <Label>Rows</Label>
+            <p className="text-xs text-muted-foreground mt-0.5">Label shown · answer typed by user.</p>
+          </div>
+          <Button type="button" variant="outline" size="sm" onClick={addRow}>
+            <Plus className="mr-2 h-4 w-4" /> Add row
+          </Button>
+        </div>
+        <div className="grid grid-cols-[1fr_1fr_2rem] gap-2 text-xs text-muted-foreground font-medium px-1">
+          <span>Label</span>
+          <span>Answer</span>
+          <span />
+        </div>
+        {rows.map((row, i) => (
+          <div key={i} className="grid grid-cols-[1fr_1fr_2rem] items-center gap-2">
+            <Input value={row.label} onChange={e => updateRow(i, "label", e.target.value)} placeholder="e.g. 1sg" />
+            <Input value={row.answer} onChange={e => updateRow(i, "answer", e.target.value)} placeholder="e.g. rīn" />
+            <Button type="button" variant="ghost" size="icon" onClick={() => removeRow(i)} disabled={rows.length <= 1} className="h-8 w-8">
               <X className="h-4 w-4" />
             </Button>
           </div>

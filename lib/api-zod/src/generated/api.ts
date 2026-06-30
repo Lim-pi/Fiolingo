@@ -20,7 +20,7 @@ export const HealthCheckResponse = zod.object({
  * @summary List all questions
  */
 export const ListQuestionsQueryParams = zod.object({
-  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect']).optional(),
+  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm']).optional(),
   "tag": zod.coerce.string().optional(),
   "starred": zod.coerce.boolean().optional()
 })
@@ -29,7 +29,7 @@ export const listQuestionsResponseStarredDefault = false;
 
 export const ListQuestionsResponseItem = zod.object({
   "id": zod.number(),
-  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect']),
+  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm']),
   "prompt": zod.string().describe('The question prompt shown to the user'),
   "content": zod.record(zod.string(), zod.unknown()).describe('Type-specific question data (options, pairs, etc.)'),
   "tags": zod.array(zod.string()),
@@ -56,7 +56,7 @@ export const ListQuestionsResponse = zod.array(ListQuestionsResponseItem)
 export const createQuestionBodyTagsDefault = [];
 
 export const CreateQuestionBody = zod.object({
-  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect']),
+  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm']),
   "prompt": zod.string().min(1),
   "content": zod.record(zod.string(), zod.unknown()),
   "tags": zod.array(zod.string()).default(createQuestionBodyTagsDefault)
@@ -74,7 +74,7 @@ export const getQuestionResponseStarredDefault = false;
 
 export const GetQuestionResponse = zod.object({
   "id": zod.number(),
-  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect']),
+  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm']),
   "prompt": zod.string().describe('The question prompt shown to the user'),
   "content": zod.record(zod.string(), zod.unknown()).describe('Type-specific question data (options, pairs, etc.)'),
   "tags": zod.array(zod.string()),
@@ -114,7 +114,7 @@ export const updateQuestionResponseStarredDefault = false;
 
 export const UpdateQuestionResponse = zod.object({
   "id": zod.number(),
-  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect']),
+  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm']),
   "prompt": zod.string().describe('The question prompt shown to the user'),
   "content": zod.record(zod.string(), zod.unknown()).describe('Type-specific question data (options, pairs, etc.)'),
   "tags": zod.array(zod.string()),
@@ -155,7 +155,7 @@ export const getDueCardsResponseQuestionStarredDefault = false;
 export const GetDueCardsResponseItem = zod.object({
   "question": zod.object({
   "id": zod.number(),
-  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect']),
+  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm']),
   "prompt": zod.string().describe('The question prompt shown to the user'),
   "content": zod.record(zod.string(), zod.unknown()).describe('Type-specific question data (options, pairs, etc.)'),
   "tags": zod.array(zod.string()),

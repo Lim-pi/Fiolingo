@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useLocation, useSearch } from "wouter";
 import {
   useStartSession,
@@ -18,6 +19,15 @@ import { cn } from "@/lib/utils";
 // ---------------------------------------------------------------------------
 // Pattern matching helpers
 // ---------------------------------------------------------------------------
+
+function fisherYates<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
 
 function expandPattern(pattern: string): string[] {
   const tokens = pattern.trim().split(/\s+/);
@@ -126,7 +136,8 @@ export default function Practice() {
   const completeSession = useCompleteSession();
   const submitReview = useSubmitReview();
 
-  const { data: dueCardsData, isLoading: dueLoading } = useGetDueCards(
+  const queryClient = useQueryClient();
+  const { data: dueCardsData, isLoading: dueLoading, isFetching: dueFetching } = useGetDueCards(
     { limit: 50 },
     { query: { queryKey: getGetDueCardsQueryKey({ limit: 50 }), refetchOnWindowFocus: false, enabled: isSrs } }
   );
@@ -141,9 +152,10 @@ export default function Practice() {
     { query: { queryKey: listQueryKey, refetchOnWindowFocus: false, enabled: isFiltered } }
   );
 
-  // Build card list once data arrives
+  // Build card list once data arrives (allow rebuild if session hasn't started yet)
   useEffect(() => {
-    if (cards !== null) return;
+    if (cards !== null && cardsReviewed > 0) return;
+    if (isSrs && dueFetching) return; // wait for fresh data
     const dataReady = isSrs ? !!dueCardsData : !!listQuestionsData;
     if (!dataReady) return;
 
@@ -170,9 +182,8 @@ export default function Practice() {
       return card;
     });
 
-    if (isFiltered) processed.sort(() => Math.random() - 0.5);
-    setCards(processed);
-  }, [dueCardsData, listQuestionsData, isSrs, isFiltered, cards]);
+    setCards(isFiltered ? fisherYates(processed) : processed);
+  }, [dueCardsData, listQuestionsData, isSrs, isFiltered, cards, cardsReviewed, dueFetching]);
 
   useEffect(() => {
     if (!sessionId && !startSession.isPending) {
@@ -186,8 +197,9 @@ export default function Practice() {
     if (sessionId) {
       completeSession.mutate({ id: sessionId, data: { cardsReviewed, correctCount } });
     }
+    queryClient.invalidateQueries({ queryKey: getGetDueCardsQueryKey() });
     setIsFinished(true);
-  }, [sessionId, completeSession, cardsReviewed, correctCount]);
+  }, [sessionId, completeSession, cardsReviewed, correctCount, queryClient]);
 
   const handleNext = useCallback(() => {
     if (cards && currentIndex < cards.length - 1) {
@@ -218,7 +230,7 @@ export default function Practice() {
     }
   };
 
-  const dataLoading = isSrs ? dueLoading : listLoading;
+  const dataLoading = isSrs ? (dueLoading || dueFetching) : listLoading;
   const showSpinner = dataLoading || startSession.isPending || !sessionId || cards === null;
 
   if (showSpinner && !isFinished) {
@@ -397,6 +409,177 @@ export default function Practice() {
 }
 
 // ---------------------------------------------------------------------------
+// ArrangeInput
+// ---------------------------------------------------------------------------
+
+function ArrangeInput({ answer, distractors, feedback, onAnswer }: {
+  answer: string[];
+  distractors: string[];
+  feedback: "correct" | "incorrect" | null;
+  onAnswer: (correct: boolean, meta?: { matchedVia: "answer" | "variant" | null; canonical: string }) => void;
+}) {
+  const [allTiles] = useState<string[]>(() => fisherYates([...answer, ...distractors]));
+  const [usedIndices, setUsedIndices] = useState<number[]>([]);
+
+  if (!answer.length) {
+    return (
+      <div className="mt-8 text-center text-muted-foreground space-y-4">
+        <p>No tiles defined for this question.</p>
+        <Button variant="outline" onClick={() => onAnswer(true, { matchedVia: "answer", canonical: "" })}>Skip</Button>
+      </div>
+    );
+  }
+
+  const poolIndices = allTiles.map((_, i) => i).filter(i => !usedIndices.includes(i));
+
+  const handleSelect = (i: number) => { if (feedback) return; setUsedIndices(prev => [...prev, i]); };
+  const handleDeselect = (pos: number) => { if (feedback) return; setUsedIndices(prev => prev.filter((_, idx) => idx !== pos)); };
+
+  const handleCheck = () => {
+    if (!usedIndices.length || feedback) return;
+    const selected = usedIndices.map(i => allTiles[i]);
+    const isCorrect = selected.length === answer.length &&
+      selected.every((t, i) => t.trim().toLowerCase() === answer[i].trim().toLowerCase());
+    const canonical = answer.join(" ");
+    onAnswer(isCorrect, { matchedVia: isCorrect ? "answer" : null, canonical });
+  };
+
+  const isCorrect = feedback === "correct";
+  const isIncorrect = feedback === "incorrect";
+
+  return (
+    <div className="space-y-5 mt-6">
+      <div className="min-h-[56px] p-3 rounded-xl border-2 border-dashed border-border bg-secondary/30 flex flex-wrap gap-2 items-center">
+        {usedIndices.length === 0 && (
+          <span className="text-muted-foreground text-sm">Tap tiles below to build your answer…</span>
+        )}
+        {usedIndices.map((tileIdx, pos) => (
+          <button
+            key={pos}
+            type="button"
+            onClick={() => handleDeselect(pos)}
+            disabled={!!feedback}
+            className={cn(
+              "px-3 py-1.5 rounded-lg border-2 text-sm font-medium transition-colors duration-150 cursor-pointer",
+              !feedback && "border-primary bg-primary/10 text-primary hover:bg-destructive/10 hover:border-destructive hover:text-destructive",
+              isCorrect && "border-emerald-500 bg-emerald-50 text-emerald-800 cursor-default",
+              isIncorrect && "border-destructive bg-destructive/10 text-destructive cursor-default"
+            )}
+          >
+            {allTiles[tileIdx]}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap gap-2 justify-center">
+        {poolIndices.map(i => (
+          <button
+            key={i}
+            type="button"
+            onClick={() => handleSelect(i)}
+            disabled={!!feedback}
+            className={cn(
+              "px-3 py-1.5 rounded-lg border-2 border-border bg-card text-sm font-medium transition-colors duration-150 cursor-pointer",
+              !feedback && "hover:border-primary/60 hover:bg-primary/5"
+            )}
+          >
+            {allTiles[i]}
+          </button>
+        ))}
+      </div>
+
+      {!feedback && (
+        <Button size="lg" className="w-full" onClick={handleCheck} disabled={!usedIndices.length}>
+          Check Answer
+        </Button>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// ParadigmInput
+// ---------------------------------------------------------------------------
+
+function ParadigmInput({ title, rows, feedback, onAnswer }: {
+  title?: string;
+  rows: { label: string; answer: string }[];
+  feedback: "correct" | "incorrect" | null;
+  onAnswer: (correct: boolean, meta?: { matchedVia: "answer" | "variant" | null; canonical: string }) => void;
+}) {
+  const [values, setValues] = useState<string[]>(() => rows.map(() => ""));
+  const [rowResults, setRowResults] = useState<boolean[] | null>(null);
+
+  if (!rows.length) {
+    return (
+      <div className="mt-8 text-center text-muted-foreground space-y-4">
+        <p>No rows defined for this paradigm.</p>
+        <Button variant="outline" onClick={() => onAnswer(true, { matchedVia: "answer", canonical: "" })}>Skip</Button>
+      </div>
+    );
+  }
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (feedback) return;
+    const results = rows.map((row, i) => checkAnswer(values[i], row.answer, []).correct);
+    setRowResults(results);
+    const allCorrect = results.every(r => r);
+    const canonical = rows.map(r => `${r.label}: ${r.answer}`).join(" | ");
+    onAnswer(allCorrect, { matchedVia: allCorrect ? "answer" : null, canonical });
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-5 mt-6 w-full max-w-lg mx-auto">
+      {title && <p className="text-sm font-medium text-center text-muted-foreground">{title}</p>}
+      <div className="rounded-xl border border-border overflow-hidden">
+        <table className="w-full text-sm">
+          <tbody>
+            {rows.map((row, i) => {
+              const cellOk = rowResults ? rowResults[i] : null;
+              return (
+                <tr key={i} className={cn(
+                  "border-b border-border last:border-b-0 transition-colors",
+                  cellOk === true && "bg-emerald-50",
+                  cellOk === false && "bg-destructive/5"
+                )}>
+                  <td className="px-4 py-3 font-medium text-foreground w-[45%]">{row.label}</td>
+                  <td className="px-4 py-2 w-[55%]">
+                    {feedback ? (
+                      <div className="flex items-center gap-2">
+                        <span className={cn("font-medium", cellOk ? "text-emerald-700" : "text-destructive")}>
+                          {values[i] || "—"}
+                        </span>
+                        {cellOk === false && (
+                          <span className="text-muted-foreground text-xs">→ {row.answer}</span>
+                        )}
+                      </div>
+                    ) : (
+                      <input
+                        autoFocus={i === 0}
+                        value={values[i]}
+                        onChange={e => setValues(prev => prev.map((v, idx) => idx === i ? e.target.value : v))}
+                        className="w-full bg-transparent border-b border-foreground/30 focus:border-primary focus:outline-none py-1 text-sm"
+                        placeholder="…"
+                      />
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {!feedback && (
+        <Button type="submit" size="lg" className="w-full" disabled={values.every(v => !v.trim())}>
+          Check All
+        </Button>
+      )}
+    </form>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // QuestionDisplay
 // ---------------------------------------------------------------------------
 
@@ -495,6 +678,24 @@ function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
       {question.type === "connect" && (
         <ConnectInput
           pairs={(content.pairs as { left: string; right: string }[] | undefined) ?? []}
+          feedback={feedback}
+          onAnswer={onAnswer}
+        />
+      )}
+
+      {question.type === "arrange" && (
+        <ArrangeInput
+          answer={(content.answer as string[]) ?? []}
+          distractors={(content.distractors as string[] | undefined) ?? []}
+          feedback={feedback}
+          onAnswer={onAnswer}
+        />
+      )}
+
+      {question.type === "paradigm" && (
+        <ParadigmInput
+          title={content.title as string | undefined}
+          rows={(content.rows as { label: string; answer: string }[] | undefined) ?? []}
           feedback={feedback}
           onAnswer={onAnswer}
         />
@@ -706,7 +907,7 @@ function ConnectInput({ pairs, feedback, onAnswer }: {
   const safePairs = pairs ?? [];
 
   const [shuffledRight] = useState(() =>
-    [...safePairs.map(p => p.right)].sort(() => Math.random() - 0.5)
+    fisherYates(safePairs.map(p => p.right))
   );
   const [selectedLeft, setSelectedLeft] = useState<number | null>(null);
   const [matched, setMatched] = useState<Map<number, number>>(new Map());
