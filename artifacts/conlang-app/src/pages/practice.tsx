@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
 import { useLocation, useSearch } from "wouter";
 import {
   useStartSession,
@@ -152,10 +153,10 @@ export default function Practice() {
     { query: { queryKey: listQueryKey, refetchOnWindowFocus: false, enabled: isFiltered } }
   );
 
-  // Build card list once data arrives (allow rebuild if session hasn't started yet)
+  // Build card list once data arrives
   useEffect(() => {
-    if (cards !== null && cardsReviewed > 0) return;
-    if (isSrs && dueFetching) return; // wait for fresh data
+    if (cards !== null) return;
+    if (isSrs && dueFetching) return; // wait for fresh SRS data before building
     const dataReady = isSrs ? !!dueCardsData : !!listQuestionsData;
     if (!dataReady) return;
 
@@ -183,7 +184,7 @@ export default function Practice() {
     });
 
     setCards(isFiltered ? fisherYates(processed) : processed);
-  }, [dueCardsData, listQuestionsData, isSrs, isFiltered, cards, cardsReviewed, dueFetching]);
+  }, [dueCardsData, listQuestionsData, isSrs, isFiltered, cards, dueFetching]);
 
   useEffect(() => {
     if (!sessionId && !startSession.isPending) {
@@ -412,14 +413,16 @@ export default function Practice() {
 // ArrangeInput
 // ---------------------------------------------------------------------------
 
-function ArrangeInput({ answer, distractors, feedback, onAnswer }: {
+function ArrangeInput({ answer, distractors, alternatives = [], feedback, onAnswer }: {
   answer: string[];
   distractors: string[];
+  alternatives?: string[][];
   feedback: "correct" | "incorrect" | null;
   onAnswer: (correct: boolean, meta?: { matchedVia: "answer" | "variant" | null; canonical: string }) => void;
 }) {
   const [allTiles] = useState<string[]>(() => fisherYates([...answer, ...distractors]));
   const [usedIndices, setUsedIndices] = useState<number[]>([]);
+  const [shakeCount, setShakeCount] = useState(0);
 
   if (!answer.length) {
     return (
@@ -435,11 +438,16 @@ function ArrangeInput({ answer, distractors, feedback, onAnswer }: {
   const handleSelect = (i: number) => { if (feedback) return; setUsedIndices(prev => [...prev, i]); };
   const handleDeselect = (pos: number) => { if (feedback) return; setUsedIndices(prev => prev.filter((_, idx) => idx !== pos)); };
 
+  const matchOrder = (seq: string[], expected: string[]) =>
+    seq.length === expected.length && seq.every((t, i) => t.trim().toLowerCase() === expected[i].trim().toLowerCase());
+
   const handleCheck = () => {
     if (!usedIndices.length || feedback) return;
     const selected = usedIndices.map(i => allTiles[i]);
-    const isCorrect = selected.length === answer.length &&
-      selected.every((t, i) => t.trim().toLowerCase() === answer[i].trim().toLowerCase());
+    const isCorrect =
+      matchOrder(selected, answer) ||
+      alternatives.some(alt => matchOrder(selected, alt));
+    if (!isCorrect) setShakeCount(k => k + 1);
     const canonical = answer.join(" ");
     onAnswer(isCorrect, { matchedVia: isCorrect ? "answer" : null, canonical });
   };
@@ -447,53 +455,97 @@ function ArrangeInput({ answer, distractors, feedback, onAnswer }: {
   const isCorrect = feedback === "correct";
   const isIncorrect = feedback === "incorrect";
 
+  const tileBase = "px-3 py-1.5 rounded-lg border-2 text-sm font-medium cursor-pointer select-none";
+
   return (
-    <div className="space-y-5 mt-6">
-      <div className="min-h-[56px] p-3 rounded-xl border-2 border-dashed border-border bg-secondary/30 flex flex-wrap gap-2 items-center">
-        {usedIndices.length === 0 && (
-          <span className="text-muted-foreground text-sm">Tap tiles below to build your answer…</span>
+    <LayoutGroup>
+      <div className="space-y-5 mt-6">
+        {/* Answer drop zone */}
+        <motion.div
+          key={shakeCount}
+          animate={isIncorrect ? { x: [0, -8, 8, -6, 6, -4, 4, 0] } : { x: 0 }}
+          transition={{ duration: 0.45 }}
+          className={cn(
+            "min-h-[58px] p-3 rounded-xl border-2 border-dashed flex flex-wrap gap-2 items-center transition-colors duration-300",
+            !feedback && "border-border bg-secondary/30",
+            isCorrect && "border-emerald-400 bg-emerald-50/60",
+            isIncorrect && "border-destructive/60 bg-destructive/5"
+          )}
+        >
+          <AnimatePresence mode="popLayout">
+            {usedIndices.length === 0 && (
+              <motion.span
+                key="placeholder"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="text-muted-foreground text-sm"
+              >
+                Tap tiles below to build your answer…
+              </motion.span>
+            )}
+            {usedIndices.map((tileIdx, pos) => (
+              <motion.button
+                key={`selected-${tileIdx}`}
+                layoutId={`tile-${tileIdx}`}
+                type="button"
+                onClick={() => handleDeselect(pos)}
+                disabled={!!feedback}
+                initial={{ scale: 0.75, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.75, opacity: 0 }}
+                transition={{ type: "spring", stiffness: 380, damping: 26 }}
+                whileHover={!feedback ? { scale: 1.05 } : {}}
+                whileTap={!feedback ? { scale: 0.95 } : {}}
+                className={cn(
+                  tileBase,
+                  "transition-colors duration-150",
+                  !feedback && "border-primary bg-primary/10 text-primary hover:bg-destructive/10 hover:border-destructive hover:text-destructive",
+                  isCorrect && "border-emerald-500 bg-emerald-50 text-emerald-800",
+                  isIncorrect && "border-destructive/70 bg-destructive/10 text-destructive"
+                )}
+              >
+                {allTiles[tileIdx]}
+              </motion.button>
+            ))}
+          </AnimatePresence>
+        </motion.div>
+
+        {/* Tile pool */}
+        <div className="flex flex-wrap gap-2 justify-center min-h-[40px]">
+          <AnimatePresence mode="popLayout">
+            {poolIndices.map(i => (
+              <motion.button
+                key={`pool-${i}`}
+                layoutId={`tile-${i}`}
+                type="button"
+                onClick={() => handleSelect(i)}
+                disabled={!!feedback}
+                initial={{ scale: 0.75, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.75, opacity: 0 }}
+                transition={{ type: "spring", stiffness: 380, damping: 26 }}
+                whileHover={!feedback ? { scale: 1.06, y: -2 } : {}}
+                whileTap={!feedback ? { scale: 0.94 } : {}}
+                className={cn(
+                  tileBase,
+                  "border-border bg-card transition-colors duration-150",
+                  !feedback && "hover:border-primary/60 hover:bg-primary/5 hover:text-primary"
+                )}
+              >
+                {allTiles[i]}
+              </motion.button>
+            ))}
+          </AnimatePresence>
+        </div>
+
+        {!feedback && (
+          <Button size="lg" className="w-full" onClick={handleCheck} disabled={!usedIndices.length}>
+            Check Answer
+          </Button>
         )}
-        {usedIndices.map((tileIdx, pos) => (
-          <button
-            key={pos}
-            type="button"
-            onClick={() => handleDeselect(pos)}
-            disabled={!!feedback}
-            className={cn(
-              "px-3 py-1.5 rounded-lg border-2 text-sm font-medium transition-colors duration-150 cursor-pointer",
-              !feedback && "border-primary bg-primary/10 text-primary hover:bg-destructive/10 hover:border-destructive hover:text-destructive",
-              isCorrect && "border-emerald-500 bg-emerald-50 text-emerald-800 cursor-default",
-              isIncorrect && "border-destructive bg-destructive/10 text-destructive cursor-default"
-            )}
-          >
-            {allTiles[tileIdx]}
-          </button>
-        ))}
       </div>
-
-      <div className="flex flex-wrap gap-2 justify-center">
-        {poolIndices.map(i => (
-          <button
-            key={i}
-            type="button"
-            onClick={() => handleSelect(i)}
-            disabled={!!feedback}
-            className={cn(
-              "px-3 py-1.5 rounded-lg border-2 border-border bg-card text-sm font-medium transition-colors duration-150 cursor-pointer",
-              !feedback && "hover:border-primary/60 hover:bg-primary/5"
-            )}
-          >
-            {allTiles[i]}
-          </button>
-        ))}
-      </div>
-
-      {!feedback && (
-        <Button size="lg" className="w-full" onClick={handleCheck} disabled={!usedIndices.length}>
-          Check Answer
-        </Button>
-      )}
-    </div>
+    </LayoutGroup>
   );
 }
 
@@ -687,6 +739,7 @@ function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
         <ArrangeInput
           answer={(content.answer as string[]) ?? []}
           distractors={(content.distractors as string[] | undefined) ?? []}
+          alternatives={(content.alternatives as string[][] | undefined) ?? []}
           feedback={feedback}
           onAnswer={onAnswer}
         />

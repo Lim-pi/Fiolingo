@@ -67,6 +67,7 @@ interface FormState {
   // arrange
   arrangeTiles: string[];
   arrangeDistractors: string[];
+  arrangeAlternatives: string[];
   // paradigm
   paradigmTitle: string;
   paradigmRows: { label: string; answer: string }[];
@@ -93,6 +94,7 @@ function defaultState(): FormState {
     direction: "forward" as const,
     arrangeTiles: [""],
     arrangeDistractors: [],
+    arrangeAlternatives: [],
     paradigmTitle: "",
     paradigmRows: [{ label: "", answer: "" }, { label: "", answer: "" }],
     pairs: [{ left: "", right: "" }, { left: "", right: "" }],
@@ -124,6 +126,7 @@ function stateFromQuestion(q: Question): FormState {
     direction: c.direction === "reverse" ? "reverse" : "forward",
     arrangeTiles: Array.isArray(c.answer) ? (c.answer as string[]) : [""],
     arrangeDistractors: (c.distractors as string[]) ?? [],
+    arrangeAlternatives: (c.alternatives as string[][] | undefined)?.map(a => a.join(" ")) ?? [],
     paradigmTitle: (c.title as string) ?? "",
     paradigmRows: Array.isArray(c.rows) && (c.rows as unknown[]).length > 0
       ? (c.rows as { label: string; answer: string }[])
@@ -300,9 +303,13 @@ function QuestionForm({
         toast({ title: "Add at least 2 answer tiles", variant: "destructive" });
         return;
       }
+      const validAlts = state.arrangeAlternatives
+        .map(a => a.trim().split(/\s+/).filter(Boolean))
+        .filter(a => a.length > 0);
       content = {
         answer: validTiles,
         distractors: state.arrangeDistractors.filter(t => t.trim()),
+        ...(validAlts.length > 0 ? { alternatives: validAlts } : {}),
       };
     } else if (state.type === "paradigm") {
       const validRows = state.paradigmRows.filter(r => r.label.trim() && r.answer.trim());
@@ -531,8 +538,10 @@ function QuestionForm({
                 <ArrangeFields
                   tiles={state.arrangeTiles}
                   distractors={state.arrangeDistractors}
+                  alternatives={state.arrangeAlternatives}
                   onTilesChange={arrangeTiles => set({ arrangeTiles })}
                   onDistractorsChange={arrangeDistractors => set({ arrangeDistractors })}
+                  onAlternativesChange={arrangeAlternatives => set({ arrangeAlternatives })}
                 />
               )}
               {state.type === "paradigm" && (
@@ -932,13 +941,17 @@ function TypeAnswerFields({
 function ArrangeFields({
   tiles,
   distractors,
+  alternatives,
   onTilesChange,
   onDistractorsChange,
+  onAlternativesChange,
 }: {
   tiles: string[];
   distractors: string[];
+  alternatives: string[];
   onTilesChange: (t: string[]) => void;
   onDistractorsChange: (t: string[]) => void;
+  onAlternativesChange: (a: string[]) => void;
 }) {
   const addTile = () => onTilesChange([...tiles, ""]);
   const removeTile = (i: number) => onTilesChange(tiles.filter((_, idx) => idx !== i));
