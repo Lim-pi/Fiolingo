@@ -88,12 +88,26 @@ router.get("/stats/summary", async (_req, res): Promise<void> => {
     .orderBy(desc(practiceSessionsTable.completedAt))
     .limit(5);
 
+  // Today's activity
+  const [todayRow] = await db
+    .select({
+      sessionsToday: sql<number>`COUNT(*)`,
+      correctToday: sql<number>`COALESCE(SUM(${practiceSessionsTable.correctCount}), 0)`,
+    })
+    .from(practiceSessionsTable)
+    .where(
+      sql`DATE(${practiceSessionsTable.completedAt} AT TIME ZONE 'UTC') = CURRENT_DATE
+          AND ${practiceSessionsTable.completedAt} IS NOT NULL`
+    );
+
   res.json({
     totalQuestions: Number(totalRow.count),
     dueToday: Number(dueRow.count),
     totalReviews: Number(reviewRow.total),
     streakDays,
     practicedToday,
+    sessionsToday: Number(todayRow.sessionsToday),
+    correctToday: Number(todayRow.correctToday),
     masteredCount: Number(masteredRow.count),
     learningCount: Number(learningRow.count),
     newCount: Number(newRow.count),

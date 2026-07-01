@@ -422,7 +422,6 @@ function ArrangeInput({ answer, distractors, alternatives = [], feedback, onAnsw
 }) {
   const [allTiles] = useState<string[]>(() => fisherYates([...answer, ...distractors]));
   const [usedIndices, setUsedIndices] = useState<number[]>([]);
-  const [shakeCount, setShakeCount] = useState(0);
 
   if (!answer.length) {
     return (
@@ -447,7 +446,6 @@ function ArrangeInput({ answer, distractors, alternatives = [], feedback, onAnsw
     const isCorrect =
       matchOrder(selected, answer) ||
       alternatives.some(alt => matchOrder(selected, alt));
-    if (!isCorrect) setShakeCount(k => k + 1);
     const canonical = answer.join(" ");
     onAnswer(isCorrect, { matchedVia: isCorrect ? "answer" : null, canonical });
   };
@@ -455,23 +453,19 @@ function ArrangeInput({ answer, distractors, alternatives = [], feedback, onAnsw
   const isCorrect = feedback === "correct";
   const isIncorrect = feedback === "incorrect";
 
-  const tileBase = "px-3 py-1.5 rounded-lg border-2 text-sm font-medium cursor-pointer select-none";
+  const tileBase = "px-3 py-1.5 rounded-lg border-2 text-sm font-medium cursor-pointer select-none transition-colors duration-150";
+  const tileDuration = 0.18;
 
   return (
     <LayoutGroup>
       <div className="space-y-5 mt-6">
         {/* Answer drop zone */}
-        <motion.div
-          key={shakeCount}
-          animate={isIncorrect ? { x: [0, -8, 8, -6, 6, -4, 4, 0] } : { x: 0 }}
-          transition={{ duration: 0.45 }}
-          className={cn(
-            "min-h-[58px] p-3 rounded-xl border-2 border-dashed flex flex-wrap gap-2 items-center transition-colors duration-300",
-            !feedback && "border-border bg-secondary/30",
-            isCorrect && "border-emerald-400 bg-emerald-50/60",
-            isIncorrect && "border-destructive/60 bg-destructive/5"
-          )}
-        >
+        <div className={cn(
+          "min-h-[58px] p-3 rounded-xl border-2 border-dashed flex flex-wrap gap-2 items-center transition-colors duration-300",
+          !feedback && "border-border bg-secondary/30",
+          isCorrect && "border-emerald-400 bg-emerald-50/60",
+          isIncorrect && "border-destructive/60 bg-destructive/5"
+        )}>
           <AnimatePresence mode="popLayout">
             {usedIndices.length === 0 && (
               <motion.span
@@ -479,6 +473,7 @@ function ArrangeInput({ answer, distractors, alternatives = [], feedback, onAnsw
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
+                transition={{ duration: tileDuration }}
                 className="text-muted-foreground text-sm"
               >
                 Tap tiles below to build your answer…
@@ -491,15 +486,12 @@ function ArrangeInput({ answer, distractors, alternatives = [], feedback, onAnsw
                 type="button"
                 onClick={() => handleDeselect(pos)}
                 disabled={!!feedback}
-                initial={{ scale: 0.75, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.75, opacity: 0 }}
-                transition={{ type: "spring", stiffness: 380, damping: 26 }}
-                whileHover={!feedback ? { scale: 1.05 } : {}}
-                whileTap={!feedback ? { scale: 0.95 } : {}}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: tileDuration }}
                 className={cn(
                   tileBase,
-                  "transition-colors duration-150",
                   !feedback && "border-primary bg-primary/10 text-primary hover:bg-destructive/10 hover:border-destructive hover:text-destructive",
                   isCorrect && "border-emerald-500 bg-emerald-50 text-emerald-800",
                   isIncorrect && "border-destructive/70 bg-destructive/10 text-destructive"
@@ -509,7 +501,7 @@ function ArrangeInput({ answer, distractors, alternatives = [], feedback, onAnsw
               </motion.button>
             ))}
           </AnimatePresence>
-        </motion.div>
+        </div>
 
         {/* Tile pool */}
         <div className="flex flex-wrap gap-2 justify-center min-h-[40px]">
@@ -521,15 +513,13 @@ function ArrangeInput({ answer, distractors, alternatives = [], feedback, onAnsw
                 type="button"
                 onClick={() => handleSelect(i)}
                 disabled={!!feedback}
-                initial={{ scale: 0.75, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.75, opacity: 0 }}
-                transition={{ type: "spring", stiffness: 380, damping: 26 }}
-                whileHover={!feedback ? { scale: 1.06, y: -2 } : {}}
-                whileTap={!feedback ? { scale: 0.94 } : {}}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: tileDuration }}
                 className={cn(
                   tileBase,
-                  "border-border bg-card transition-colors duration-150",
+                  "border-border bg-card",
                   !feedback && "hover:border-primary/60 hover:bg-primary/5 hover:text-primary"
                 )}
               >

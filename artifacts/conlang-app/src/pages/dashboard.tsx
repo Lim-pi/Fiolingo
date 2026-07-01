@@ -10,7 +10,7 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Flame, BrainCircuit, Library, CheckCircle2, Target, Star, Tag } from "lucide-react";
+import { Flame, BrainCircuit, Library, CheckCircle2, Target, Star, Tag, Zap } from "lucide-react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -145,6 +145,30 @@ export default function Dashboard() {
             </Card>
           </div>
         ) : null}
+
+        {/* Today's activity strip */}
+        {stats && (
+          <Card className="shadow-sm border-l-4 border-l-violet-500">
+            <CardContent className="flex flex-wrap items-center gap-x-8 gap-y-3 py-4">
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Zap className="h-4 w-4 text-violet-500 shrink-0" />
+                <span className="font-medium text-foreground uppercase tracking-wide text-xs">Today</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-2xl font-bold text-foreground">{stats.sessionsToday ?? 0}</span>
+                <span className="text-sm text-muted-foreground">{(stats.sessionsToday ?? 0) === 1 ? "session" : "sessions"}</span>
+              </div>
+              <div className="h-6 w-px bg-border hidden sm:block" />
+              <div className="flex items-center gap-1.5">
+                <span className="text-2xl font-bold text-emerald-600">{stats.correctToday ?? 0}</span>
+                <span className="text-sm text-muted-foreground">correct answers</span>
+              </div>
+              {(stats.sessionsToday ?? 0) === 0 && (
+                <span className="text-xs text-muted-foreground italic ml-auto">No sessions yet today — start one!</span>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         <div className="grid gap-6 md:grid-cols-2">
           <Card className="shadow-sm">

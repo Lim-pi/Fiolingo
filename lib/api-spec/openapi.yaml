@@ -432,6 +432,14 @@ components:
         accuracy:
           type: number
           description: Overall correct percentage (0-100)
+        practicedToday:
+          type: boolean
+        sessionsToday:
+          type: integer
+          description: Completed practice sessions today
+        correctToday:
+          type: integer
+          description: Correct answers across all sessions today
         recentSessions:
           type: array
           items:

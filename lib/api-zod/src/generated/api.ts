@@ -255,6 +255,9 @@ export const GetStatsSummaryResponse = zod.object({
   "learningCount": zod.number().describe('Cards seen at least once with interval < 21 days'),
   "newCount": zod.number().describe('Cards never reviewed'),
   "accuracy": zod.number().optional().describe('Overall correct percentage (0-100)'),
+  "practicedToday": zod.boolean().optional(),
+  "sessionsToday": zod.number().optional().describe('Completed practice sessions today'),
+  "correctToday": zod.number().optional().describe('Correct answers across all sessions today'),
   "recentSessions": zod.array(zod.object({
   "id": zod.number(),
   "startedAt": zod.coerce.date(),

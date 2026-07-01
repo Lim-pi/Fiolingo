@@ -20,5 +20,10 @@ export interface StatsSummary {
   newCount: number;
   /** Overall correct percentage (0-100) */
   accuracy?: number;
+  practicedToday?: boolean;
+  /** Completed practice sessions today */
+  sessionsToday?: number;
+  /** Correct answers across all sessions today */
+  correctToday?: number;
   recentSessions?: PracticeSession[];
 }
