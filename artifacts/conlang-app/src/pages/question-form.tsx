@@ -72,7 +72,8 @@ interface FormState {
   paradigmTitle: string;
   paradigmColumns: string[];
   paradigmRows: { label: string; answers: string[] }[];
-  paradigmMcOptions: string;
+  paradigmMcMode: boolean;
+  paradigmMcDistractors: string;
   // connect
   pairs: { left: string; right: string }[];
 }
@@ -100,7 +101,8 @@ function defaultState(): FormState {
     paradigmTitle: "",
     paradigmColumns: [""],
     paradigmRows: [{ label: "", answers: [""] }, { label: "", answers: [""] }],
-    paradigmMcOptions: "",
+    paradigmMcMode: false,
+    paradigmMcDistractors: "",
     pairs: [{ left: "", right: "" }, { left: "", right: "" }],
   };
 }
@@ -141,7 +143,8 @@ function stateFromQuestion(q: Question): FormState {
           answers: r.answers ?? (r.answer != null ? [r.answer] : [""]),
         }))
       : [{ label: "", answers: [""] }],
-    paradigmMcOptions: Array.isArray(c.mcOptions) ? (c.mcOptions as string[]).join(", ") : "",
+    paradigmMcMode: !!(c.mcMode),
+    paradigmMcDistractors: Array.isArray(c.mcDistractors) ? (c.mcDistractors as string[]).join(", ") : "",
     pairs: rawPairs.length > 0 ? rawPairs : [{ left: "", right: "" }, { left: "", right: "" }],
   };
 }
@@ -332,11 +335,12 @@ function QuestionForm({
         return;
       }
       const cols = state.paradigmColumns.map(c => c.trim());
-      const mcOpts = state.paradigmMcOptions.split(",").map(s => s.trim()).filter(Boolean);
+      const mcDistractors = state.paradigmMcDistractors.split(",").map(s => s.trim()).filter(Boolean);
       content = {
         ...(state.paradigmTitle.trim() ? { title: state.paradigmTitle.trim() } : {}),
         ...(cols.some(c => c) ? { columns: cols } : {}),
-        ...(mcOpts.length >= 2 ? { mcOptions: mcOpts } : {}),
+        ...(state.paradigmMcMode ? { mcMode: true } : {}),
+        ...(state.paradigmMcMode && mcDistractors.length > 0 ? { mcDistractors } : {}),
         rows: validRows.map(r => ({ label: r.label.trim(), answers: r.answers.slice(0, numCols) })),
       };
     }
@@ -567,11 +571,13 @@ function QuestionForm({
                   title={state.paradigmTitle}
                   columns={state.paradigmColumns}
                   rows={state.paradigmRows}
-                  mcOptions={state.paradigmMcOptions}
+                  mcMode={state.paradigmMcMode}
+                  mcDistractors={state.paradigmMcDistractors}
                   onTitleChange={paradigmTitle => set({ paradigmTitle })}
                   onColumnsChange={paradigmColumns => set({ paradigmColumns })}
                   onRowsChange={paradigmRows => set({ paradigmRows })}
-                  onMcOptionsChange={paradigmMcOptions => set({ paradigmMcOptions })}
+                  onMcModeChange={paradigmMcMode => set({ paradigmMcMode })}
+                  onMcDistractorsChange={paradigmMcDistractors => set({ paradigmMcDistractors })}
                 />
               )}
             </CardContent>
@@ -1037,20 +1043,24 @@ function ParadigmFields({
   title,
   columns,
   rows,
-  mcOptions,
+  mcMode,
+  mcDistractors,
   onTitleChange,
   onColumnsChange,
   onRowsChange,
-  onMcOptionsChange,
+  onMcModeChange,
+  onMcDistractorsChange,
 }: {
   title: string;
   columns: string[];
   rows: { label: string; answers: string[] }[];
-  mcOptions: string;
+  mcMode: boolean;
+  mcDistractors: string;
   onTitleChange: (t: string) => void;
   onColumnsChange: (c: string[]) => void;
   onRowsChange: (r: { label: string; answers: string[] }[]) => void;
-  onMcOptionsChange: (o: string) => void;
+  onMcModeChange: (v: boolean) => void;
+  onMcDistractorsChange: (v: string) => void;
 }) {
   const numCols = columns.length;
 
@@ -1132,15 +1142,39 @@ function ParadigmFields({
         ))}
       </div>
 
-      <div className="space-y-2">
-        <Label>Multiple choice options <span className="text-muted-foreground font-normal text-xs">(optional, comma-separated)</span></Label>
-        <Input
-          value={mcOptions}
-          onChange={e => onMcOptionsChange(e.target.value)}
-          placeholder="e.g. rīn, rīnt, rīna, rīnam — leave empty for typed answers"
-        />
-        {mcOptions.split(",").map(s => s.trim()).filter(Boolean).length >= 2 && (
-          <p className="text-xs text-muted-foreground">MC tile mode active — students pick from tiles instead of typing.</p>
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <Label>Multiple choice mode</Label>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Options are auto-generated from your answers and shown as tiles to pick from.
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={mcMode}
+            onClick={() => onMcModeChange(!mcMode)}
+            className={cn(
+              "relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200",
+              mcMode ? "bg-primary" : "bg-input"
+            )}
+          >
+            <span className={cn(
+              "pointer-events-none inline-block h-5 w-5 rounded-full bg-background shadow-lg transform transition-transform duration-200",
+              mcMode ? "translate-x-5" : "translate-x-0"
+            )} />
+          </button>
+        </div>
+        {mcMode && (
+          <div className="space-y-1.5 pl-0">
+            <Label>Extra distractors <span className="text-muted-foreground font-normal text-xs">(optional, comma-separated)</span></Label>
+            <Input
+              value={mcDistractors}
+              onChange={e => onMcDistractorsChange(e.target.value)}
+              placeholder="e.g. rīnam, dren — added to the answer pool as extra wrong options"
+            />
+          </div>
         )}
       </div>
     </div>

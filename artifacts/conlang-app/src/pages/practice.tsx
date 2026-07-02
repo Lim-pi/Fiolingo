@@ -423,6 +423,8 @@ function ArrangeInput({ answer, distractors, alternatives = [], feedback, onAnsw
 }) {
   const [allTiles] = useState<string[]>(() => fisherYates([...answer, ...distractors]));
   const [usedIndices, setUsedIndices] = useState<number[]>([]);
+  const tileDragRef = useRef<{ source: 'pool'; tileIdx: number } | { source: 'answer'; pos: number } | null>(null);
+  const [dropZone, setDropZone] = useState<'answer' | null>(null);
 
   if (!answer.length) {
     return (
@@ -473,12 +475,25 @@ function ArrangeInput({ answer, distractors, alternatives = [], feedback, onAnsw
     <LayoutGroup>
       <div className="space-y-5 mt-6">
         {/* Answer drop zone */}
-        <div className={cn(
-          "min-h-[58px] p-3 rounded-xl border-2 border-dashed flex flex-wrap gap-2 items-center transition-colors duration-300",
-          !feedback && "border-border bg-secondary/30",
-          isCorrect && "border-emerald-400 bg-emerald-50/60",
-          isIncorrect && "border-destructive/60 bg-destructive/5"
-        )}>
+        <div
+          onDragOver={(e) => { if (!feedback && tileDragRef.current?.source === 'pool') { e.preventDefault(); setDropZone('answer'); } }}
+          onDragLeave={() => setDropZone(null)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDropZone(null);
+            const d = tileDragRef.current;
+            if (!d || feedback || d.source !== 'pool') return;
+            handleSelect(d.tileIdx);
+            tileDragRef.current = null;
+          }}
+          className={cn(
+            "min-h-[58px] p-3 rounded-xl border-2 border-dashed flex flex-wrap gap-2 items-center transition-colors duration-300",
+            !feedback && dropZone !== 'answer' && "border-border bg-secondary/30",
+            !feedback && dropZone === 'answer' && "border-primary bg-primary/5",
+            isCorrect && "border-emerald-400 bg-emerald-50/60",
+            isIncorrect && "border-destructive/60 bg-destructive/5"
+          )}
+        >
           <AnimatePresence mode="popLayout">
             {usedIndices.length === 0 && (
               <motion.span
@@ -489,7 +504,7 @@ function ArrangeInput({ answer, distractors, alternatives = [], feedback, onAnsw
                 transition={{ duration: tileDuration }}
                 className="text-muted-foreground text-sm"
               >
-                Tap tiles below to build your answer…
+                Tap or drag tiles below…
               </motion.span>
             )}
             {usedIndices.map((tileIdx, pos) => (
@@ -497,6 +512,9 @@ function ArrangeInput({ answer, distractors, alternatives = [], feedback, onAnsw
                 key={`selected-${tileIdx}`}
                 layoutId={`tile-${tileIdx}`}
                 type="button"
+                draggable={!feedback}
+                onDragStart={() => { tileDragRef.current = { source: 'answer', pos }; }}
+                onDragEnd={() => { tileDragRef.current = null; setDropZone(null); }}
                 onClick={() => handleDeselect(pos)}
                 disabled={!!feedback}
                 initial={{ opacity: 0 }}
@@ -517,13 +535,26 @@ function ArrangeInput({ answer, distractors, alternatives = [], feedback, onAnsw
         </div>
 
         {/* Tile pool */}
-        <div className="flex flex-wrap gap-2 justify-center min-h-[40px]">
+        <div
+          className="flex flex-wrap gap-2 justify-center min-h-[40px]"
+          onDragOver={(e) => { if (!feedback && tileDragRef.current?.source === 'answer') e.preventDefault(); }}
+          onDrop={(e) => {
+            e.preventDefault();
+            const d = tileDragRef.current;
+            if (!d || feedback || d.source !== 'answer') return;
+            handleDeselect(d.pos);
+            tileDragRef.current = null;
+          }}
+        >
           <AnimatePresence mode="popLayout">
             {poolIndices.map(i => (
               <motion.button
                 key={`pool-${i}`}
                 layoutId={`tile-${i}`}
                 type="button"
+                draggable={!feedback}
+                onDragStart={() => { tileDragRef.current = { source: 'pool', tileIdx: i }; }}
+                onDragEnd={() => { tileDragRef.current = null; setDropZone(null); }}
                 onClick={() => handleSelect(i)}
                 disabled={!!feedback}
                 initial={{ opacity: 0 }}
@@ -863,6 +894,8 @@ function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
           title={content.title as string | undefined}
           columns={content.columns as string[] | undefined}
           rows={(content.rows as { label: string; answer?: string; answers?: string[] }[] | undefined) ?? []}
+          mcMode={content.mcMode as boolean | undefined}
+          mcDistractors={content.mcDistractors as string[] | undefined}
           mcOptions={content.mcOptions as string[] | undefined}
           feedback={feedback}
           onAnswer={onAnswer}
