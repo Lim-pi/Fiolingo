@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Plus, X, Loader2, CheckSquare } from "lucide-react";
+import { ArrowLeft, Plus, X, Loader2, CheckSquare, Minus } from "lucide-react";
 import { getListQuestionsQueryKey, getGetDueCardsQueryKey } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
 
@@ -70,7 +70,9 @@ interface FormState {
   arrangeAlternatives: string[];
   // paradigm
   paradigmTitle: string;
-  paradigmRows: { label: string; answer: string }[];
+  paradigmColumns: string[];
+  paradigmRows: { label: string; answers: string[] }[];
+  paradigmMcOptions: string;
   // connect
   pairs: { left: string; right: string }[];
 }
@@ -96,7 +98,9 @@ function defaultState(): FormState {
     arrangeDistractors: [],
     arrangeAlternatives: [],
     paradigmTitle: "",
-    paradigmRows: [{ label: "", answer: "" }, { label: "", answer: "" }],
+    paradigmColumns: [""],
+    paradigmRows: [{ label: "", answers: [""] }, { label: "", answers: [""] }],
+    paradigmMcOptions: "",
     pairs: [{ left: "", right: "" }, { left: "", right: "" }],
   };
 }
@@ -128,9 +132,16 @@ function stateFromQuestion(q: Question): FormState {
     arrangeDistractors: (c.distractors as string[]) ?? [],
     arrangeAlternatives: (c.alternatives as string[][] | undefined)?.map(a => a.join(" ")) ?? [],
     paradigmTitle: (c.title as string) ?? "",
+    paradigmColumns: Array.isArray(c.columns) && (c.columns as string[]).length > 0
+      ? (c.columns as string[])
+      : [""],
     paradigmRows: Array.isArray(c.rows) && (c.rows as unknown[]).length > 0
-      ? (c.rows as { label: string; answer: string }[])
-      : [{ label: "", answer: "" }],
+      ? (c.rows as { label: string; answer?: string; answers?: string[] }[]).map(r => ({
+          label: r.label,
+          answers: r.answers ?? (r.answer != null ? [r.answer] : [""]),
+        }))
+      : [{ label: "", answers: [""] }],
+    paradigmMcOptions: Array.isArray(c.mcOptions) ? (c.mcOptions as string[]).join(", ") : "",
     pairs: rawPairs.length > 0 ? rawPairs : [{ left: "", right: "" }, { left: "", right: "" }],
   };
 }
@@ -312,14 +323,21 @@ function QuestionForm({
         ...(validAlts.length > 0 ? { alternatives: validAlts } : {}),
       };
     } else if (state.type === "paradigm") {
-      const validRows = state.paradigmRows.filter(r => r.label.trim() && r.answer.trim());
+      const numCols = state.paradigmColumns.length;
+      const validRows = state.paradigmRows.filter(r =>
+        r.label.trim() && r.answers.slice(0, numCols).some(a => a.trim())
+      );
       if (validRows.length < 1) {
         toast({ title: "Add at least 1 complete row", variant: "destructive" });
         return;
       }
+      const cols = state.paradigmColumns.map(c => c.trim());
+      const mcOpts = state.paradigmMcOptions.split(",").map(s => s.trim()).filter(Boolean);
       content = {
         ...(state.paradigmTitle.trim() ? { title: state.paradigmTitle.trim() } : {}),
-        rows: validRows,
+        ...(cols.some(c => c) ? { columns: cols } : {}),
+        ...(mcOpts.length >= 2 ? { mcOptions: mcOpts } : {}),
+        rows: validRows.map(r => ({ label: r.label.trim(), answers: r.answers.slice(0, numCols) })),
       };
     }
 
@@ -547,9 +565,13 @@ function QuestionForm({
               {state.type === "paradigm" && (
                 <ParadigmFields
                   title={state.paradigmTitle}
+                  columns={state.paradigmColumns}
                   rows={state.paradigmRows}
+                  mcOptions={state.paradigmMcOptions}
                   onTitleChange={paradigmTitle => set({ paradigmTitle })}
+                  onColumnsChange={paradigmColumns => set({ paradigmColumns })}
                   onRowsChange={paradigmRows => set({ paradigmRows })}
+                  onMcOptionsChange={paradigmMcOptions => set({ paradigmMcOptions })}
                 />
               )}
             </CardContent>
@@ -1013,19 +1035,44 @@ function ArrangeFields({
 
 function ParadigmFields({
   title,
+  columns,
   rows,
+  mcOptions,
   onTitleChange,
+  onColumnsChange,
   onRowsChange,
+  onMcOptionsChange,
 }: {
   title: string;
-  rows: { label: string; answer: string }[];
+  columns: string[];
+  rows: { label: string; answers: string[] }[];
+  mcOptions: string;
   onTitleChange: (t: string) => void;
-  onRowsChange: (r: { label: string; answer: string }[]) => void;
+  onColumnsChange: (c: string[]) => void;
+  onRowsChange: (r: { label: string; answers: string[] }[]) => void;
+  onMcOptionsChange: (o: string) => void;
 }) {
-  const addRow = () => onRowsChange([...rows, { label: "", answer: "" }]);
+  const numCols = columns.length;
+
+  const addColumn = () => {
+    onColumnsChange([...columns, ""]);
+    onRowsChange(rows.map(r => ({ ...r, answers: [...r.answers, ""] })));
+  };
+  const removeLastColumn = () => {
+    if (numCols <= 1) return;
+    onColumnsChange(columns.slice(0, -1));
+    onRowsChange(rows.map(r => ({ ...r, answers: r.answers.slice(0, -1) })));
+  };
+  const updateColumn = (i: number, v: string) =>
+    onColumnsChange(columns.map((c, ci) => ci === i ? v : c));
+  const addRow = () => onRowsChange([...rows, { label: "", answers: Array(numCols).fill("") }]);
   const removeRow = (i: number) => { if (rows.length <= 1) return; onRowsChange(rows.filter((_, idx) => idx !== i)); };
-  const updateRow = (i: number, field: "label" | "answer", v: string) =>
-    onRowsChange(rows.map((r, idx) => idx === i ? { ...r, [field]: v } : r));
+  const updateRowLabel = (i: number, v: string) =>
+    onRowsChange(rows.map((r, ri) => ri === i ? { ...r, label: v } : r));
+  const updateRowAnswer = (i: number, ci: number, v: string) =>
+    onRowsChange(rows.map((r, ri) => ri === i ? { ...r, answers: r.answers.map((a, aci) => aci === ci ? v : a) } : r));
+
+  const colTemplate = `1fr ${Array(numCols).fill("1fr").join(" ")} 2rem`;
 
   return (
     <div className="space-y-6">
@@ -1034,30 +1081,67 @@ function ParadigmFields({
         <Input value={title} onChange={e => onTitleChange(e.target.value)} placeholder="e.g. Present tense conjugation" />
       </div>
 
+      {numCols > 1 && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <Label>Column headers <span className="text-muted-foreground font-normal text-xs">(optional)</span></Label>
+            <Button type="button" variant="ghost" size="sm" onClick={removeLastColumn}>
+              <Minus className="mr-2 h-4 w-4" /> Remove column
+            </Button>
+          </div>
+          <div className="flex gap-2">
+            {columns.map((col, i) => (
+              <Input key={i} value={col} onChange={e => updateColumn(i, e.target.value)} placeholder={`Column ${i + 1}`} />
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <div>
             <Label>Rows</Label>
-            <p className="text-xs text-muted-foreground mt-0.5">Label shown · answer typed by user.</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Label shown · answer{numCols > 1 ? "s" : ""} typed by user.</p>
           </div>
-          <Button type="button" variant="outline" size="sm" onClick={addRow}>
-            <Plus className="mr-2 h-4 w-4" /> Add row
-          </Button>
+          <div className="flex gap-2">
+            {numCols < 4 && (
+              <Button type="button" variant="outline" size="sm" onClick={addColumn}>
+                <Plus className="mr-2 h-4 w-4" /> Add column
+              </Button>
+            )}
+            <Button type="button" variant="outline" size="sm" onClick={addRow}>
+              <Plus className="mr-2 h-4 w-4" /> Add row
+            </Button>
+          </div>
         </div>
-        <div className="grid grid-cols-[1fr_1fr_2rem] gap-2 text-xs text-muted-foreground font-medium px-1">
+        <div className="grid items-center gap-2 text-xs text-muted-foreground font-medium px-1" style={{ gridTemplateColumns: colTemplate }}>
           <span>Label</span>
-          <span>Answer</span>
+          {columns.map((col, i) => <span key={i}>{col.trim() || (numCols > 1 ? `Answer ${i + 1}` : "Answer")}</span>)}
           <span />
         </div>
         {rows.map((row, i) => (
-          <div key={i} className="grid grid-cols-[1fr_1fr_2rem] items-center gap-2">
-            <Input value={row.label} onChange={e => updateRow(i, "label", e.target.value)} placeholder="e.g. 1sg" />
-            <Input value={row.answer} onChange={e => updateRow(i, "answer", e.target.value)} placeholder="e.g. rīn" />
+          <div key={i} className="grid items-center gap-2" style={{ gridTemplateColumns: colTemplate }}>
+            <Input value={row.label} onChange={e => updateRowLabel(i, e.target.value)} placeholder="e.g. 1sg" />
+            {Array(numCols).fill(0).map((_, ci) => (
+              <Input key={ci} value={row.answers[ci] ?? ""} onChange={e => updateRowAnswer(i, ci, e.target.value)} placeholder="e.g. rīn" />
+            ))}
             <Button type="button" variant="ghost" size="icon" onClick={() => removeRow(i)} disabled={rows.length <= 1} className="h-8 w-8">
               <X className="h-4 w-4" />
             </Button>
           </div>
         ))}
+      </div>
+
+      <div className="space-y-2">
+        <Label>Multiple choice options <span className="text-muted-foreground font-normal text-xs">(optional, comma-separated)</span></Label>
+        <Input
+          value={mcOptions}
+          onChange={e => onMcOptionsChange(e.target.value)}
+          placeholder="e.g. rīn, rīnt, rīna, rīnam — leave empty for typed answers"
+        />
+        {mcOptions.split(",").map(s => s.trim()).filter(Boolean).length >= 2 && (
+          <p className="text-xs text-muted-foreground">MC tile mode active — students pick from tiles instead of typing.</p>
+        )}
       </div>
     </div>
   );

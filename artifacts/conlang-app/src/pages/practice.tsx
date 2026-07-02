@@ -243,7 +243,7 @@ export default function Practice() {
     );
   }
 
-  // "All caught up" — only for SRS mode with no due cards
+  // Empty queue
   if (!isFinished && (!cards || cards.length === 0)) {
     const hasTagFilter = urlParams.get("tag");
     const hasStarredFilter = urlParams.get("starred") === "true";
@@ -256,20 +256,20 @@ export default function Practice() {
             <CheckCircle2 className="h-12 w-12 text-primary" />
           </div>
           <h2 className="text-3xl font-serif font-bold text-foreground">
-            {filterLabel ? `No "${filterLabel}" cards` : "All caught up!"}
+            {filterLabel ? `No ${filterLabel} cards found` : "Nothing due right now"}
           </h2>
           <p className="text-muted-foreground text-lg">
             {filterLabel
-              ? `No questions found for the ${filterLabel} filter.`
-              : "No cards are due right now — your schedule is clear."}
+              ? `No questions match the ${filterLabel} filter.`
+              : "All your cards are scheduled for later — you're ahead of your queue."}
           </p>
           <div className="pt-4 space-y-3">
             {isSrs && (
               <Button size="lg" className="w-full" onClick={() => setLocation("/practice?all=true")}>
-                <Shuffle className="mr-2 h-4 w-4" /> Practice anyway (all cards)
+                <Shuffle className="mr-2 h-4 w-4" /> Practice all cards anyway
               </Button>
             )}
-            <Button variant="outline" size="lg" className="w-full" onClick={() => setLocation("/")}>
+            <Button variant={isSrs ? "outline" : "default"} size="lg" className="w-full" onClick={() => setLocation("/")}>
               <Home className="mr-2 h-4 w-4" /> Back to Dashboard
             </Button>
           </div>
@@ -356,6 +356,7 @@ export default function Practice() {
       <main className="flex-1 flex flex-col items-center p-4 sm:p-8 max-w-3xl mx-auto w-full">
         <div className="w-full flex-1 flex flex-col justify-center max-w-2xl mx-auto py-8">
           <QuestionDisplay
+            key={currentCard.question.id}
             question={currentCard.question}
             flipped={currentCard.flipped ?? false}
             feedback={feedback}
@@ -440,7 +441,7 @@ function ArrangeInput({ answer, distractors, alternatives = [], feedback, onAnsw
   const matchOrder = (seq: string[], expected: string[]) =>
     seq.length === expected.length && seq.every((t, i) => t.trim().toLowerCase() === expected[i].trim().toLowerCase());
 
-  const handleCheck = () => {
+  const handleCheck = useCallback(() => {
     if (!usedIndices.length || feedback) return;
     const selected = usedIndices.map(i => allTiles[i]);
     const isCorrect =
@@ -448,7 +449,19 @@ function ArrangeInput({ answer, distractors, alternatives = [], feedback, onAnsw
       alternatives.some(alt => matchOrder(selected, alt));
     const canonical = answer.join(" ");
     onAnswer(isCorrect, { matchedVia: isCorrect ? "answer" : null, canonical });
-  };
+  }, [usedIndices, feedback, allTiles, answer, alternatives, onAnswer]);
+
+  const handleCheckRef = useRef(handleCheck);
+  useEffect(() => { handleCheckRef.current = handleCheck; });
+
+  useEffect(() => {
+    if (feedback) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === "Enter") { e.preventDefault(); handleCheckRef.current(); }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [feedback]);
 
   const isCorrect = feedback === "correct";
   const isIncorrect = feedback === "incorrect";
@@ -543,14 +556,25 @@ function ArrangeInput({ answer, distractors, alternatives = [], feedback, onAnsw
 // ParadigmInput
 // ---------------------------------------------------------------------------
 
-function ParadigmInput({ title, rows, feedback, onAnswer }: {
+function ParadigmInput({ title, columns: colHeaders, rows: rawRows, mcOptions, feedback, onAnswer }: {
   title?: string;
-  rows: { label: string; answer: string }[];
+  columns?: string[];
+  rows: { label: string; answer?: string; answers?: string[] }[];
+  mcOptions?: string[];
   feedback: "correct" | "incorrect" | null;
   onAnswer: (correct: boolean, meta?: { matchedVia: "answer" | "variant" | null; canonical: string }) => void;
 }) {
-  const [values, setValues] = useState<string[]>(() => rows.map(() => ""));
-  const [rowResults, setRowResults] = useState<boolean[] | null>(null);
+  // Normalize rows: handle old { answer } and new { answers } format
+  const rows = rawRows.map(r => ({
+    label: r.label,
+    answers: r.answers ?? (r.answer != null ? [r.answer] : [""]),
+  }));
+  const numCols = rows[0]?.answers.length ?? 1;
+  const isMcMode = !!(mcOptions && mcOptions.length >= 2);
+
+  const [values, setValues] = useState<string[][]>(() => rows.map(() => Array(numCols).fill("")));
+  const [mcSelected, setMcSelected] = useState<(number | null)[][]>(() => rows.map(() => Array(numCols).fill(null)));
+  const [cellResults, setCellResults] = useState<boolean[][] | null>(null);
 
   if (!rows.length) {
     return (
@@ -561,59 +585,141 @@ function ParadigmInput({ title, rows, feedback, onAnswer }: {
     );
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleMcSelect = (ri: number, ci: number, optIdx: number) => {
     if (feedback) return;
-    const results = rows.map((row, i) => checkAnswer(values[i], row.answer, []).correct);
-    setRowResults(results);
-    const allCorrect = results.every(r => r);
-    const canonical = rows.map(r => `${r.label}: ${r.answer}`).join(" | ");
+    setMcSelected(prev => prev.map((row, r) => r === ri ? row.map((v, c) => c === ci ? optIdx : v) : row));
+  };
+
+  const handleSubmit = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (feedback) return;
+    const results = rows.map((row, ri) =>
+      row.answers.map((ans, ci) => {
+        if (isMcMode) {
+          const sel = mcSelected[ri]?.[ci];
+          return sel !== null && sel !== undefined && mcOptions![sel]?.trim().toLowerCase() === ans.trim().toLowerCase();
+        }
+        return checkAnswer(values[ri]?.[ci] ?? "", ans, []).correct;
+      })
+    );
+    setCellResults(results);
+    const allCorrect = results.every(row => row.every(v => v));
+    const canonical = rows.map(r => `${r.label}: ${r.answers.join(" / ")}`).join(" | ");
     onAnswer(allCorrect, { matchedVia: allCorrect ? "answer" : null, canonical });
   };
 
-  return (
-    <form onSubmit={handleSubmit} className="space-y-5 mt-6 w-full max-w-lg mx-auto">
-      {title && <p className="text-sm font-medium text-center text-muted-foreground">{title}</p>}
-      <div className="rounded-xl border border-border overflow-hidden">
-        <table className="w-full text-sm">
-          <tbody>
-            {rows.map((row, i) => {
-              const cellOk = rowResults ? rowResults[i] : null;
-              return (
-                <tr key={i} className={cn(
-                  "border-b border-border last:border-b-0 transition-colors",
-                  cellOk === true && "bg-emerald-50",
-                  cellOk === false && "bg-destructive/5"
-                )}>
-                  <td className="px-4 py-3 font-medium text-foreground w-[45%]">{row.label}</td>
-                  <td className="px-4 py-2 w-[55%]">
-                    {feedback ? (
-                      <div className="flex items-center gap-2">
-                        <span className={cn("font-medium", cellOk ? "text-emerald-700" : "text-destructive")}>
-                          {values[i] || "—"}
-                        </span>
-                        {cellOk === false && (
-                          <span className="text-muted-foreground text-xs">→ {row.answer}</span>
-                        )}
-                      </div>
-                    ) : (
-                      <input
-                        autoFocus={i === 0}
-                        value={values[i]}
-                        onChange={e => setValues(prev => prev.map((v, idx) => idx === i ? e.target.value : v))}
-                        className="w-full bg-transparent border-b border-foreground/30 focus:border-primary focus:outline-none py-1 text-sm"
-                        placeholder="…"
-                      />
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+  const canSubmit = isMcMode
+    ? mcSelected.every(row => row.every(v => v !== null))
+    : values.some(row => row.some(v => v.trim()));
+
+  const showHeaders = colHeaders && colHeaders.some(h => h.trim());
+
+  const tableEl = (
+    <div className="rounded-xl border border-border overflow-hidden">
+      <table className="w-full text-sm">
+        {showHeaders && (
+          <thead>
+            <tr className="bg-secondary/40 border-b border-border">
+              <th className="px-4 py-2 text-left font-medium text-muted-foreground text-xs" />
+              {colHeaders!.map((h, i) => (
+                <th key={i} className="px-4 py-2 text-left font-medium text-muted-foreground text-xs">{h}</th>
+              ))}
+            </tr>
+          </thead>
+        )}
+        <tbody>
+          {rows.map((row, ri) => {
+            const rowOk = cellResults ? cellResults[ri].every(v => v) : null;
+            const rowBad = cellResults ? cellResults[ri].some(v => !v) : false;
+            return (
+              <tr key={ri} className={cn(
+                "border-b border-border last:border-b-0 transition-colors",
+                rowOk && "bg-emerald-50",
+                rowBad && !rowOk && "bg-destructive/5"
+              )}>
+                <td className="px-4 py-3 font-medium text-foreground" style={{ width: `${Math.round(100 / (numCols + 1))}%` }}>
+                  {row.label}
+                </td>
+                {row.answers.map((ans, ci) => {
+                  const cellOk = cellResults?.[ri]?.[ci];
+                  return (
+                    <td key={ci} className="px-4 py-2">
+                      {feedback ? (
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className={cn("font-medium", cellOk ? "text-emerald-700" : "text-destructive")}>
+                            {isMcMode
+                              ? (mcSelected[ri]?.[ci] !== null && mcSelected[ri]?.[ci] !== undefined
+                                  ? mcOptions![mcSelected[ri]![ci]!]
+                                  : "—")
+                              : (values[ri]?.[ci] || "—")}
+                          </span>
+                          {cellOk === false && (
+                            <span className="text-muted-foreground text-xs">→ {ans}</span>
+                          )}
+                        </div>
+                      ) : isMcMode ? (
+                        <div className="flex flex-wrap gap-1.5 py-1">
+                          {mcOptions!.map((opt, oi) => {
+                            const isSel = mcSelected[ri]?.[ci] === oi;
+                            return (
+                              <button
+                                key={oi}
+                                type="button"
+                                onClick={() => handleMcSelect(ri, ci, oi)}
+                                className={cn(
+                                  "px-2.5 py-1 rounded-md border text-xs font-medium transition-colors duration-150 cursor-pointer",
+                                  isSel
+                                    ? "border-primary bg-primary/10 text-primary"
+                                    : "border-border bg-card hover:border-primary/50 hover:bg-primary/5"
+                                )}
+                              >
+                                {opt}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <input
+                          autoFocus={ri === 0 && ci === 0}
+                          value={values[ri]?.[ci] ?? ""}
+                          onChange={e => setValues(prev => prev.map((r, ridx) =>
+                            ridx === ri ? r.map((v, cidx) => cidx === ci ? e.target.value : v) : r
+                          ))}
+                          className="w-full bg-transparent border-b border-foreground/30 focus:border-primary focus:outline-none py-1 text-sm"
+                          placeholder="…"
+                        />
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+
+  if (isMcMode) {
+    return (
+      <div className="space-y-5 mt-6 w-full max-w-2xl mx-auto">
+        {title && <p className="text-sm font-medium text-center text-muted-foreground">{title}</p>}
+        {tableEl}
+        {!feedback && (
+          <Button size="lg" className="w-full" onClick={() => handleSubmit()} disabled={!canSubmit}>
+            Check All
+          </Button>
+        )}
       </div>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-5 mt-6 w-full max-w-2xl mx-auto">
+      {title && <p className="text-sm font-medium text-center text-muted-foreground">{title}</p>}
+      {tableEl}
       {!feedback && (
-        <Button type="submit" size="lg" className="w-full" disabled={values.every(v => !v.trim())}>
+        <Button type="submit" size="lg" className="w-full" disabled={!canSubmit}>
           Check All
         </Button>
       )}
@@ -634,12 +740,30 @@ function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
   const [inputValue, setInputValue] = useState("");
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
 
-  useEffect(() => {
-    setInputValue("");
-    setSelectedOption(null);
-  }, [question.id, flipped]);
-
   const content = question.content;
+
+  // Shuffle MC options once per mount (parent keys by question.id so this is per-question)
+  const [shuffledMc] = useState<{ options: string[]; correctIndex: number }>(() => {
+    if (question.type === "multiple_choice" && Array.isArray(content.options)) {
+      const opts = content.options as string[];
+      const correct = (content.correctIndex as number) ?? 0;
+      const indices = fisherYates(opts.map((_, i) => i));
+      return { options: indices.map(i => opts[i]), correctIndex: indices.indexOf(correct) };
+    }
+    return { options: [], correctIndex: 0 };
+  });
+
+  const [shuffledCloze] = useState<{ options: string[]; correctIndex: number }>(() => {
+    if (question.type === "cloze") {
+      const opts = (content.clozeOptions as string[] | undefined) ?? [];
+      if (opts.length >= 2) {
+        const correct = (content.clozeCorrectIndex as number) ?? 0;
+        const indices = fisherYates(opts.map((_, i) => i));
+        return { options: indices.map(i => opts[i]), correctIndex: indices.indexOf(correct) };
+      }
+    }
+    return { options: [], correctIndex: 0 };
+  });
 
   let displayPrompt = question.prompt;
   let effectiveAnswer = content.answer as string | undefined;
@@ -663,9 +787,8 @@ function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
   const handleMultipleChoice = (index: number) => {
     if (feedback) return;
     setSelectedOption(index);
-    const correctIndex = content.correctIndex as number;
-    const isCorrect = index === correctIndex;
-    const canonical = (content.options as string[])[correctIndex];
+    const isCorrect = index === shuffledMc.correctIndex;
+    const canonical = shuffledMc.options[shuffledMc.correctIndex] ?? "";
     onAnswer(isCorrect, { matchedVia: isCorrect ? "answer" : null, canonical });
   };
 
@@ -679,8 +802,8 @@ function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
 
       {question.type === "multiple_choice" && (
         <MultipleChoiceInput
-          options={(content.options as string[]) ?? []}
-          correctIndex={(content.correctIndex as number) ?? 0}
+          options={shuffledMc.options.length > 0 ? shuffledMc.options : ((content.options as string[]) ?? [])}
+          correctIndex={shuffledMc.options.length > 0 ? shuffledMc.correctIndex : ((content.correctIndex as number) ?? 0)}
           selectedOption={selectedOption}
           feedback={feedback}
           onSelect={handleMultipleChoice}
@@ -692,8 +815,8 @@ function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
           sentence={(content.sentence as string) ?? ""}
           answer={(content.answer as string) ?? ""}
           translation={(content.translation as string | undefined)}
-          clozeOptions={(content.clozeOptions as string[] | undefined)}
-          clozeCorrectIndex={(content.clozeCorrectIndex as number | undefined) ?? 0}
+          clozeOptions={shuffledCloze.options.length > 0 ? shuffledCloze.options : (content.clozeOptions as string[] | undefined)}
+          clozeCorrectIndex={shuffledCloze.options.length > 0 ? shuffledCloze.correctIndex : ((content.clozeCorrectIndex as number | undefined) ?? 0)}
           inputValue={inputValue}
           feedback={feedback}
           onChange={setInputValue}
@@ -738,7 +861,9 @@ function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
       {question.type === "paradigm" && (
         <ParadigmInput
           title={content.title as string | undefined}
-          rows={(content.rows as { label: string; answer: string }[] | undefined) ?? []}
+          columns={content.columns as string[] | undefined}
+          rows={(content.rows as { label: string; answer?: string; answers?: string[] }[] | undefined) ?? []}
+          mcOptions={content.mcOptions as string[] | undefined}
           feedback={feedback}
           onAnswer={onAnswer}
         />
