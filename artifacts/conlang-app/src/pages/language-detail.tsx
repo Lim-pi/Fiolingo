@@ -1,0 +1,299 @@
+import { Layout } from "@/components/layout";
+import { Link, useLocation, useParams } from "wouter";
+import {
+  useGetLanguage,
+  getGetLanguageQueryKey,
+  useListQuestions,
+  getListQuestionsQueryKey,
+  useDeleteQuestion,
+} from "@workspace/api-client-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Plus,
+  Search,
+  MoreVertical,
+  Pencil,
+  Trash2,
+  Star,
+  Globe,
+  ArrowLeft,
+  Play,
+  MessageSquare,
+} from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useState } from "react";
+import { useQueryClient, useMutation } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
+
+function useToggleStar() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, starred }: { id: number; starred: boolean }) => {
+      const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
+      const res = await fetch(`${base}/api/questions/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ starred }),
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: getListQuestionsQueryKey() });
+    },
+  });
+}
+
+export default function LanguageDetailPage() {
+  const params = useParams();
+  const languageId = parseInt(params.id as string, 10);
+  const [, setLocation] = useLocation();
+  const [search, setSearch] = useState("");
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const { data: language, isLoading: languageLoading } = useGetLanguage(languageId, {
+    query: {
+      enabled: !isNaN(languageId),
+      queryKey: getGetLanguageQueryKey(languageId),
+    },
+  });
+
+  const listParams = { languageId };
+  const { data: questions, isLoading: questionsLoading } = useListQuestions(listParams, {
+    query: {
+      enabled: !isNaN(languageId),
+      queryKey: getListQuestionsQueryKey(listParams),
+    },
+  });
+
+  const deleteQuestion = useDeleteQuestion();
+  const toggleStar = useToggleStar();
+
+  const handleDelete = (id: number) => {
+    deleteQuestion.mutate(
+      { id },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getListQuestionsQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getGetLanguageQueryKey(languageId) });
+          toast({ title: "Question deleted" });
+        },
+      }
+    );
+  };
+
+  const filteredQuestions = questions?.filter(
+    (q) =>
+      q.prompt.toLowerCase().includes(search.toLowerCase()) ||
+      q.tags.some((t) => t.toLowerCase().includes(search.toLowerCase()))
+  );
+
+  if (languageLoading) {
+    return (
+      <Layout>
+        <div className="space-y-6">
+          <Skeleton className="h-8 w-24" />
+          <Skeleton className="h-32 w-full rounded-xl" />
+          <div className="grid gap-3 pt-6">
+            <Skeleton className="h-24 w-full rounded-lg" />
+            <Skeleton className="h-24 w-full rounded-lg" />
+          </div>
+        </div>
+      </Layout>
+    );
+  }
+
+  if (!language) {
+    return (
+      <Layout>
+        <div className="text-center py-20">
+          <Globe className="h-12 w-12 text-muted-foreground mx-auto mb-4 opacity-50" />
+          <h2 className="text-2xl font-bold text-foreground">Language not found</h2>
+          <p className="text-muted-foreground mt-2">The language you're looking for doesn't exist.</p>
+          <Button className="mt-6" onClick={() => setLocation("/languages")}>
+            Back to Languages
+          </Button>
+        </div>
+      </Layout>
+    );
+  }
+
+  return (
+    <Layout>
+      <div className="space-y-6 animate-in fade-in duration-500">
+        <Button variant="ghost" className="mb-2 -ml-4" onClick={() => setLocation("/languages")}>
+          <ArrowLeft className="mr-2 h-4 w-4" /> Back to Languages
+        </Button>
+
+        <Card className="border-l-4 border-l-primary shadow-sm bg-card overflow-hidden relative">
+          <div className="absolute top-0 right-0 p-8 opacity-5 pointer-events-none">
+            <Globe className="w-48 h-48" />
+          </div>
+          <div className="p-6 md:p-8 relative z-10">
+            <div className="flex flex-col md:flex-row md:items-start justify-between gap-6">
+              <div className="space-y-3 flex-1">
+                <h1 className="text-4xl font-serif font-bold tracking-tight text-foreground">
+                  {language.name}
+                </h1>
+                {language.description ? (
+                  <p className="text-muted-foreground text-lg max-w-2xl">{language.description}</p>
+                ) : (
+                  <p className="text-muted-foreground text-lg italic">No description provided.</p>
+                )}
+                <div className="flex items-center gap-4 pt-2">
+                  <div className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground bg-secondary/50 px-3 py-1 rounded-md">
+                    <MessageSquare className="h-4 w-4" />
+                    <span>{language.questionCount || 0} questions</span>
+                  </div>
+                </div>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-3">
+                <Link href={`/practice?languageId=${language.id}`}>
+                  <Button size="lg" className="w-full sm:w-auto shadow-sm" disabled={!questions || questions.length === 0}>
+                    <Play className="mr-2 h-5 w-5" />
+                    Practice
+                  </Button>
+                </Link>
+                <Link href={`/questions/new?languageId=${language.id}`}>
+                  <Button size="lg" variant="outline" className="w-full sm:w-auto bg-background">
+                    <Plus className="mr-2 h-5 w-5" />
+                    Add Question
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </div>
+        </Card>
+
+        <div className="pt-4 flex items-center justify-between gap-4">
+          <h2 className="text-xl font-bold tracking-tight text-foreground">Questions</h2>
+          <div className="relative flex-1 max-w-sm">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search in this language..."
+              className="pl-9 bg-card shadow-sm"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className="grid gap-3">
+          {questionsLoading ? (
+            Array(5)
+              .fill(0)
+              .map((_, i) => <Skeleton key={i} className="h-24 w-full rounded-lg" />)
+          ) : filteredQuestions?.length === 0 ? (
+            <div className="text-center py-12 px-4 border border-dashed rounded-lg bg-card/50">
+              <div className="bg-secondary/50 w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4">
+                <Search className="h-6 w-6 text-muted-foreground" />
+              </div>
+              <h3 className="text-lg font-medium text-foreground mb-1">No questions found</h3>
+              <p className="text-muted-foreground mb-4">
+                {search
+                  ? "No questions match your search."
+                  : `You haven't added any questions to ${language.name} yet.`}
+              </p>
+              {!search && (
+                <Link href={`/questions/new?languageId=${language.id}`}>
+                  <Button variant="outline">Add the first question</Button>
+                </Link>
+              )}
+            </div>
+          ) : (
+            filteredQuestions?.map((q) => {
+              const isStarred = !!(q as { starred?: boolean }).starred;
+              return (
+                <Card
+                  key={q.id}
+                  className="group hover:border-primary/50 transition-colors shadow-sm overflow-hidden flex flex-col sm:flex-row"
+                >
+                  <div className="p-4 sm:p-5 flex-1 flex flex-col justify-center">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Badge
+                        variant="secondary"
+                        className="bg-primary/10 text-primary hover:bg-primary/20 border-transparent font-medium"
+                      >
+                        {q.type.replace("_", " ")}
+                      </Badge>
+                      {isStarred && (
+                        <Badge
+                          variant="outline"
+                          className="border-yellow-400/60 bg-yellow-50 text-yellow-700 font-normal"
+                        >
+                          starred
+                        </Badge>
+                      )}
+                      {q.tags.map((tag) => (
+                        <Badge key={tag} variant="outline" className="text-muted-foreground font-normal">
+                          {tag}
+                        </Badge>
+                      ))}
+                    </div>
+                    <h3 className="font-serif text-lg font-medium text-foreground line-clamp-2">
+                      {q.prompt || "[No prompt provided]"}
+                    </h3>
+                  </div>
+                  <div className="px-4 py-3 sm:p-5 bg-secondary/20 border-t sm:border-t-0 sm:border-l border-border flex items-center justify-between sm:justify-end gap-4 min-w-[200px]">
+                    <div className="text-sm">
+                      <div className="text-muted-foreground">Reviews</div>
+                      <div className="font-medium text-foreground">{q.progress?.reviewCount || 0}</div>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        title={isStarred ? "Unstar" : "Star this question"}
+                        className={cn(
+                          "opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity",
+                          isStarred && "opacity-100 text-yellow-500 hover:text-yellow-600"
+                        )}
+                        onClick={() => toggleStar.mutate({ id: q.id, starred: !isStarred })}
+                      >
+                        <Star className={cn("h-4 w-4", isStarred && "fill-yellow-400 stroke-yellow-500")} />
+                      </Button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity"
+                          >
+                            <MoreVertical className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => setLocation(`/questions/${q.id}/edit`)}>
+                            <Pencil className="mr-2 h-4 w-4" /> Edit
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            className="text-destructive focus:text-destructive"
+                            onClick={() => handleDelete(q.id)}
+                          >
+                            <Trash2 className="mr-2 h-4 w-4" /> Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  </div>
+                </Card>
+              );
+            })
+          )}
+        </div>
+      </div>
+    </Layout>
+  );
+}

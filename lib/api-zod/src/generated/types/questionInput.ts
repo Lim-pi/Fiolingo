@@ -14,4 +14,6 @@ export interface QuestionInput {
   prompt: string;
   content: QuestionInputContent;
   tags?: string[];
+  /** @nullable */
+  languageId?: number | null;
 }

@@ -17,13 +17,15 @@ import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 
 export default function Dashboard() {
-  const { data: stats, isLoading: statsLoading } = useGetStatsSummary({
-    query: { queryKey: getGetStatsSummaryQueryKey() }
-  });
+  const { data: stats, isLoading: statsLoading } = useGetStatsSummary(
+    {},
+    { query: { queryKey: getGetStatsSummaryQueryKey() } }
+  );
   
-  const { data: tags, isLoading: tagsLoading } = useGetTagBreakdown({
-    query: { queryKey: getGetTagBreakdownQueryKey() }
-  });
+  const { data: tags, isLoading: tagsLoading } = useGetTagBreakdown(
+    {},
+    { query: { queryKey: getGetTagBreakdownQueryKey() } }
+  );
 
   const { data: questions } = useListQuestions(
     {},

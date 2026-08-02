@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: languages
+    description: Language/conlang management
   - name: questions
     description: Question management
   - name: practice
@@ -31,6 +33,97 @@ paths:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
 
+  /languages:
+    get:
+      operationId: listLanguages
+      tags: [languages]
+      summary: List all languages
+      responses:
+        "200":
+          description: List of languages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Language"
+    post:
+      operationId: createLanguage
+      tags: [languages]
+      summary: Create a new language
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LanguageInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Language"
+
+  /languages/{id}:
+    get:
+      operationId: getLanguage
+      tags: [languages]
+      summary: Get a language by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Language
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Language"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateLanguage
+      tags: [languages]
+      summary: Update a language
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LanguageUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Language"
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteLanguage
+      tags: [languages]
+      summary: Delete a language
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
   /questions:
     get:
       operationId: listQuestions
@@ -50,6 +143,10 @@ paths:
           in: query
           schema:
             type: boolean
+        - name: languageId
+          in: query
+          schema:
+            type: integer
       responses:
         "200":
           description: List of questions
@@ -152,6 +249,10 @@ paths:
           schema:
             type: integer
             default: 20
+        - name: languageId
+          in: query
+          schema:
+            type: integer
       responses:
         "200":
           description: Cards due for review
@@ -230,6 +331,11 @@ paths:
       operationId: getStatsSummary
       tags: [stats]
       summary: Get overall practice stats and progress summary
+      parameters:
+        - name: languageId
+          in: query
+          schema:
+            type: integer
       responses:
         "200":
           description: Stats summary
@@ -243,6 +349,11 @@ paths:
       operationId: getTagBreakdown
       tags: [stats]
       summary: Get performance breakdown by tag
+      parameters:
+        - name: languageId
+          in: query
+          schema:
+            type: integer
       responses:
         "200":
           description: Tag breakdown
@@ -263,12 +374,50 @@ components:
       required:
         - status
 
+    Language:
+      type: object
+      required: [id, name, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: ["string", "null"]
+        questionCount:
+          type: integer
+          description: Number of questions in this language
+        createdAt:
+          type: string
+          format: date-time
+
+    LanguageInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        description:
+          type: string
+
+    LanguageUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        description:
+          type: string
+
     Question:
       type: object
       required: [id, type, prompt, content, tags, starred, createdAt]
       properties:
         id:
           type: integer
+        languageId:
+          type: ["integer", "null"]
         type:
           type: string
           enum: [multiple_choice, cloze, type_answer, connect, arrange, paradigm]
@@ -310,6 +459,8 @@ components:
           items:
             type: string
           default: []
+        languageId:
+          type: ["integer", "null"]
 
     QuestionUpdate:
       type: object
@@ -326,6 +477,8 @@ components:
             type: string
         starred:
           type: boolean
+        languageId:
+          type: ["integer", "null"]
 
     CardProgress:
       type: object

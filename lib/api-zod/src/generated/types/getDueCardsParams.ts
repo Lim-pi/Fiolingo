@@ -8,4 +8,5 @@
 
 export type GetDueCardsParams = {
 limit?: number;
+languageId?: number;
 };

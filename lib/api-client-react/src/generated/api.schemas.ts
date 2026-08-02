@@ -9,6 +9,28 @@ export interface HealthStatus {
   status: string;
 }
 
+export interface Language {
+  id: number;
+  name: string;
+  /** @nullable */
+  description?: string | null;
+  /** Number of questions in this language */
+  questionCount?: number;
+  createdAt: string;
+}
+
+export interface LanguageInput {
+  /** @minLength 1 */
+  name: string;
+  description?: string;
+}
+
+export interface LanguageUpdate {
+  /** @minLength 1 */
+  name?: string;
+  description?: string;
+}
+
 export type QuestionType = typeof QuestionType[keyof typeof QuestionType];
 
 
@@ -42,6 +64,8 @@ export interface CardProgress {
 
 export interface Question {
   id: number;
+  /** @nullable */
+  languageId?: number | null;
   type: QuestionType;
   /** The question prompt shown to the user */
   prompt: string;
@@ -73,6 +97,8 @@ export interface QuestionInput {
   prompt: string;
   content: QuestionInputContent;
   tags?: string[];
+  /** @nullable */
+  languageId?: number | null;
 }
 
 export type QuestionUpdateContent = { [key: string]: unknown };
@@ -83,6 +109,8 @@ export interface QuestionUpdate {
   content?: QuestionUpdateContent;
   tags?: string[];
   starred?: boolean;
+  /** @nullable */
+  languageId?: number | null;
 }
 
 export interface CardWithProgress {
@@ -152,6 +180,7 @@ export type ListQuestionsParams = {
 type?: ListQuestionsType;
 tag?: string;
 starred?: boolean;
+languageId?: number;
 };
 
 export type ListQuestionsType = typeof ListQuestionsType[keyof typeof ListQuestionsType];
@@ -168,5 +197,14 @@ export const ListQuestionsType = {
 
 export type GetDueCardsParams = {
 limit?: number;
+languageId?: number;
+};
+
+export type GetStatsSummaryParams = {
+languageId?: number;
+};
+
+export type GetTagBreakdownParams = {
+languageId?: number;
 };
 

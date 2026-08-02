@@ -1,10 +1,11 @@
 import { Layout } from "@/components/layout";
-import { useLocation, useParams } from "wouter";
+import { useLocation, useParams, useSearch } from "wouter";
 import {
   useGetQuestion,
   getGetQuestionQueryKey,
   useCreateQuestion,
   useUpdateQuestion,
+  useListLanguages,
 } from "@workspace/api-client-react";
 import type { Question } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -46,6 +47,7 @@ function buildAutoPrompt(type: string, source: string): string {
 // ---------------------------------------------------------------------------
 
 interface FormState {
+  languageId: number | null;
   type: string;
   source: string;
   prompt: string;
@@ -80,6 +82,7 @@ interface FormState {
 
 function defaultState(): FormState {
   return {
+    languageId: null,
     type: "type_answer",
     source: "",
     prompt: "",
@@ -115,6 +118,7 @@ function stateFromQuestion(q: Question): FormState {
   const rawClozeOptions = (c.clozeOptions as string[] | undefined) ?? [];
 
   return {
+    languageId: q.languageId ?? null,
     type: q.type,
     source: hasSource ? (c.source as string) : "",
     prompt: q.prompt ?? "",
@@ -155,6 +159,10 @@ function stateFromQuestion(q: Question): FormState {
 
 export default function QuestionFormPage() {
   const params = useParams();
+  const searchString = useSearch();
+  const urlParams = new URLSearchParams(searchString);
+  const initialLanguageId = urlParams.get("languageId") ? parseInt(urlParams.get("languageId")!, 10) : null;
+
   const isEditing = !!params.id;
   const questionId = isEditing ? parseInt(params.id as string, 10) : undefined;
 
@@ -186,6 +194,7 @@ export default function QuestionFormPage() {
       isEditing={isEditing}
       questionId={questionId}
       initialQuestion={question}
+      initialLanguageId={initialLanguageId}
     />
   );
 }
@@ -198,20 +207,28 @@ function QuestionForm({
   isEditing,
   questionId,
   initialQuestion,
+  initialLanguageId,
 }: {
   isEditing: boolean;
   questionId?: number;
   initialQuestion?: Question;
+  initialLanguageId?: number | null;
 }) {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
+  const { data: languages } = useListLanguages();
+
   const [state, setState] = useState<FormState>(() => {
     if (isEditing && initialQuestion) {
       return stateFromQuestion(initialQuestion);
     }
-    return defaultState();
+    const def = defaultState();
+    if (initialLanguageId) {
+      def.languageId = initialLanguageId;
+    }
+    return def;
   });
 
   const set = (patch: Partial<FormState>) => setState(prev => ({ ...prev, ...patch }));
@@ -353,6 +370,7 @@ function QuestionForm({
     const data = {
       type: state.type as "multiple_choice" | "cloze" | "type_answer" | "connect" | "arrange" | "paradigm",
       prompt: finalPrompt,
+      languageId: state.languageId,
       tags: state.tags
         .split(",")
         .map(t => t.trim())
@@ -418,6 +436,24 @@ function QuestionForm({
           {/* Card 1: meta */}
           <Card>
             <CardContent className="p-6 space-y-5">
+              <div className="grid gap-2">
+                <Label htmlFor="language">Language</Label>
+                <Select
+                  value={state.languageId ? state.languageId.toString() : "none"}
+                  onValueChange={(val) => set({ languageId: val === "none" ? null : parseInt(val, 10) })}
+                >
+                  <SelectTrigger id="language">
+                    <SelectValue placeholder="Select language" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">— none —</SelectItem>
+                    {languages?.map(lang => (
+                      <SelectItem key={lang.id} value={lang.id.toString()}>{lang.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
               <div className="grid gap-2">
                 <Label htmlFor="type">Question Type</Label>
                 <Select

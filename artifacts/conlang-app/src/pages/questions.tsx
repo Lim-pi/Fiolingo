@@ -3,7 +3,8 @@ import { Link, useLocation } from "wouter";
 import { 
   useListQuestions, 
   getListQuestionsQueryKey,
-  useDeleteQuestion
+  useDeleteQuestion,
+  useListLanguages
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -75,13 +76,17 @@ function useDeleteAllQuestions() {
 export default function QuestionsList() {
   const [, setLocation] = useLocation();
   const [search, setSearch] = useState("");
+  const [selectedLanguageId, setSelectedLanguageId] = useState<number | null>(null);
   const [showDeleteAll, setShowDeleteAll] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
   
+  const { data: languages } = useListLanguages();
+
+  const listParams = selectedLanguageId ? { languageId: selectedLanguageId } : {};
   const { data: questions, isLoading } = useListQuestions(
-    {},
-    { query: { queryKey: getListQuestionsQueryKey() } }
+    listParams,
+    { query: { queryKey: getListQuestionsQueryKey(listParams) } }
   );
 
   const deleteQuestion = useDeleteQuestion();
@@ -129,7 +134,7 @@ export default function QuestionsList() {
             >
               <Trash className="mr-2 h-4 w-4" /> Delete All
             </Button>
-            <Link href="/questions/new">
+            <Link href={selectedLanguageId ? `/questions/new?languageId=${selectedLanguageId}` : "/questions/new"}>
               <Button className="shadow-sm">
                 <Plus className="mr-2 h-4 w-4" />
                 New Question
@@ -137,6 +142,32 @@ export default function QuestionsList() {
             </Link>
           </div>
         </header>
+
+        {languages && languages.length > 0 && (
+          <div className="flex flex-wrap gap-2 items-center">
+            <span className="text-sm text-muted-foreground mr-1">Language:</span>
+            <Badge
+              variant={selectedLanguageId === null ? "default" : "outline"}
+              className="cursor-pointer transition-colors px-3 py-1"
+              onClick={() => setSelectedLanguageId(null)}
+            >
+              All
+            </Badge>
+            {languages.map((lang) => (
+              <Badge
+                key={lang.id}
+                variant={selectedLanguageId === lang.id ? "default" : "outline"}
+                className={cn(
+                  "cursor-pointer transition-colors px-3 py-1",
+                  selectedLanguageId === lang.id ? "bg-primary text-primary-foreground" : "hover:bg-secondary"
+                )}
+                onClick={() => setSelectedLanguageId(lang.id)}
+              >
+                {lang.name}
+              </Badge>
+            ))}
+          </div>
+        )}
 
         <div className="flex items-center gap-3">
           <div className="relative flex-1 max-w-md">

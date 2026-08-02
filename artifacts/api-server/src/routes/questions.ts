@@ -6,15 +6,16 @@ import {
   CreateQuestionBody,
   GetQuestionParams,
   UpdateQuestionParams,
-  UpdateQuestionBody,
   DeleteQuestionParams,
 } from "@workspace/api-zod";
+import { z } from "zod/v4";
 
 const router: IRouter = Router();
 
 function questionSelect() {
   return {
     id: questionsTable.id,
+    languageId: questionsTable.languageId,
     type: questionsTable.type,
     prompt: questionsTable.prompt,
     content: questionsTable.content,
@@ -57,6 +58,14 @@ router.get("/questions", async (req, res): Promise<void> => {
   if (query.data.starred === true) {
     conditions.push(eq(questionsTable.isStarred, true));
   }
+  // languageId filter: use raw query param since codegen may not have synced yet
+  const langIdRaw = (req.query as Record<string, unknown>).languageId;
+  if (langIdRaw !== undefined) {
+    const langId = Number(langIdRaw);
+    if (!isNaN(langId)) {
+      conditions.push(eq(questionsTable.languageId, langId));
+    }
+  }
 
   const questions = await db
     .select(questionSelect())
@@ -75,9 +84,14 @@ router.post("/questions", async (req, res): Promise<void> => {
     return;
   }
 
+  // Accept languageId from body (may not be in generated types yet)
+  const languageId = (req.body as Record<string, unknown>).languageId;
+  const langId = typeof languageId === "number" ? languageId : null;
+
   const [question] = await db
     .insert(questionsTable)
     .values({
+      languageId: langId,
       type: parsed.data.type,
       prompt: parsed.data.prompt,
       content: parsed.data.content,
@@ -132,12 +146,12 @@ router.patch("/questions/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  // Use permissive parsing so `starred` passes through even before codegen syncs
   const body = req.body as {
     prompt?: string;
     content?: Record<string, unknown>;
     tags?: string[];
     starred?: boolean;
+    languageId?: number | null;
   };
 
   const updateData: Partial<typeof questionsTable.$inferInsert> = {};
@@ -145,6 +159,7 @@ router.patch("/questions/:id", async (req, res): Promise<void> => {
   if (body.content !== undefined) updateData.content = body.content;
   if (body.tags !== undefined) updateData.tags = body.tags;
   if (body.starred !== undefined) updateData.isStarred = body.starred;
+  if ("languageId" in body) updateData.languageId = body.languageId ?? null;
 
   const [updated] = await db
     .update(questionsTable)
@@ -173,12 +188,12 @@ router.delete("/questions/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const [deleted] = await db
+  const deleted = await db
     .delete(questionsTable)
     .where(eq(questionsTable.id, params.data.id))
     .returning();
 
-  if (!deleted) {
+  if (!deleted[0]) {
     res.status(404).json({ error: "Question not found" });
     return;
   }

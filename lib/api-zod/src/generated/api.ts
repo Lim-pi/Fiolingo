@@ -17,18 +17,93 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
+ * @summary List all languages
+ */
+export const ListLanguagesResponseItem = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "description": zod.string().nullish(),
+  "questionCount": zod.number().optional().describe('Number of questions in this language'),
+  "createdAt": zod.coerce.date()
+})
+export const ListLanguagesResponse = zod.array(ListLanguagesResponseItem)
+
+
+/**
+ * @summary Create a new language
+ */
+
+
+
+export const CreateLanguageBody = zod.object({
+  "name": zod.string().min(1),
+  "description": zod.string().optional()
+})
+
+
+/**
+ * @summary Get a language by ID
+ */
+export const GetLanguageParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const GetLanguageResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "description": zod.string().nullish(),
+  "questionCount": zod.number().optional().describe('Number of questions in this language'),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Update a language
+ */
+export const UpdateLanguageParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+
+
+
+export const UpdateLanguageBody = zod.object({
+  "name": zod.string().min(1).optional(),
+  "description": zod.string().optional()
+})
+
+export const UpdateLanguageResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "description": zod.string().nullish(),
+  "questionCount": zod.number().optional().describe('Number of questions in this language'),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Delete a language
+ */
+export const DeleteLanguageParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+
+/**
  * @summary List all questions
  */
 export const ListQuestionsQueryParams = zod.object({
   "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm']).optional(),
   "tag": zod.coerce.string().optional(),
-  "starred": zod.coerce.boolean().optional()
+  "starred": zod.coerce.boolean().optional(),
+  "languageId": zod.coerce.number().optional()
 })
 
 export const listQuestionsResponseStarredDefault = false;
 
 export const ListQuestionsResponseItem = zod.object({
   "id": zod.number(),
+  "languageId": zod.number().nullish(),
   "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm']),
   "prompt": zod.string().describe('The question prompt shown to the user'),
   "content": zod.record(zod.string(), zod.unknown()).describe('Type-specific question data (options, pairs, etc.)'),
@@ -59,7 +134,8 @@ export const CreateQuestionBody = zod.object({
   "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm']),
   "prompt": zod.string().min(1),
   "content": zod.record(zod.string(), zod.unknown()),
-  "tags": zod.array(zod.string()).default(createQuestionBodyTagsDefault)
+  "tags": zod.array(zod.string()).default(createQuestionBodyTagsDefault),
+  "languageId": zod.number().nullish()
 })
 
 
@@ -74,6 +150,7 @@ export const getQuestionResponseStarredDefault = false;
 
 export const GetQuestionResponse = zod.object({
   "id": zod.number(),
+  "languageId": zod.number().nullish(),
   "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm']),
   "prompt": zod.string().describe('The question prompt shown to the user'),
   "content": zod.record(zod.string(), zod.unknown()).describe('Type-specific question data (options, pairs, etc.)'),
@@ -107,13 +184,15 @@ export const UpdateQuestionBody = zod.object({
   "prompt": zod.string().min(1).optional(),
   "content": zod.record(zod.string(), zod.unknown()).optional(),
   "tags": zod.array(zod.string()).optional(),
-  "starred": zod.boolean().optional()
+  "starred": zod.boolean().optional(),
+  "languageId": zod.number().nullish()
 })
 
 export const updateQuestionResponseStarredDefault = false;
 
 export const UpdateQuestionResponse = zod.object({
   "id": zod.number(),
+  "languageId": zod.number().nullish(),
   "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm']),
   "prompt": zod.string().describe('The question prompt shown to the user'),
   "content": zod.record(zod.string(), zod.unknown()).describe('Type-specific question data (options, pairs, etc.)'),
@@ -147,7 +226,8 @@ export const DeleteQuestionParams = zod.object({
 export const getDueCardsQueryLimitDefault = 20;
 
 export const GetDueCardsQueryParams = zod.object({
-  "limit": zod.coerce.number().default(getDueCardsQueryLimitDefault)
+  "limit": zod.coerce.number().default(getDueCardsQueryLimitDefault),
+  "languageId": zod.coerce.number().optional()
 })
 
 export const getDueCardsResponseQuestionStarredDefault = false;
@@ -155,6 +235,7 @@ export const getDueCardsResponseQuestionStarredDefault = false;
 export const GetDueCardsResponseItem = zod.object({
   "question": zod.object({
   "id": zod.number(),
+  "languageId": zod.number().nullish(),
   "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm']),
   "prompt": zod.string().describe('The question prompt shown to the user'),
   "content": zod.record(zod.string(), zod.unknown()).describe('Type-specific question data (options, pairs, etc.)'),
@@ -246,6 +327,10 @@ export const CompleteSessionResponse = zod.object({
 /**
  * @summary Get overall practice stats and progress summary
  */
+export const GetStatsSummaryQueryParams = zod.object({
+  "languageId": zod.coerce.number().optional()
+})
+
 export const GetStatsSummaryResponse = zod.object({
   "totalQuestions": zod.number(),
   "dueToday": zod.number(),
@@ -271,6 +356,10 @@ export const GetStatsSummaryResponse = zod.object({
 /**
  * @summary Get performance breakdown by tag
  */
+export const GetTagBreakdownQueryParams = zod.object({
+  "languageId": zod.coerce.number().optional()
+})
+
 export const GetTagBreakdownResponseItem = zod.object({
   "tag": zod.string(),
   "total": zod.number(),

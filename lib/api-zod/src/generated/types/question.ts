@@ -11,6 +11,8 @@ import type { QuestionType } from './questionType';
 
 export interface Question {
   id: number;
+  /** @nullable */
+  languageId?: number | null;
   type: QuestionType;
   /** The question prompt shown to the user */
   prompt: string;

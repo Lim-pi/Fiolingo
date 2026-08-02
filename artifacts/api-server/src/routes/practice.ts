@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, lte, asc } from "drizzle-orm";
+import { eq, lte, asc, and } from "drizzle-orm";
 import { db, questionsTable, cardProgressTable, practiceSessionsTable } from "@workspace/db";
 import {
   GetDueCardsQueryParams,
@@ -22,10 +22,20 @@ router.get("/practice/due", async (req, res): Promise<void> => {
   const limit = query.data.limit ?? 20;
   const now = new Date();
 
+  // languageId filter
+  const langIdRaw = (req.query as Record<string, unknown>).languageId;
+  const langId = langIdRaw !== undefined ? Number(langIdRaw) : null;
+
+  const conditions = [lte(cardProgressTable.nextReview, now)];
+  if (langId !== null && !isNaN(langId)) {
+    conditions.push(eq(questionsTable.languageId, langId));
+  }
+
   const dueCards = await db
     .select({
       question: {
         id: questionsTable.id,
+        languageId: questionsTable.languageId,
         type: questionsTable.type,
         prompt: questionsTable.prompt,
         content: questionsTable.content,
@@ -45,7 +55,7 @@ router.get("/practice/due", async (req, res): Promise<void> => {
     })
     .from(cardProgressTable)
     .innerJoin(questionsTable, eq(cardProgressTable.questionId, questionsTable.id))
-    .where(lte(cardProgressTable.nextReview, now))
+    .where(and(...conditions))
     .orderBy(asc(cardProgressTable.nextReview))
     .limit(limit);
 

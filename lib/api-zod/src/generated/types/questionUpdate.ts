@@ -13,4 +13,6 @@ export interface QuestionUpdate {
   content?: QuestionUpdateContent;
   tags?: string[];
   starred?: boolean;
+  /** @nullable */
+  languageId?: number | null;
 }

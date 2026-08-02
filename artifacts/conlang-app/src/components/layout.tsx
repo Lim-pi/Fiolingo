@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Home, List, Play, BookOpen } from "lucide-react";
+import { Home, List, Play, BookOpen, Globe } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -7,6 +7,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   const navItems = [
     { href: "/", label: "Dashboard", icon: Home },
+    { href: "/languages", label: "Languages", icon: Globe },
     { href: "/practice", label: "Practice", icon: Play },
     { href: "/questions", label: "Questions", icon: List },
   ];

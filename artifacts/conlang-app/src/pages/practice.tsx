@@ -103,7 +103,7 @@ interface CardItem {
   flipped?: boolean;
 }
 
-type PracticeMode = "srs" | "all" | "starred" | "tag";
+type PracticeMode = "srs" | "all" | "starred" | "tag" | "language";
 
 // ---------------------------------------------------------------------------
 // Main Practice component
@@ -114,14 +114,18 @@ export default function Practice() {
   const searchString = useSearch();
   const urlParams = new URLSearchParams(searchString);
 
+  const langIdStr = urlParams.get("languageId");
+  const languageId = langIdStr ? parseInt(langIdStr, 10) : undefined;
+
   const mode: PracticeMode =
     urlParams.get("starred") === "true" ? "starred" :
     urlParams.get("all") === "true" ? "all" :
     urlParams.get("tag") ? "tag" :
+    languageId ? "language" :
     "srs";
   const tagFilter = urlParams.get("tag") ?? undefined;
 
-  const isSrs = mode === "srs";
+  const isSrs = mode === "srs" || (mode === "language" && !urlParams.get("all"));
   const isFiltered = !isSrs;
 
   const [sessionId, setSessionId] = useState<number | null>(null);
@@ -139,15 +143,16 @@ export default function Practice() {
 
   const queryClient = useQueryClient();
   const { data: dueCardsData, isLoading: dueLoading, isFetching: dueFetching } = useGetDueCards(
-    { limit: 50 },
-    { query: { queryKey: getGetDueCardsQueryKey({ limit: 50 }), refetchOnWindowFocus: false, enabled: isSrs } }
+    { limit: 50, ...(languageId ? { languageId } : {}) },
+    { query: { queryKey: getGetDueCardsQueryKey({ limit: 50, ...(languageId ? { languageId } : {}) }), refetchOnWindowFocus: false, enabled: isSrs } }
   );
 
   // Build listQuestions params based on mode
-  const listParams = mode === "starred" ? { starred: true } :
-    mode === "tag" && tagFilter ? { tag: tagFilter } : {};
+  const listParams = mode === "starred" ? { starred: true, languageId } :
+    mode === "tag" && tagFilter ? { tag: tagFilter, languageId } :
+    { languageId }; // includes 'all' and 'language' modes (when 'all=true')
 
-  const listQueryKey = [...getListQuestionsQueryKey(), mode, tagFilter];
+  const listQueryKey = [...getListQuestionsQueryKey(listParams)];
   const { data: listQuestionsData, isLoading: listLoading } = useListQuestions(
     listParams,
     { query: { queryKey: listQueryKey, refetchOnWindowFocus: false, enabled: isFiltered } }
@@ -265,7 +270,11 @@ export default function Practice() {
           </p>
           <div className="pt-4 space-y-3">
             {isSrs && (
-              <Button size="lg" className="w-full" onClick={() => setLocation("/practice?all=true")}>
+              <Button size="lg" className="w-full" onClick={() => {
+                const p = new URLSearchParams(searchString);
+                p.set("all", "true");
+                setLocation(`/practice?${p.toString()}`);
+              }}>
                 <Shuffle className="mr-2 h-4 w-4" /> Practice all cards anyway
               </Button>
             )}
@@ -894,8 +903,6 @@ function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
           title={content.title as string | undefined}
           columns={content.columns as string[] | undefined}
           rows={(content.rows as { label: string; answer?: string; answers?: string[] }[] | undefined) ?? []}
-          mcMode={content.mcMode as boolean | undefined}
-          mcDistractors={content.mcDistractors as string[] | undefined}
           mcOptions={content.mcOptions as string[] | undefined}
           feedback={feedback}
           onAnswer={onAnswer}

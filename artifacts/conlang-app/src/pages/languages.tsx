@@ -1,0 +1,334 @@
+import { Layout } from "@/components/layout";
+import { Link, useLocation } from "wouter";
+import {
+  useListLanguages,
+  getListLanguagesQueryKey,
+  useCreateLanguage,
+  useUpdateLanguage,
+  useDeleteLanguage,
+  Language,
+} from "@workspace/api-client-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Plus,
+  Search,
+  MoreVertical,
+  Pencil,
+  Trash2,
+  Globe,
+  MessageSquare,
+  Loader2,
+} from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+
+export default function LanguagesPage() {
+  const [, setLocation] = useLocation();
+  const [search, setSearch] = useState("");
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [editingLanguage, setEditingLanguage] = useState<Language | null>(null);
+  const [deletingLanguage, setDeletingLanguage] = useState<Language | null>(null);
+  
+  const [formData, setFormData] = useState({ name: "", description: "" });
+
+  const { data: languages, isLoading } = useListLanguages(
+    { query: { queryKey: getListLanguagesQueryKey() } }
+  );
+
+  const createLanguage = useCreateLanguage();
+  const updateLanguage = useUpdateLanguage();
+  const deleteLanguage = useDeleteLanguage();
+
+  const filteredLanguages = languages?.filter(
+    (l) =>
+      l.name.toLowerCase().includes(search.toLowerCase()) ||
+      (l.description && l.description.toLowerCase().includes(search.toLowerCase()))
+  );
+
+  const handleOpenCreate = () => {
+    setFormData({ name: "", description: "" });
+    setIsCreateOpen(true);
+  };
+
+  const handleOpenEdit = (lang: Language) => {
+    setFormData({ name: lang.name, description: lang.description || "" });
+    setEditingLanguage(lang);
+  };
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formData.name.trim()) {
+      toast({ title: "Name is required", variant: "destructive" });
+      return;
+    }
+
+    if (editingLanguage) {
+      updateLanguage.mutate(
+        { id: editingLanguage.id, data: { name: formData.name.trim(), description: formData.description.trim() } },
+        {
+          onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: getListLanguagesQueryKey() });
+            toast({ title: "Language updated" });
+            setEditingLanguage(null);
+          },
+          onError: () => toast({ title: "Failed to update language", variant: "destructive" }),
+        }
+      );
+    } else {
+      createLanguage.mutate(
+        { data: { name: formData.name.trim(), description: formData.description.trim() } },
+        {
+          onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: getListLanguagesQueryKey() });
+            toast({ title: "Language created" });
+            setIsCreateOpen(false);
+          },
+          onError: () => toast({ title: "Failed to create language", variant: "destructive" }),
+        }
+      );
+    }
+  };
+
+  const handleDelete = () => {
+    if (!deletingLanguage) return;
+    deleteLanguage.mutate(
+      { id: deletingLanguage.id },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getListLanguagesQueryKey() });
+          toast({ title: "Language deleted" });
+          setDeletingLanguage(null);
+        },
+        onError: () => toast({ title: "Failed to delete language", variant: "destructive" }),
+      }
+    );
+  };
+
+  const isSubmitting = createLanguage.isPending || updateLanguage.isPending;
+
+  return (
+    <Layout>
+      <div className="space-y-6 animate-in fade-in duration-500">
+        <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight text-foreground flex items-center gap-2">
+              <Globe className="h-8 w-8 text-primary" />
+              Languages
+            </h1>
+            <p className="text-muted-foreground mt-1">Manage your constructed languages and vocabulary groups.</p>
+          </div>
+          <Button className="shadow-sm" onClick={handleOpenCreate}>
+            <Plus className="mr-2 h-4 w-4" />
+            New Language
+          </Button>
+        </header>
+
+        <div className="flex items-center gap-3">
+          <div className="relative flex-1 max-w-md">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search languages..."
+              className="pl-9 bg-card shadow-sm"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {isLoading ? (
+            Array(4)
+              .fill(0)
+              .map((_, i) => <Skeleton key={i} className="h-32 w-full rounded-xl" />)
+          ) : filteredLanguages?.length === 0 ? (
+            <div className="col-span-full text-center py-12 px-4 border border-dashed rounded-lg bg-card/50">
+              <div className="bg-secondary/50 w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4">
+                <Globe className="h-6 w-6 text-muted-foreground" />
+              </div>
+              <h3 className="text-lg font-medium text-foreground mb-1">No languages found</h3>
+              <p className="text-muted-foreground mb-4">
+                {search ? "No languages match your search." : "You haven't added any languages yet."}
+              </p>
+              {!search && (
+                <Button variant="outline" onClick={handleOpenCreate}>
+                  Create your first language
+                </Button>
+              )}
+            </div>
+          ) : (
+            filteredLanguages?.map((lang) => (
+              <Card
+                key={lang.id}
+                className="group hover:border-primary/50 transition-all duration-200 shadow-sm overflow-hidden flex flex-col hover:shadow-md cursor-pointer"
+                onClick={() => setLocation(`/languages/${lang.id}`)}
+              >
+                <div className="p-5 flex-1 flex flex-col">
+                  <div className="flex justify-between items-start mb-2">
+                    <h3 className="font-serif text-xl font-semibold text-foreground group-hover:text-primary transition-colors">
+                      {lang.name}
+                    </h3>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 -mr-2 -mt-2 opacity-0 group-hover:opacity-100 transition-opacity focus:opacity-100"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <MoreVertical className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                        <DropdownMenuItem onClick={() => handleOpenEdit(lang)}>
+                          <Pencil className="mr-2 h-4 w-4" /> Edit
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          className="text-destructive focus:text-destructive"
+                          onClick={() => setDeletingLanguage(lang)}
+                        >
+                          <Trash2 className="mr-2 h-4 w-4" /> Delete
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                  {lang.description && (
+                    <p className="text-sm text-muted-foreground line-clamp-2 mb-4 flex-1">
+                      {lang.description}
+                    </p>
+                  )}
+                  <div className="mt-auto pt-4 flex items-center gap-4 text-xs text-muted-foreground border-t border-border/50">
+                    <div className="flex items-center gap-1.5">
+                      <MessageSquare className="h-3.5 w-3.5" />
+                      <span className="font-medium text-foreground">{lang.questionCount || 0}</span> questions
+                    </div>
+                  </div>
+                </div>
+              </Card>
+            ))
+          )}
+        </div>
+      </div>
+
+      {/* Create / Edit Dialog */}
+      <Dialog
+        open={isCreateOpen || !!editingLanguage}
+        onOpenChange={(open) => {
+          if (!open) {
+            setIsCreateOpen(false);
+            setEditingLanguage(null);
+          }
+        }}
+      >
+        <DialogContent>
+          <form onSubmit={handleSave}>
+            <DialogHeader>
+              <DialogTitle>{editingLanguage ? "Edit Language" : "New Language"}</DialogTitle>
+              <DialogDescription>
+                {editingLanguage
+                  ? "Update the details for this language."
+                  : "Add a new language to organize your questions."}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="name">Language Name</Label>
+                <Input
+                  id="name"
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  placeholder="e.g. High Valyrian"
+                  autoFocus
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="description">
+                  Description <span className="text-muted-foreground font-normal">(optional)</span>
+                </Label>
+                <Textarea
+                  id="description"
+                  value={formData.description}
+                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  placeholder="Brief notes about this language's grammar or purpose..."
+                  rows={3}
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setIsCreateOpen(false);
+                  setEditingLanguage(null);
+                }}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {editingLanguage ? "Save Changes" : "Create Language"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation */}
+      <AlertDialog open={!!deletingLanguage} onOpenChange={(open) => !open && setDeletingLanguage(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {deletingLanguage?.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete this language. Its questions will NOT be deleted, but they will be unassigned from any language.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={handleDelete}
+              disabled={deleteLanguage.isPending}
+            >
+              {deleteLanguage.isPending ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </Layout>
+  );
+}

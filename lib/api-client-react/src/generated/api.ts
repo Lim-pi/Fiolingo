@@ -23,7 +23,12 @@ import type {
   CardProgress,
   CardWithProgress,
   GetDueCardsParams,
+  GetStatsSummaryParams,
+  GetTagBreakdownParams,
   HealthStatus,
+  Language,
+  LanguageInput,
+  LanguageUpdate,
   ListQuestionsParams,
   PracticeSession,
   Question,
@@ -124,6 +129,373 @@ export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, 
 
 
 
+
+export const getListLanguagesUrl = () => {
+
+
+
+
+  return `/api/languages`
+}
+
+/**
+ * @summary List all languages
+ */
+export const listLanguages = async ( options?: RequestInit): Promise<Language[]> => {
+
+  return customFetch<Language[]>(getListLanguagesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListLanguagesQueryKey = () => {
+    return [
+    `/api/languages`
+    ] as const;
+    }
+
+
+export const getListLanguagesQueryOptions = <TData = Awaited<ReturnType<typeof listLanguages>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listLanguages>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListLanguagesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listLanguages>>> = ({ signal }) => listLanguages({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listLanguages>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListLanguagesQueryResult = NonNullable<Awaited<ReturnType<typeof listLanguages>>>
+export type ListLanguagesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List all languages
+ */
+
+export function useListLanguages<TData = Awaited<ReturnType<typeof listLanguages>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listLanguages>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListLanguagesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateLanguageUrl = () => {
+
+
+
+
+  return `/api/languages`
+}
+
+/**
+ * @summary Create a new language
+ */
+export const createLanguage = async (languageInput: LanguageInput, options?: RequestInit): Promise<Language> => {
+
+  return customFetch<Language>(getCreateLanguageUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      languageInput,)
+  }
+);}
+
+
+
+
+export const getCreateLanguageMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createLanguage>>, TError,{data: BodyType<LanguageInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createLanguage>>, TError,{data: BodyType<LanguageInput>}, TContext> => {
+
+const mutationKey = ['createLanguage'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createLanguage>>, {data: BodyType<LanguageInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createLanguage(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateLanguageMutationResult = NonNullable<Awaited<ReturnType<typeof createLanguage>>>
+    export type CreateLanguageMutationBody = BodyType<LanguageInput>
+    export type CreateLanguageMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Create a new language
+ */
+export const useCreateLanguage = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createLanguage>>, TError,{data: BodyType<LanguageInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createLanguage>>,
+        TError,
+        {data: BodyType<LanguageInput>},
+        TContext
+      > => {
+      return useMutation(getCreateLanguageMutationOptions(options));
+    }
+
+export const getGetLanguageUrl = (id: number,) => {
+
+
+
+
+  return `/api/languages/${id}`
+}
+
+/**
+ * @summary Get a language by ID
+ */
+export const getLanguage = async (id: number, options?: RequestInit): Promise<Language> => {
+
+  return customFetch<Language>(getGetLanguageUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLanguageQueryKey = (id: number,) => {
+    return [
+    `/api/languages/${id}`
+    ] as const;
+    }
+
+
+export const getGetLanguageQueryOptions = <TData = Awaited<ReturnType<typeof getLanguage>>, TError = ErrorType<void>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLanguage>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLanguageQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLanguage>>> = ({ signal }) => getLanguage(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLanguage>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetLanguageQueryResult = NonNullable<Awaited<ReturnType<typeof getLanguage>>>
+export type GetLanguageQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get a language by ID
+ */
+
+export function useGetLanguage<TData = Awaited<ReturnType<typeof getLanguage>>, TError = ErrorType<void>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLanguage>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetLanguageQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateLanguageUrl = (id: number,) => {
+
+
+
+
+  return `/api/languages/${id}`
+}
+
+/**
+ * @summary Update a language
+ */
+export const updateLanguage = async (id: number,
+    languageUpdate: LanguageUpdate, options?: RequestInit): Promise<Language> => {
+
+  return customFetch<Language>(getUpdateLanguageUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      languageUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateLanguageMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateLanguage>>, TError,{id: number;data: BodyType<LanguageUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateLanguage>>, TError,{id: number;data: BodyType<LanguageUpdate>}, TContext> => {
+
+const mutationKey = ['updateLanguage'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateLanguage>>, {id: number;data: BodyType<LanguageUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateLanguage(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateLanguageMutationResult = NonNullable<Awaited<ReturnType<typeof updateLanguage>>>
+    export type UpdateLanguageMutationBody = BodyType<LanguageUpdate>
+    export type UpdateLanguageMutationError = ErrorType<void>
+
+    /**
+ * @summary Update a language
+ */
+export const useUpdateLanguage = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateLanguage>>, TError,{id: number;data: BodyType<LanguageUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateLanguage>>,
+        TError,
+        {id: number;data: BodyType<LanguageUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateLanguageMutationOptions(options));
+    }
+
+export const getDeleteLanguageUrl = (id: number,) => {
+
+
+
+
+  return `/api/languages/${id}`
+}
+
+/**
+ * @summary Delete a language
+ */
+export const deleteLanguage = async (id: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDeleteLanguageUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteLanguageMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteLanguage>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteLanguage>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['deleteLanguage'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteLanguage>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteLanguage(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteLanguageMutationResult = NonNullable<Awaited<ReturnType<typeof deleteLanguage>>>
+
+    export type DeleteLanguageMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Delete a language
+ */
+export const useDeleteLanguage = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteLanguage>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteLanguage>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDeleteLanguageMutationOptions(options));
+    }
 
 export const getListQuestionsUrl = (params?: ListQuestionsParams,) => {
   const normalizedParams = new URLSearchParams();
@@ -867,20 +1239,27 @@ export const useCompleteSession = <TError = ErrorType<unknown>,
       return useMutation(getCompleteSessionMutationOptions(options));
     }
 
-export const getGetStatsSummaryUrl = () => {
+export const getGetStatsSummaryUrl = (params?: GetStatsSummaryParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/stats/summary`
+  return stringifiedParams.length > 0 ? `/api/stats/summary?${stringifiedParams}` : `/api/stats/summary`
 }
 
 /**
  * @summary Get overall practice stats and progress summary
  */
-export const getStatsSummary = async ( options?: RequestInit): Promise<StatsSummary> => {
+export const getStatsSummary = async (params?: GetStatsSummaryParams, options?: RequestInit): Promise<StatsSummary> => {
 
-  return customFetch<StatsSummary>(getGetStatsSummaryUrl(),
+  return customFetch<StatsSummary>(getGetStatsSummaryUrl(params),
   {
     ...options,
     method: 'GET'
@@ -893,23 +1272,23 @@ export const getStatsSummary = async ( options?: RequestInit): Promise<StatsSumm
 
 
 
-export const getGetStatsSummaryQueryKey = () => {
+export const getGetStatsSummaryQueryKey = (params?: GetStatsSummaryParams,) => {
     return [
-    `/api/stats/summary`
+    `/api/stats/summary`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getGetStatsSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getStatsSummary>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStatsSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetStatsSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getStatsSummary>>, TError = ErrorType<unknown>>(params?: GetStatsSummaryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStatsSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetStatsSummaryQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getGetStatsSummaryQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStatsSummary>>> = ({ signal }) => getStatsSummary({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStatsSummary>>> = ({ signal }) => getStatsSummary(params, { signal, ...requestOptions });
 
 
 
@@ -927,11 +1306,11 @@ export type GetStatsSummaryQueryError = ErrorType<unknown>
  */
 
 export function useGetStatsSummary<TData = Awaited<ReturnType<typeof getStatsSummary>>, TError = ErrorType<unknown>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStatsSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+ params?: GetStatsSummaryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStatsSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
-  const queryOptions = getGetStatsSummaryQueryOptions(options)
+  const queryOptions = getGetStatsSummaryQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
@@ -944,20 +1323,27 @@ export function useGetStatsSummary<TData = Awaited<ReturnType<typeof getStatsSum
 
 
 
-export const getGetTagBreakdownUrl = () => {
+export const getGetTagBreakdownUrl = (params?: GetTagBreakdownParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/stats/tags`
+  return stringifiedParams.length > 0 ? `/api/stats/tags?${stringifiedParams}` : `/api/stats/tags`
 }
 
 /**
  * @summary Get performance breakdown by tag
  */
-export const getTagBreakdown = async ( options?: RequestInit): Promise<TagStat[]> => {
+export const getTagBreakdown = async (params?: GetTagBreakdownParams, options?: RequestInit): Promise<TagStat[]> => {
 
-  return customFetch<TagStat[]>(getGetTagBreakdownUrl(),
+  return customFetch<TagStat[]>(getGetTagBreakdownUrl(params),
   {
     ...options,
     method: 'GET'
@@ -970,23 +1356,23 @@ export const getTagBreakdown = async ( options?: RequestInit): Promise<TagStat[]
 
 
 
-export const getGetTagBreakdownQueryKey = () => {
+export const getGetTagBreakdownQueryKey = (params?: GetTagBreakdownParams,) => {
     return [
-    `/api/stats/tags`
+    `/api/stats/tags`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getGetTagBreakdownQueryOptions = <TData = Awaited<ReturnType<typeof getTagBreakdown>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTagBreakdown>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetTagBreakdownQueryOptions = <TData = Awaited<ReturnType<typeof getTagBreakdown>>, TError = ErrorType<unknown>>(params?: GetTagBreakdownParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTagBreakdown>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetTagBreakdownQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getGetTagBreakdownQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTagBreakdown>>> = ({ signal }) => getTagBreakdown({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTagBreakdown>>> = ({ signal }) => getTagBreakdown(params, { signal, ...requestOptions });
 
 
 
@@ -1004,11 +1390,11 @@ export type GetTagBreakdownQueryError = ErrorType<unknown>
  */
 
 export function useGetTagBreakdown<TData = Awaited<ReturnType<typeof getTagBreakdown>>, TError = ErrorType<unknown>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTagBreakdown>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+ params?: GetTagBreakdownParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTagBreakdown>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
-  const queryOptions = getGetTagBreakdownQueryOptions(options)
+  const queryOptions = getGetTagBreakdownQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

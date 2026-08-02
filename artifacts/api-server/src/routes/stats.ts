@@ -1,58 +1,103 @@
 import { Router, type IRouter } from "express";
-import { sql, gte, count, desc } from "drizzle-orm";
+import { sql, gte, count, desc, eq, and } from "drizzle-orm";
 import { db, questionsTable, cardProgressTable, practiceSessionsTable } from "@workspace/db";
 
 const router: IRouter = Router();
 
-router.get("/stats/summary", async (_req, res): Promise<void> => {
+router.get("/stats/summary", async (req, res): Promise<void> => {
   const now = new Date();
 
+  // languageId filter
+  const langIdRaw = (req.query as Record<string, unknown>).languageId;
+  const langId = langIdRaw !== undefined ? Number(langIdRaw) : null;
+  const hasLangFilter = langId !== null && !isNaN(langId);
+
+  // Helper to join with languageId filter
+  function withLangJoin(qb: ReturnType<typeof db.select>) {
+    if (!hasLangFilter) return qb;
+    // @ts-expect-error dynamic
+    return qb.innerJoin(questionsTable, eq(cardProgressTable.questionId, questionsTable.id))
+      .where(eq(questionsTable.languageId, langId!));
+  }
+
   // Total questions
-  const [totalRow] = await db.select({ count: count() }).from(questionsTable);
+  let totalCount: number;
+  if (hasLangFilter) {
+    const [r] = await db.select({ count: count() }).from(questionsTable).where(eq(questionsTable.languageId, langId!));
+    totalCount = Number(r.count);
+  } else {
+    const [r] = await db.select({ count: count() }).from(questionsTable);
+    totalCount = Number(r.count);
+  }
 
-  // Due today
-  const [dueRow] = await db
-    .select({ count: count() })
-    .from(cardProgressTable)
-    .where(sql`${cardProgressTable.nextReview} <= ${now}`);
-
-  // Total reviews
-  const [reviewRow] = await db
-    .select({ total: sql<number>`COALESCE(SUM(${cardProgressTable.reviewCount}), 0)` })
-    .from(cardProgressTable);
-
-  // Mastered (interval >= 21 days)
-  const [masteredRow] = await db
-    .select({ count: count() })
-    .from(cardProgressTable)
-    .where(gte(cardProgressTable.interval, 21));
-
-  // Learning (reviewed at least once, interval < 21)
-  const [learningRow] = await db
-    .select({ count: count() })
-    .from(cardProgressTable)
-    .where(sql`${cardProgressTable.reviewCount} > 0 AND ${cardProgressTable.interval} < 21`);
-
-  // New (never reviewed)
-  const [newRow] = await db
-    .select({ count: count() })
-    .from(cardProgressTable)
-    .where(sql`${cardProgressTable.reviewCount} = 0`);
-
-  // Accuracy
-  const [accuracyRow] = await db
-    .select({
-      totalReviews: sql<number>`COALESCE(SUM(${cardProgressTable.reviewCount}), 0)`,
-      totalCorrect: sql<number>`COALESCE(SUM(${cardProgressTable.correctCount}), 0)`,
+  // For progress-based stats we join questions when filtering by language
+  const progressBase = () =>
+    db.select({
+      questionId: cardProgressTable.questionId,
+      interval: cardProgressTable.interval,
+      easeFactor: cardProgressTable.easeFactor,
+      reviewCount: cardProgressTable.reviewCount,
+      correctCount: cardProgressTable.correctCount,
+      nextReview: cardProgressTable.nextReview,
     })
-    .from(cardProgressTable);
+    .from(cardProgressTable)
+    .$dynamic();
+
+  let progressRows: Array<{
+    questionId: number;
+    interval: number;
+    easeFactor: number;
+    reviewCount: number;
+    correctCount: number;
+    nextReview: Date;
+  }>;
+
+  if (hasLangFilter) {
+    progressRows = await db
+      .select({
+        questionId: cardProgressTable.questionId,
+        interval: cardProgressTable.interval,
+        easeFactor: cardProgressTable.easeFactor,
+        reviewCount: cardProgressTable.reviewCount,
+        correctCount: cardProgressTable.correctCount,
+        nextReview: cardProgressTable.nextReview,
+      })
+      .from(cardProgressTable)
+      .innerJoin(questionsTable, eq(cardProgressTable.questionId, questionsTable.id))
+      .where(eq(questionsTable.languageId, langId!));
+  } else {
+    progressRows = await db
+      .select({
+        questionId: cardProgressTable.questionId,
+        interval: cardProgressTable.interval,
+        easeFactor: cardProgressTable.easeFactor,
+        reviewCount: cardProgressTable.reviewCount,
+        correctCount: cardProgressTable.correctCount,
+        nextReview: cardProgressTable.nextReview,
+      })
+      .from(cardProgressTable);
+  }
+
+  let dueToday = 0;
+  let masteredCount = 0;
+  let learningCount = 0;
+  let newCount = 0;
+  let totalReviews = 0;
+  let totalCorrect = 0;
+
+  for (const row of progressRows) {
+    if (row.nextReview <= now) dueToday++;
+    if (row.interval >= 21) masteredCount++;
+    else if (row.reviewCount > 0) learningCount++;
+    else newCount++;
+    totalReviews += row.reviewCount;
+    totalCorrect += row.correctCount;
+  }
 
   const accuracy =
-    Number(accuracyRow.totalReviews) > 0
-      ? Math.round((Number(accuracyRow.totalCorrect) / Number(accuracyRow.totalReviews)) * 100)
-      : 0;
+    totalReviews > 0 ? Math.round((totalCorrect / totalReviews) * 100) : 0;
 
-  // Streak calculation based on consecutive days with completed sessions
+  // Streak calculation (global — not filtered by language)
   const recentSessionDays = await db
     .select({
       day: sql<string>`DATE(${practiceSessionsTable.completedAt} AT TIME ZONE 'UTC')`,
@@ -66,8 +111,6 @@ router.get("/stats/summary", async (_req, res): Promise<void> => {
   let streakDays = 0;
   const today = new Date().toISOString().split("T")[0];
   const practicedToday = uniqueDays.length > 0 && uniqueDays[0] === today;
-  // Allow the streak to remain alive if today hasn't been practiced yet
-  // (start counting from yesterday in that case)
   const startOffset = practicedToday ? 0 : 1;
   for (let i = 0; i < uniqueDays.length; i++) {
     const expected = new Date();
@@ -101,32 +144,51 @@ router.get("/stats/summary", async (_req, res): Promise<void> => {
     );
 
   res.json({
-    totalQuestions: Number(totalRow.count),
-    dueToday: Number(dueRow.count),
-    totalReviews: Number(reviewRow.total),
+    totalQuestions: totalCount,
+    dueToday,
+    totalReviews,
     streakDays,
     practicedToday,
     sessionsToday: Number(todayRow.sessionsToday),
     correctToday: Number(todayRow.correctToday),
-    masteredCount: Number(masteredRow.count),
-    learningCount: Number(learningRow.count),
-    newCount: Number(newRow.count),
+    masteredCount,
+    learningCount,
+    newCount,
     accuracy,
     recentSessions,
   });
 });
 
-router.get("/stats/tags", async (_req, res): Promise<void> => {
-  // Get all questions with their progress grouped by tags
-  const questionsWithProgress = await db
-    .select({
-      tags: questionsTable.tags,
-      interval: cardProgressTable.interval,
-      reviewCount: cardProgressTable.reviewCount,
-      correctCount: cardProgressTable.correctCount,
-    })
-    .from(questionsTable)
-    .leftJoin(cardProgressTable, sql`${questionsTable.id} = ${cardProgressTable.questionId}`);
+router.get("/stats/tags", async (req, res): Promise<void> => {
+  // languageId filter
+  const langIdRaw = (req.query as Record<string, unknown>).languageId;
+  const langId = langIdRaw !== undefined ? Number(langIdRaw) : null;
+  const hasLangFilter = langId !== null && !isNaN(langId);
+
+  let questionsWithProgress;
+
+  if (hasLangFilter) {
+    questionsWithProgress = await db
+      .select({
+        tags: questionsTable.tags,
+        interval: cardProgressTable.interval,
+        reviewCount: cardProgressTable.reviewCount,
+        correctCount: cardProgressTable.correctCount,
+      })
+      .from(questionsTable)
+      .where(eq(questionsTable.languageId, langId!))
+      .leftJoin(cardProgressTable, sql`${questionsTable.id} = ${cardProgressTable.questionId}`);
+  } else {
+    questionsWithProgress = await db
+      .select({
+        tags: questionsTable.tags,
+        interval: cardProgressTable.interval,
+        reviewCount: cardProgressTable.reviewCount,
+        correctCount: cardProgressTable.correctCount,
+      })
+      .from(questionsTable)
+      .leftJoin(cardProgressTable, sql`${questionsTable.id} = ${cardProgressTable.questionId}`);
+  }
 
   const tagMap = new Map<
     string,

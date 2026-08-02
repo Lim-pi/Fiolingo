@@ -11,4 +11,5 @@ export type ListQuestionsParams = {
 type?: ListQuestionsType;
 tag?: string;
 starred?: boolean;
+languageId?: number;
 };
