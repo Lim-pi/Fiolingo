@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, count } from "drizzle-orm";
-import { db, languagesTable, questionsTable } from "@workspace/db";
+import { db, languagesTable, questionsTable, cardProgressTable } from "@workspace/db";
 import {
   CreateLanguageBody,
   GetLanguageParams,
@@ -39,6 +39,55 @@ router.post("/languages", async (req, res): Promise<void> => {
     })
     .returning();
   res.status(201).json({ ...lang, questionCount: 0 });
+});
+
+// Export must come before /:id so "export" isn't parsed as an id
+router.get("/languages/:id/export", async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id, 10);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const [lang] = await db.select().from(languagesTable).where(eq(languagesTable.id, id));
+  if (!lang) { res.status(404).json({ error: "Language not found" }); return; }
+  const questions = await db.select().from(questionsTable).where(eq(questionsTable.languageId, id));
+  res.json({ language: lang, questions });
+});
+
+router.post("/languages/import", async (req, res): Promise<void> => {
+  const { language, questions } = req.body ?? {};
+  if (!language?.name || !Array.isArray(questions)) {
+    res.status(400).json({ error: "Invalid import data: expected { language: { name }, questions: [] }" });
+    return;
+  }
+  let created: typeof languagesTable.$inferSelect | undefined;
+  await db.transaction(async (tx) => {
+    const [newLang] = await tx
+      .insert(languagesTable)
+      .values({ name: language.name, description: language.description ?? null })
+      .returning();
+    created = newLang;
+    for (const q of questions) {
+      const [newQ] = await tx
+        .insert(questionsTable)
+        .values({
+          type: q.type,
+          prompt: q.prompt,
+          content: q.content ?? {},
+          tags: q.tags ?? [],
+          isStarred: q.starred ?? q.isStarred ?? false,
+          languageId: newLang.id,
+        })
+        .returning();
+      await tx.insert(cardProgressTable).values({
+        questionId: newQ.id,
+        interval: 1,
+        easeFactor: 2.5,
+        reviewCount: 0,
+        correctCount: 0,
+        nextReview: new Date(),
+        lastReviewed: null,
+      });
+    }
+  });
+  res.status(201).json({ ...created!, questionCount: questions.length });
 });
 
 router.get("/languages/:id", async (req, res): Promise<void> => {

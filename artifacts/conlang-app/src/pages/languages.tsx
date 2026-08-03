@@ -21,6 +21,7 @@ import {
   Globe,
   MessageSquare,
   Loader2,
+  Upload,
 } from "lucide-react";
 import {
   Dialog,
@@ -47,7 +48,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { Label } from "@/components/ui/label";
@@ -62,7 +63,9 @@ export default function LanguagesPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingLanguage, setEditingLanguage] = useState<Language | null>(null);
   const [deletingLanguage, setDeletingLanguage] = useState<Language | null>(null);
-  
+  const [isImporting, setIsImporting] = useState(false);
+  const importInputRef = useRef<HTMLInputElement>(null);
+
   const [formData, setFormData] = useState({ name: "", description: "" });
 
   const { data: languages, isLoading } = useListLanguages(
@@ -138,6 +141,36 @@ export default function LanguagesPage() {
     );
   };
 
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = "";
+    setIsImporting(true);
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text);
+      if (!data?.language?.name || !Array.isArray(data?.questions)) {
+        toast({ title: "Invalid file", description: "This doesn't look like a Lexicon export.", variant: "destructive" });
+        return;
+      }
+      const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
+      const res = await fetch(`${base}/api/languages/import`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) { toast({ title: "Import failed", variant: "destructive" }); return; }
+      const created = await res.json();
+      await queryClient.invalidateQueries({ queryKey: getListLanguagesQueryKey() });
+      toast({ title: `Imported "${created.name}"`, description: `${data.questions.length} questions added.` });
+      setLocation(`/languages/${created.id}`);
+    } catch {
+      toast({ title: "Import failed", description: "Could not parse the file.", variant: "destructive" });
+    } finally {
+      setIsImporting(false);
+    }
+  };
+
   const isSubmitting = createLanguage.isPending || updateLanguage.isPending;
 
   return (
@@ -151,10 +184,23 @@ export default function LanguagesPage() {
             </h1>
             <p className="text-muted-foreground mt-1">Manage your constructed languages and vocabulary groups.</p>
           </div>
-          <Button className="shadow-sm" onClick={handleOpenCreate}>
-            <Plus className="mr-2 h-4 w-4" />
-            New Language
-          </Button>
+          <div className="flex gap-2">
+            <input
+              ref={importInputRef}
+              type="file"
+              accept=".json"
+              className="hidden"
+              onChange={handleImportFile}
+            />
+            <Button variant="outline" onClick={() => importInputRef.current?.click()} disabled={isImporting}>
+              {isImporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+              Import
+            </Button>
+            <Button className="shadow-sm" onClick={handleOpenCreate}>
+              <Plus className="mr-2 h-4 w-4" />
+              New Language
+            </Button>
+          </div>
         </header>
 
         <div className="flex items-center gap-3">

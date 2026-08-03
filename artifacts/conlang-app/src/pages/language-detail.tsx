@@ -23,6 +23,7 @@ import {
   ArrowLeft,
   Play,
   MessageSquare,
+  Download,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -79,6 +80,20 @@ export default function LanguageDetailPage() {
 
   const deleteQuestion = useDeleteQuestion();
   const toggleStar = useToggleStar();
+
+  const handleExport = async () => {
+    const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
+    const res = await fetch(`${base}/api/languages/${languageId}/export`);
+    if (!res.ok) { toast({ title: "Export failed", variant: "destructive" }); return; }
+    const data = await res.json();
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${(language?.name ?? "language").replace(/\s+/g, "-").toLowerCase()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const handleDelete = (id: number) => {
     deleteQuestion.mutate(
@@ -158,7 +173,7 @@ export default function LanguageDetailPage() {
                   </div>
                 </div>
               </div>
-              <div className="flex flex-col sm:flex-row gap-3">
+              <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
                 <Link href={`/practice?languageId=${language.id}`}>
                   <Button size="lg" className="w-full sm:w-auto shadow-sm" disabled={!questions || questions.length === 0}>
                     <Play className="mr-2 h-5 w-5" />
@@ -171,6 +186,10 @@ export default function LanguageDetailPage() {
                     Add Question
                   </Button>
                 </Link>
+                <Button size="lg" variant="outline" className="w-full sm:w-auto bg-background" onClick={handleExport}>
+                  <Download className="mr-2 h-5 w-5" />
+                  Export
+                </Button>
               </div>
             </div>
           </div>

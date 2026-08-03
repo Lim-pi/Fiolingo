@@ -9,7 +9,8 @@ import {
   getGetDueCardsQueryKey,
   useListQuestions,
   getListQuestionsQueryKey,
-  useSubmitReview
+  useSubmitReview,
+  useUpdateQuestion,
 } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -140,6 +141,10 @@ export default function Practice() {
   const startSession = useStartSession();
   const completeSession = useCompleteSession();
   const submitReview = useSubmitReview();
+  const updateQuestion = useUpdateQuestion();
+
+  // track star state locally so the button is instant
+  const [starredOverrides, setStarredOverrides] = useState<Record<number, boolean>>({});
 
   const queryClient = useQueryClient();
   const { data: dueCardsData, isLoading: dueLoading, isFetching: dueFetching } = useGetDueCards(
@@ -341,6 +346,14 @@ export default function Practice() {
 
   const currentCard = cards![currentIndex];
   const progress = (currentIndex / cards!.length) * 100;
+  const currentId = currentCard.question.id;
+  const isStarred = starredOverrides[currentId] ?? currentCard.question.starred ?? false;
+
+  const handleToggleStar = () => {
+    const next = !isStarred;
+    setStarredOverrides(prev => ({ ...prev, [currentId]: next }));
+    updateQuestion.mutate({ id: currentId, data: { starred: next } });
+  };
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -353,8 +366,16 @@ export default function Practice() {
             <Progress value={progress} className="h-2" />
           </div>
           <div className="flex items-center gap-2">
-            {mode === "starred" && <Star className="h-4 w-4 fill-yellow-400 stroke-yellow-500" />}
             {mode === "tag" && tagFilter && <span className="text-xs text-muted-foreground font-medium">{tagFilter}</span>}
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={handleToggleStar}
+              title={isStarred ? "Unstar question" : "Star question"}
+              className="shrink-0"
+            >
+              <Star className={cn("h-4 w-4 transition-colors", isStarred ? "fill-yellow-400 stroke-yellow-500" : "stroke-muted-foreground")} />
+            </Button>
             <span className="text-sm font-medium text-muted-foreground min-w-[3rem] text-right">
               {currentIndex + 1} / {cards!.length}
             </span>
@@ -903,7 +924,20 @@ function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
           title={content.title as string | undefined}
           columns={content.columns as string[] | undefined}
           rows={(content.rows as { label: string; answer?: string; answers?: string[] }[] | undefined) ?? []}
-          mcOptions={content.mcOptions as string[] | undefined}
+          mcOptions={(() => {
+            // Prefer an explicit mcOptions array on the content
+            if (Array.isArray(content.mcOptions) && (content.mcOptions as string[]).length >= 2) {
+              return content.mcOptions as string[];
+            }
+            // Build mcOptions from correct answers + distractors when mcMode is enabled
+            if (content.mcMode) {
+              const rawRows = (content.rows as { answers?: string[]; answer?: string }[]) ?? [];
+              const correct = [...new Set(rawRows.flatMap(r => r.answers ?? (r.answer ? [r.answer] : [])))];
+              const distractors = (content.mcDistractors as string[] | undefined) ?? [];
+              return fisherYates([...correct, ...distractors.filter(d => !correct.includes(d))]);
+            }
+            return undefined;
+          })()}
           feedback={feedback}
           onAnswer={onAnswer}
         />
