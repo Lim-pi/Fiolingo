@@ -19,6 +19,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, Plus, X, Loader2, CheckSquare, Minus } from "lucide-react";
 import { getListQuestionsQueryKey, getGetDueCardsQueryKey } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
+import { splitAnnotationText, type AnnotationCategory } from "@/lib/annotation";
 
 // ---------------------------------------------------------------------------
 // Auto-prompt generation
@@ -31,6 +32,7 @@ function buildAutoPrompt(type: string, source: string): string {
     if (type === "cloze") return "Fill in the blank:";
     if (type === "arrange") return "Put the words in the correct order:";
     if (type === "paradigm") return "Fill in the paradigm:";
+    if (type === "annotate") return "Mark the words by category:";
     return "";
   }
   if (type === "type_answer") return `Translate: \u201c${source.trim()}\u201d`;
@@ -78,6 +80,13 @@ interface FormState {
   paradigmMcDistractors: string;
   // connect
   pairs: { left: string; right: string }[];
+  // optional image shown during practice
+  imageUrl: string;
+  imageAlt: string;
+  // annotate
+  annotateText: string;
+  annotateCategories: AnnotationCategory[];
+  annotateAssignments: Record<number, string>;
 }
 
 function defaultState(): FormState {
@@ -107,6 +116,14 @@ function defaultState(): FormState {
     paradigmMcMode: false,
     paradigmMcDistractors: "",
     pairs: [{ left: "", right: "" }, { left: "", right: "" }],
+    imageUrl: "",
+    imageAlt: "",
+    annotateText: "",
+    annotateCategories: [
+      { id: "category-1", name: "Category 1", color: "#f59e0b" },
+      { id: "category-2", name: "Category 2", color: "#3b82f6" },
+    ],
+    annotateAssignments: {},
   };
 }
 
@@ -116,6 +133,12 @@ function stateFromQuestion(q: Question): FormState {
   const rawPairs = (c.pairs as { left: string; right: string }[] | undefined) ?? [];
   const rawOptions = (c.options as string[] | undefined) ?? [];
   const rawClozeOptions = (c.clozeOptions as string[] | undefined) ?? [];
+  const rawCategories = Array.isArray(c.categories)
+    ? (c.categories as AnnotationCategory[])
+    : [];
+  const rawAnnotations = Array.isArray(c.annotations)
+    ? (c.annotations as { tokenIndex: number; categoryId: string }[])
+    : [];
 
   return {
     languageId: q.languageId ?? null,
@@ -150,6 +173,13 @@ function stateFromQuestion(q: Question): FormState {
     paradigmMcMode: !!(c.mcMode),
     paradigmMcDistractors: Array.isArray(c.mcDistractors) ? (c.mcDistractors as string[]).join(", ") : "",
     pairs: rawPairs.length > 0 ? rawPairs : [{ left: "", right: "" }, { left: "", right: "" }],
+    imageUrl: typeof c.imageUrl === "string" ? c.imageUrl : "",
+    imageAlt: typeof c.imageAlt === "string" ? c.imageAlt : "",
+    annotateText: typeof c.text === "string" ? c.text : "",
+    annotateCategories: rawCategories,
+    annotateAssignments: Object.fromEntries(
+      rawAnnotations.map(({ tokenIndex, categoryId }) => [tokenIndex, categoryId])
+    ),
   };
 }
 
@@ -353,12 +383,72 @@ function QuestionForm({
       }
       const cols = state.paradigmColumns.map(c => c.trim());
       const mcDistractors = state.paradigmMcDistractors.split(",").map(s => s.trim()).filter(Boolean);
+      const correctOptions = validRows.flatMap(row => row.answers.slice(0, numCols).map(answer => answer.trim()).filter(Boolean));
+      if (state.paradigmMcMode && new Set([...correctOptions, ...mcDistractors]).size < 2) {
+        toast({ title: "Add a distractor for multiple choice", variant: "destructive" });
+        return;
+      }
       content = {
         ...(state.paradigmTitle.trim() ? { title: state.paradigmTitle.trim() } : {}),
         ...(cols.some(c => c) ? { columns: cols } : {}),
         ...(state.paradigmMcMode ? { mcMode: true } : {}),
         ...(state.paradigmMcMode && mcDistractors.length > 0 ? { mcDistractors } : {}),
         rows: validRows.map(r => ({ label: r.label.trim(), answers: r.answers.slice(0, numCols) })),
+      };
+    } else if (state.type === "annotate") {
+      const validCategories = state.annotateCategories
+        .filter(category => category.name.trim())
+        .map(category => ({ ...category, name: category.name.trim() }));
+      const categoryIds = new Set(validCategories.map(category => category.id));
+      const wordCount = splitAnnotationText(state.annotateText)
+        .filter(token => token.wordIndex !== null).length;
+      const annotations = Object.entries(state.annotateAssignments)
+        .map(([tokenIndex, categoryId]) => ({
+          tokenIndex: Number(tokenIndex),
+          categoryId,
+        }))
+        .filter(annotation =>
+          Number.isInteger(annotation.tokenIndex) &&
+          annotation.tokenIndex >= 0 &&
+          annotation.tokenIndex < wordCount &&
+          categoryIds.has(annotation.categoryId)
+        );
+
+      if (!state.annotateText.trim()) {
+        toast({ title: "Enter the text to annotate", variant: "destructive" });
+        return;
+      }
+      if (validCategories.length === 0) {
+        toast({ title: "Add at least one category with a name", variant: "destructive" });
+        return;
+      }
+      if (annotations.length === 0) {
+        toast({ title: "Mark at least one word in the answer key", variant: "destructive" });
+        return;
+      }
+      content = {
+        text: state.annotateText,
+        categories: validCategories,
+        annotations,
+      };
+    }
+
+    if (state.imageUrl.trim()) {
+      let imageUrl: URL;
+      try {
+        imageUrl = new URL(state.imageUrl.trim());
+      } catch {
+        toast({ title: "Enter a valid image URL", variant: "destructive" });
+        return;
+      }
+      if (imageUrl.protocol !== "http:" && imageUrl.protocol !== "https:") {
+        toast({ title: "Use an http or https image URL", variant: "destructive" });
+        return;
+      }
+      content = {
+        ...content,
+        imageUrl: imageUrl.toString(),
+        ...(state.imageAlt.trim() ? { imageAlt: state.imageAlt.trim() } : {}),
       };
     }
 
@@ -368,7 +458,7 @@ function QuestionForm({
       "Translate this.";
 
     const data = {
-      type: state.type as "multiple_choice" | "cloze" | "type_answer" | "connect" | "arrange" | "paradigm",
+      type: state.type as "multiple_choice" | "cloze" | "type_answer" | "connect" | "arrange" | "paradigm" | "annotate",
       prompt: finalPrompt,
       languageId: state.languageId,
       tags: state.tags
@@ -408,7 +498,7 @@ function QuestionForm({
   };
 
   const isSubmitting = createQuestion.isPending || updateQuestion.isPending;
-  const showSource = state.type !== "cloze";
+  const showSource = state.type !== "cloze" && state.type !== "annotate";
 
   return (
     <Layout>
@@ -471,6 +561,7 @@ function QuestionForm({
                     <SelectItem value="connect">Connect Pairs</SelectItem>
                     <SelectItem value="arrange">Arrange (word order)</SelectItem>
                     <SelectItem value="paradigm">Paradigm (fill table)</SelectItem>
+                    <SelectItem value="annotate">Mark words by category</SelectItem>
                   </SelectContent>
                 </Select>
                 {isEditing && (
@@ -547,6 +638,40 @@ function QuestionForm({
                   placeholder="e.g. greetings, nouns, chapter 1"
                 />
               </div>
+
+              <div className="grid gap-3 border-t border-border pt-5">
+                <div>
+                  <Label htmlFor="imageUrl">Question image URL <span className="text-muted-foreground font-normal">(optional)</span></Label>
+                  <Input
+                    id="imageUrl"
+                    type="url"
+                    value={state.imageUrl}
+                    onChange={e => set({ imageUrl: e.target.value, ...(e.target.value.trim() ? {} : { imageAlt: "" }) })}
+                    placeholder="https://example.com/image.jpg"
+                    className="mt-2"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">Use a public image URL. It will appear above the question during practice.</p>
+                </div>
+                {state.imageUrl.trim() && (
+                  <>
+                    <div className="grid gap-2">
+                      <Label htmlFor="imageAlt">Image description <span className="text-muted-foreground font-normal">(optional)</span></Label>
+                      <Input
+                        id="imageAlt"
+                        value={state.imageAlt}
+                        onChange={e => set({ imageAlt: e.target.value })}
+                        placeholder="Describe the image for screen readers"
+                      />
+                    </div>
+                    <img
+                      src={state.imageUrl}
+                      alt={state.imageAlt || "Question image preview"}
+                      referrerPolicy="no-referrer"
+                      className="max-h-48 max-w-full rounded-lg border border-border object-contain"
+                    />
+                  </>
+                )}
+              </div>
             </CardContent>
           </Card>
 
@@ -614,6 +739,16 @@ function QuestionForm({
                   onRowsChange={paradigmRows => set({ paradigmRows })}
                   onMcModeChange={paradigmMcMode => set({ paradigmMcMode })}
                   onMcDistractorsChange={paradigmMcDistractors => set({ paradigmMcDistractors })}
+                />
+              )}
+              {state.type === "annotate" && (
+                <AnnotationFields
+                  text={state.annotateText}
+                  categories={state.annotateCategories}
+                  assignments={state.annotateAssignments}
+                  onTextChange={annotateText => set({ annotateText })}
+                  onCategoriesChange={annotateCategories => set({ annotateCategories })}
+                  onAssignmentsChange={annotateAssignments => set({ annotateAssignments })}
                 />
               )}
             </CardContent>
@@ -1212,6 +1347,164 @@ function ParadigmFields({
             />
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Text annotation fields
+// ---------------------------------------------------------------------------
+
+function AnnotationFields({
+  text,
+  categories,
+  assignments,
+  onTextChange,
+  onCategoriesChange,
+  onAssignmentsChange,
+}: {
+  text: string;
+  categories: AnnotationCategory[];
+  assignments: Record<number, string>;
+  onTextChange: (text: string) => void;
+  onCategoriesChange: (categories: AnnotationCategory[]) => void;
+  onAssignmentsChange: (assignments: Record<number, string>) => void;
+}) {
+  const [selectedCategoryId, setSelectedCategoryId] = useState("");
+  const activeCategoryId = categories.some(category => category.id === selectedCategoryId)
+    ? selectedCategoryId
+    : categories[0]?.id ?? "";
+  const tokens = splitAnnotationText(text);
+
+  const addCategory = () => {
+    const category = {
+      id: globalThis.crypto.randomUUID(),
+      name: `Category ${categories.length + 1}`,
+      color: ["#f59e0b", "#3b82f6", "#10b981", "#ec4899", "#8b5cf6"][categories.length % 5],
+    };
+    onCategoriesChange([...categories, category]);
+    setSelectedCategoryId(category.id);
+  };
+
+  const updateCategory = (id: string, patch: Partial<AnnotationCategory>) => {
+    onCategoriesChange(categories.map(category =>
+      category.id === id ? { ...category, ...patch } : category
+    ));
+  };
+
+  const removeCategory = (id: string) => {
+    if (categories.length <= 1) return;
+    onCategoriesChange(categories.filter(category => category.id !== id));
+    onAssignmentsChange(Object.fromEntries(
+      Object.entries(assignments).filter(([, categoryId]) => categoryId !== id)
+    ));
+  };
+
+  const toggleWord = (wordIndex: number) => {
+    if (!activeCategoryId) return;
+    const next = { ...assignments };
+    if (next[wordIndex] === activeCategoryId) delete next[wordIndex];
+    else next[wordIndex] = activeCategoryId;
+    onAssignmentsChange(next);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-2">
+        <Label>Text to annotate</Label>
+        <textarea
+          value={text}
+          onChange={event => onTextChange(event.target.value)}
+          placeholder="Enter a sentence or passage..."
+          rows={5}
+          className="w-full min-h-28 rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        />
+        <p className="text-xs text-muted-foreground">Words are separated by spaces. Select a category, then click each word that belongs to it.</p>
+      </div>
+
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <Label>Categories</Label>
+            <p className="text-xs text-muted-foreground mt-0.5">Choose a name and color for each label.</p>
+          </div>
+          <Button type="button" variant="outline" size="sm" onClick={addCategory}>
+            <Plus className="mr-2 h-4 w-4" /> Add category
+          </Button>
+        </div>
+        {categories.map(category => (
+          <div key={category.id} className="flex items-center gap-2">
+            <input
+              type="color"
+              value={category.color}
+              onChange={event => updateCategory(category.id, { color: event.target.value })}
+              aria-label={`${category.name} color`}
+              className="h-10 w-10 shrink-0 cursor-pointer rounded border border-input bg-background p-1"
+            />
+            <Input
+              value={category.name}
+              onChange={event => updateCategory(category.id, { name: event.target.value })}
+              placeholder="Category name"
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => removeCategory(category.id)}
+              disabled={categories.length <= 1}
+              aria-label={`Remove ${category.name}`}
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        ))}
+      </div>
+
+      <div className="space-y-3">
+        <div>
+          <Label>Answer key</Label>
+          <p className="text-xs text-muted-foreground mt-0.5">Choose a category below, then mark the words in the passage.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {categories.map(category => (
+            <button
+              key={category.id}
+              type="button"
+              onClick={() => setSelectedCategoryId(category.id)}
+              aria-pressed={activeCategoryId === category.id}
+              className={cn(
+                "rounded-full border px-3 py-1.5 text-sm font-medium transition-colors",
+                activeCategoryId === category.id && "ring-2 ring-offset-2 ring-primary"
+              )}
+              style={{ borderColor: category.color, backgroundColor: `${category.color}18` }}
+            >
+              {category.name || "Unnamed category"}
+            </button>
+          ))}
+        </div>
+        <div className="min-h-24 rounded-lg border border-border bg-secondary/20 p-4 text-base leading-8 whitespace-pre-wrap break-words">
+          {tokens.map((token, index) => {
+            if (token.wordIndex === null) return <span key={`space-${index}`}>{token.text}</span>;
+            const category = categories.find(item => item.id === assignments[token.wordIndex!]);
+            return (
+              <button
+                key={`word-${token.wordIndex}`}
+                type="button"
+                onClick={() => toggleWord(token.wordIndex!)}
+                aria-label={`${token.text}: ${category?.name || "unmarked"}`}
+                title={category?.name || "Unmarked"}
+                className={cn(
+                  "rounded px-1 py-0.5 transition-colors",
+                  category ? "font-semibold" : "cursor-pointer underline decoration-dotted decoration-muted-foreground/50 underline-offset-4 hover:bg-primary/10"
+                )}
+                style={category ? { backgroundColor: `${category.color}30`, boxShadow: `inset 0 -2px ${category.color}` } : undefined}
+              >
+                {token.text}
+              </button>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

@@ -16,4 +16,5 @@ export const QuestionType = {
   connect: 'connect',
   arrange: 'arrange',
   paradigm: 'paradigm',
+  annotate: 'annotate',
 } as const;

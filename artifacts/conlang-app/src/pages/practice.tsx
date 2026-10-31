@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Loader2, ArrowRight, XCircle, CheckCircle2, RotateCcw, Home, Shuffle, Star, Tag, Trophy } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { splitAnnotationText, type AnnotationCategory } from "@/lib/annotation";
 
 // ---------------------------------------------------------------------------
 // Pattern matching helpers
@@ -223,8 +224,22 @@ export default function Practice() {
   }, [cards, currentIndex, finishSession]);
 
   useEffect(() => {
-    if (!feedback) return;
-    const handler = (e: KeyboardEvent) => { if (e.key === "Enter") { e.preventDefault(); handleNext(); } };
+    const handler = (e: KeyboardEvent) => {
+      if (e.key !== "Enter") return;
+      if (feedback) {
+        e.preventDefault();
+        handleNext();
+        return;
+      }
+
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable='true'], button")) return;
+      const action = document.querySelector<HTMLElement>("[data-practice-enter-action]");
+      if (action && !(action as HTMLButtonElement).disabled) {
+        e.preventDefault();
+        action.click();
+      }
+    };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [feedback, handleNext]);
@@ -483,18 +498,6 @@ function ArrangeInput({ answer, distractors, alternatives = [], feedback, onAnsw
     onAnswer(isCorrect, { matchedVia: isCorrect ? "answer" : null, canonical });
   }, [usedIndices, feedback, allTiles, answer, alternatives, onAnswer]);
 
-  const handleCheckRef = useRef(handleCheck);
-  useEffect(() => { handleCheckRef.current = handleCheck; });
-
-  useEffect(() => {
-    if (feedback) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Enter") { e.preventDefault(); handleCheckRef.current(); }
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [feedback]);
-
   const isCorrect = feedback === "correct";
   const isIncorrect = feedback === "incorrect";
 
@@ -604,7 +607,13 @@ function ArrangeInput({ answer, distractors, alternatives = [], feedback, onAnsw
         </div>
 
         {!feedback && (
-          <Button size="lg" className="w-full" onClick={handleCheck} disabled={!usedIndices.length}>
+          <Button
+            size="lg"
+            className="w-full"
+            onClick={handleCheck}
+            disabled={!usedIndices.length}
+            data-practice-enter-action=""
+          >
             Check Answer
           </Button>
         )}
@@ -635,6 +644,9 @@ function ParadigmInput({ title, columns: colHeaders, rows: rawRows, mcOptions, f
 
   const [values, setValues] = useState<string[][]>(() => rows.map(() => Array(numCols).fill("")));
   const [mcSelected, setMcSelected] = useState<(number | null)[][]>(() => rows.map(() => Array(numCols).fill(null)));
+  const [activeCell, setActiveCell] = useState<{ row: number; column: number } | null>(
+    rows.length ? { row: 0, column: 0 } : null
+  );
   const [cellResults, setCellResults] = useState<boolean[][] | null>(null);
 
   if (!rows.length) {
@@ -646,9 +658,22 @@ function ParadigmInput({ title, columns: colHeaders, rows: rawRows, mcOptions, f
     );
   }
 
-  const handleMcSelect = (ri: number, ci: number, optIdx: number) => {
+  const handleMcSelect = (optIdx: number) => {
     if (feedback) return;
-    setMcSelected(prev => prev.map((row, r) => r === ri ? row.map((v, c) => c === ci ? optIdx : v) : row));
+    const target = activeCell ?? rows.flatMap((row, ri) =>
+      row.answers.map((_, ci) => ({ row: ri, column: ci }))
+    ).find(cell => mcSelected[cell.row]?.[cell.column] === null);
+    if (!target) return;
+    setMcSelected(prev => prev.map((row, ri) =>
+      ri === target.row ? row.map((value, ci) => ci === target.column ? optIdx : value) : row
+    ));
+    const nextCell = rows.flatMap((row, ri) =>
+      row.answers.map((_, ci) => ({ row: ri, column: ci }))
+    ).find(cell =>
+      (cell.row !== target.row || cell.column !== target.column) &&
+      mcSelected[cell.row]?.[cell.column] === null
+    );
+    setActiveCell(nextCell ?? null);
   };
 
   const handleSubmit = (e?: React.FormEvent) => {
@@ -670,14 +695,14 @@ function ParadigmInput({ title, columns: colHeaders, rows: rawRows, mcOptions, f
   };
 
   const canSubmit = isMcMode
-    ? mcSelected.every(row => row.every(v => v !== null))
+    ? mcSelected.every((row, ri) => row.every((v, ci) => ci >= rows[ri].answers.length || v !== null))
     : values.some(row => row.some(v => v.trim()));
 
   const showHeaders = colHeaders && colHeaders.some(h => h.trim());
 
   const tableEl = (
-    <div className="rounded-xl border border-border overflow-hidden">
-      <table className="w-full text-sm">
+    <div className="rounded-xl border border-border overflow-x-auto">
+      <table className="w-full min-w-[26rem] text-sm">
         {showHeaders && (
           <thead>
             <tr className="bg-secondary/40 border-b border-border">
@@ -719,26 +744,23 @@ function ParadigmInput({ title, columns: colHeaders, rows: rawRows, mcOptions, f
                           )}
                         </div>
                       ) : isMcMode ? (
-                        <div className="flex flex-wrap gap-1.5 py-1">
-                          {mcOptions!.map((opt, oi) => {
-                            const isSel = mcSelected[ri]?.[ci] === oi;
-                            return (
-                              <button
-                                key={oi}
-                                type="button"
-                                onClick={() => handleMcSelect(ri, ci, oi)}
-                                className={cn(
-                                  "px-2.5 py-1 rounded-md border text-xs font-medium transition-colors duration-150 cursor-pointer",
-                                  isSel
-                                    ? "border-primary bg-primary/10 text-primary"
-                                    : "border-border bg-card hover:border-primary/50 hover:bg-primary/5"
-                                )}
-                              >
-                                {opt}
-                              </button>
-                            );
-                          })}
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setActiveCell({ row: ri, column: ci })}
+                          aria-label={`Choose answer for ${row.label}, column ${ci + 1}`}
+                          aria-pressed={activeCell?.row === ri && activeCell.column === ci}
+                          className={cn(
+                            "min-h-9 min-w-24 rounded-md border px-3 py-1 text-left text-sm transition-colors",
+                            activeCell?.row === ri && activeCell.column === ci
+                              ? "border-primary bg-primary/10 text-primary"
+                              : "border-border bg-card hover:border-primary/50",
+                            mcSelected[ri]?.[ci] === null && "text-muted-foreground"
+                          )}
+                        >
+                          {mcSelected[ri]?.[ci] !== null && mcSelected[ri]?.[ci] !== undefined
+                            ? mcOptions![mcSelected[ri]![ci]!]
+                            : "Select"}
+                        </button>
                       ) : (
                         <input
                           autoFocus={ri === 0 && ci === 0}
@@ -767,7 +789,40 @@ function ParadigmInput({ title, columns: colHeaders, rows: rawRows, mcOptions, f
         {title && <p className="text-sm font-medium text-center text-muted-foreground">{title}</p>}
         {tableEl}
         {!feedback && (
-          <Button size="lg" className="w-full" onClick={() => handleSubmit()} disabled={!canSubmit}>
+          <div className="space-y-2 rounded-xl border border-border bg-secondary/20 p-3">
+            <p className="text-xs font-medium text-muted-foreground">
+              {activeCell
+                ? `Options for ${rows[activeCell.row]?.label ?? "selected cell"}`
+                : "Select a cell to change its answer"}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {mcOptions!.map((option, optionIndex) => (
+                <button
+                  key={`${option}-${optionIndex}`}
+                  type="button"
+                  onClick={() => handleMcSelect(optionIndex)}
+                  disabled={!activeCell}
+                  data-practice-enter-action={optionIndex === 0 && !canSubmit ? "" : undefined}
+                  className={cn(
+                    "rounded-lg border-2 border-border bg-card px-3 py-2 text-sm font-medium transition-colors",
+                    activeCell && "cursor-pointer hover:border-primary hover:bg-primary/5",
+                    !activeCell && "cursor-not-allowed opacity-50"
+                  )}
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {!feedback && (
+          <Button
+            size="lg"
+            className="w-full"
+            onClick={() => handleSubmit()}
+            disabled={!canSubmit}
+            data-practice-enter-action=""
+          >
             Check All
           </Button>
         )}
@@ -780,8 +835,144 @@ function ParadigmInput({ title, columns: colHeaders, rows: rawRows, mcOptions, f
       {title && <p className="text-sm font-medium text-center text-muted-foreground">{title}</p>}
       {tableEl}
       {!feedback && (
-        <Button type="submit" size="lg" className="w-full" disabled={!canSubmit}>
+        <Button type="submit" size="lg" className="w-full" disabled={!canSubmit} data-practice-enter-action="">
           Check All
+        </Button>
+      )}
+    </form>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Text annotation
+// ---------------------------------------------------------------------------
+
+function AnnotateInput({
+  text,
+  categories,
+  annotations,
+  feedback,
+  onAnswer,
+}: {
+  text: string;
+  categories: AnnotationCategory[];
+  annotations: { tokenIndex: number; categoryId: string }[];
+  feedback: "correct" | "incorrect" | null;
+  onAnswer: (correct: boolean, meta?: { matchedVia: "answer" | "variant" | null; canonical: string }) => void;
+}) {
+  const [assignments, setAssignments] = useState<Record<number, string>>({});
+  const [selectedCategoryId, setSelectedCategoryId] = useState(categories[0]?.id ?? "");
+  const tokens = splitAnnotationText(text);
+  const words = tokens.filter(token => token.wordIndex !== null);
+  const expected = Object.fromEntries(annotations.map(item => [item.tokenIndex, item.categoryId]));
+  const activeCategoryId = categories.some(category => category.id === selectedCategoryId)
+    ? selectedCategoryId
+    : categories[0]?.id ?? "";
+  const canSubmit = Object.keys(assignments).length > 0;
+
+  if (!categories.length || !annotations.length || !words.length) {
+    return (
+      <div className="mt-8 space-y-3 text-center text-muted-foreground">
+        <p>This annotation question is missing its answer key.</p>
+        <Button
+          variant="outline"
+          onClick={() => onAnswer(true, { matchedVia: "answer", canonical: "" })}
+          data-practice-enter-action=""
+        >
+          Skip
+        </Button>
+      </div>
+    );
+  }
+
+  const handleWordClick = (wordIndex: number) => {
+    if (feedback || !activeCategoryId) return;
+    setAssignments(previous => {
+      const next = { ...previous };
+      if (next[wordIndex] === activeCategoryId) delete next[wordIndex];
+      else next[wordIndex] = activeCategoryId;
+      return next;
+    });
+  };
+
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (feedback || !canSubmit) return;
+    const isCorrect = words.every(({ wordIndex }) => {
+      const index = wordIndex!;
+      return (assignments[index] ?? "") === (expected[index] ?? "");
+    });
+    const canonical = annotations
+      .map(annotation => {
+        const word = words.find(token => token.wordIndex === annotation.tokenIndex)?.text ?? "";
+        const category = categories.find(item => item.id === annotation.categoryId)?.name ?? "category";
+        return `${word}: ${category}`;
+      })
+      .join(", ");
+    onAnswer(isCorrect, { matchedVia: isCorrect ? "answer" : null, canonical });
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="mt-6 w-full max-w-2xl mx-auto space-y-5">
+      <div className="flex flex-wrap justify-center gap-2">
+        {categories.map(category => (
+          <button
+            key={category.id}
+            type="button"
+            onClick={() => setSelectedCategoryId(category.id)}
+            aria-pressed={activeCategoryId === category.id}
+            className={cn(
+              "rounded-full border-2 px-3 py-1.5 text-sm font-medium transition-shadow",
+              activeCategoryId === category.id && "ring-2 ring-offset-2 ring-primary"
+            )}
+            style={{ borderColor: category.color, backgroundColor: `${category.color}18` }}
+          >
+            {category.name}
+          </button>
+        ))}
+      </div>
+      <p className="text-center text-sm text-muted-foreground">
+        Select a category, then tap the words that belong to it.
+      </p>
+      <div className="rounded-xl border border-border bg-card p-4 text-lg leading-10 whitespace-pre-wrap break-words">
+        {tokens.map((token, tokenPartIndex) => {
+          if (token.wordIndex === null) return <span key={`space-${tokenPartIndex}`}>{token.text}</span>;
+          const wordIndex = token.wordIndex;
+          const displayedCategoryId = feedback ? expected[wordIndex] : assignments[wordIndex];
+          const category = categories.find(item => item.id === displayedCategoryId);
+          const isWrong = feedback && (assignments[wordIndex] ?? "") !== (expected[wordIndex] ?? "");
+          return (
+            <button
+              key={`word-${wordIndex}`}
+              type="button"
+              onClick={() => handleWordClick(wordIndex)}
+              disabled={!!feedback}
+              aria-label={`${token.text}: ${category?.name ?? "unmarked"}`}
+              title={category?.name ?? "Unmarked"}
+              className={cn(
+                "rounded px-1 py-0.5 transition-colors",
+                !feedback && "cursor-pointer underline decoration-dotted decoration-muted-foreground/50 underline-offset-4 hover:bg-primary/10",
+                isWrong && "ring-2 ring-destructive"
+              )}
+              style={category ? {
+                backgroundColor: `${category.color}30`,
+                boxShadow: `inset 0 -2px ${category.color}`,
+              } : undefined}
+            >
+              {token.text}
+            </button>
+          );
+        })}
+      </div>
+      {!feedback && (
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full"
+          disabled={!canSubmit}
+          data-practice-enter-action=""
+        >
+          Check annotations
         </Button>
       )}
     </form>
@@ -859,6 +1050,14 @@ function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
         <h2 className="text-2xl sm:text-3xl font-serif font-medium text-foreground text-center leading-relaxed">
           {displayPrompt}
         </h2>
+      )}
+      {typeof content.imageUrl === "string" && content.imageUrl.trim() && (
+        <img
+          src={content.imageUrl}
+          alt={(content.imageAlt as string | undefined) || "Question image"}
+          referrerPolicy="no-referrer"
+          className="mx-auto max-h-72 max-w-full rounded-xl border border-border object-contain"
+        />
       )}
 
       {question.type === "multiple_choice" && (
@@ -942,6 +1141,16 @@ function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
           onAnswer={onAnswer}
         />
       )}
+
+      {question.type === "annotate" && (
+        <AnnotateInput
+          text={(content.text as string) ?? ""}
+          categories={(content.categories as AnnotationCategory[] | undefined) ?? []}
+          annotations={(content.annotations as { tokenIndex: number; categoryId: string }[] | undefined) ?? []}
+          feedback={feedback}
+          onAnswer={onAnswer}
+        />
+      )}
     </div>
   );
 }
@@ -973,7 +1182,14 @@ function MultipleChoiceInput({ options, correctIndex, selectedOption, feedback, 
           btnClass = cn(btnClass, "hover:border-primary/50");
         }
         return (
-          <Button key={i} variant="outline" className={btnClass} onClick={() => onSelect(i)} disabled={feedback !== null}>
+          <Button
+            key={i}
+            variant="outline"
+            className={btnClass}
+            onClick={() => onSelect(i)}
+            disabled={feedback !== null}
+            data-practice-enter-action={i === 0 && !feedback ? "" : undefined}
+          >
             {opt}
           </Button>
         );
@@ -1076,7 +1292,14 @@ function ClozeInput({
               btnClass = cn(btnClass, "hover:border-primary/50");
             }
             return (
-              <Button key={i} variant="outline" className={btnClass} onClick={() => handleMcSelect(i)} disabled={!!feedback}>
+              <Button
+                key={i}
+                variant="outline"
+                className={btnClass}
+                onClick={() => handleMcSelect(i)}
+                disabled={!!feedback}
+                data-practice-enter-action={i === 0 && !feedback ? "" : undefined}
+              >
                 {opt}
               </Button>
             );
@@ -1092,7 +1315,7 @@ function ClozeInput({
       {translation && (
         <p className="text-base text-muted-foreground italic">"{translation}"</p>
       )}
-      {!feedback && <Button type="submit" size="lg" disabled={!inputValue.trim()}>Check Answer</Button>}
+        {!feedback && <Button type="submit" size="lg" disabled={!inputValue.trim()} data-practice-enter-action="">Check Answer</Button>}
     </form>
   );
 }
@@ -1131,7 +1354,7 @@ function TypeAnswerInput({ stimulus, inputValue, feedback, onChange, onSubmit }:
         )}
       />
       {!feedback && (
-        <Button type="submit" size="lg" className="w-full" disabled={!inputValue.trim()}>Check Answer</Button>
+        <Button type="submit" size="lg" className="w-full" disabled={!inputValue.trim()} data-practice-enter-action="">Check Answer</Button>
       )}
     </form>
   );
@@ -1154,6 +1377,8 @@ function ConnectInput({ pairs, feedback, onAnswer }: {
   const [selectedLeft, setSelectedLeft] = useState<number | null>(null);
   const [matched, setMatched] = useState<Map<number, number>>(new Map());
   const [wrongPair, setWrongPair] = useState<[number, number] | null>(null);
+  const leftButtonRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const rightButtonRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   if (safePairs.length === 0) {
     return (
@@ -1170,7 +1395,14 @@ function ConnectInput({ pairs, feedback, onAnswer }: {
 
   const handleLeftClick = (i: number) => {
     if (feedback || matched.has(i)) return;
-    setSelectedLeft(prev => prev === i ? null : i);
+    if (selectedLeft === i) {
+      setSelectedLeft(null);
+      return;
+    }
+    setSelectedLeft(i);
+    const usedRight = new Set(matched.values());
+    const nextRight = shuffledRight.findIndex((_, index) => !usedRight.has(index));
+    if (nextRight >= 0) requestAnimationFrame(() => rightButtonRefs.current[nextRight]?.focus());
   };
 
   const handleRightClick = (rightItem: string) => {
@@ -1185,10 +1417,18 @@ function ConnectInput({ pairs, feedback, onAnswer }: {
       setSelectedLeft(null);
       if (newMatched.size === safePairs.length) {
         setTimeout(() => onAnswer(true, { matchedVia: "answer", canonical: "" }), 300);
+      } else {
+        const nextLeft = safePairs.findIndex((_, index) => !newMatched.has(index));
+        if (nextLeft >= 0) requestAnimationFrame(() => leftButtonRefs.current[nextLeft]?.focus());
       }
     } else {
       setWrongPair([selectedLeft, rightIdx]);
-      setTimeout(() => { setWrongPair(null); setSelectedLeft(null); }, 600);
+      const previousLeft = selectedLeft;
+      setTimeout(() => {
+        setWrongPair(null);
+        setSelectedLeft(null);
+        leftButtonRefs.current[previousLeft]?.focus();
+      }, 600);
     }
   };
 
@@ -1204,8 +1444,10 @@ function ConnectInput({ pairs, feedback, onAnswer }: {
           return (
             <button
               key={i}
+              ref={element => { leftButtonRefs.current[i] = element; }}
               onClick={() => handleLeftClick(i)}
               disabled={!!feedback || isMatched}
+              data-practice-enter-action={!selectedLeft && !isMatched && i === safePairs.findIndex((_, index) => !matched.has(index)) ? "" : undefined}
               className={cn(
                 "w-full py-3 px-4 rounded-lg border-2 text-left font-medium transition-all duration-150 text-sm cursor-pointer",
                 isMatched && "border-emerald-500 bg-emerald-50 text-emerald-800 opacity-70 cursor-default",
@@ -1226,6 +1468,7 @@ function ConnectInput({ pairs, feedback, onAnswer }: {
           return (
             <button
               key={i}
+              ref={element => { rightButtonRefs.current[i] = element; }}
               onClick={() => handleRightClick(rightItem)}
               disabled={!!feedback || isMatched || selectedLeft === null}
               className={cn(

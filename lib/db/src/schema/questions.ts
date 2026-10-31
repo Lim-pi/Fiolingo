@@ -6,7 +6,7 @@ import { languagesTable } from "./languages";
 export const questionsTable = pgTable("questions", {
   id: serial("id").primaryKey(),
   languageId: integer("language_id").references(() => languagesTable.id, { onDelete: "set null" }),
-  type: text("type").notNull(), // multiple_choice | cloze | type_answer | connect
+  type: text("type").notNull(), // multiple_choice | cloze | type_answer | connect | arrange | paradigm | annotate
   prompt: text("prompt").notNull(),
   content: jsonb("content").notNull(),
   tags: text("tags").array().notNull().default([]),
