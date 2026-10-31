@@ -41,6 +41,7 @@ export const QuestionType = {
   connect: 'connect',
   arrange: 'arrange',
   paradigm: 'paradigm',
+  annotate: 'annotate',
 } as const;
 
 /**
@@ -87,6 +88,7 @@ export const QuestionInputType = {
   connect: 'connect',
   arrange: 'arrange',
   paradigm: 'paradigm',
+  annotate: 'annotate',
 } as const;
 
 export type QuestionInputContent = { [key: string]: unknown };
@@ -193,6 +195,7 @@ export const ListQuestionsType = {
   connect: 'connect',
   arrange: 'arrange',
   paradigm: 'paradigm',
+  annotate: 'annotate',
 } as const;
 
 export type GetDueCardsParams = {

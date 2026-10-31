@@ -134,7 +134,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [multiple_choice, cloze, type_answer, connect, arrange, paradigm]
+            enum: [multiple_choice, cloze, type_answer, connect, arrange, paradigm, annotate]
         - name: tag
           in: query
           schema:
@@ -420,7 +420,7 @@ components:
           type: ["integer", "null"]
         type:
           type: string
-          enum: [multiple_choice, cloze, type_answer, connect, arrange, paradigm]
+          enum: [multiple_choice, cloze, type_answer, connect, arrange, paradigm, annotate]
         prompt:
           type: string
           description: The question prompt shown to the user
@@ -447,7 +447,7 @@ components:
       properties:
         type:
           type: string
-          enum: [multiple_choice, cloze, type_answer, connect, arrange, paradigm]
+          enum: [multiple_choice, cloze, type_answer, connect, arrange, paradigm, annotate]
         prompt:
           type: string
           minLength: 1
