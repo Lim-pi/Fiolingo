@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Home, List, Play, BookOpen, Globe, Menu, X, LogIn, LogOut } from "lucide-react";
+import { Home, List, Play, BookOpen, Globe, Menu, X, LogIn, LogOut, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { useAuth } from "@workspace/replit-auth-web";
@@ -52,6 +52,20 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </div>
         <NavLinks />
         <div className="mt-auto border-t border-border p-4">
+          <Link href="/account">
+            <div
+              onClick={() => setMobileOpen(false)}
+              className={cn(
+                "mb-2 flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
+                location === "/account"
+                  ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                  : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
+              )}
+            >
+              <UserRound className="h-4 w-4" />
+              Account
+            </div>
+          </Link>
           {isLoading ? (
             <p className="px-3 py-2 text-xs text-muted-foreground">Checking sign-in…</p>
           ) : (
@@ -93,6 +107,22 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </button>
         </div>
         <NavLinks />
+        <div className="mt-auto border-t border-border p-4">
+          <Link href="/account">
+            <div
+              onClick={() => setMobileOpen(false)}
+              className={cn(
+                "flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
+                location === "/account"
+                  ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                  : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
+              )}
+            >
+              <UserRound className="h-4 w-4" />
+              Account
+            </div>
+          </Link>
+        </div>
       </aside>
 
       <main className="flex-1 overflow-auto min-w-0">
