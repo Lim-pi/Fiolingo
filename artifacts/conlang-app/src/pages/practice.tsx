@@ -1042,6 +1042,13 @@ function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
 
   const content = question.content;
+  const storedImagePath = typeof content.imagePath === "string" ? content.imagePath : "";
+  const appBase = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
+  const imageSrc = storedImagePath
+    ? `${appBase}/api/storage${storedImagePath}`
+    : typeof content.imageUrl === "string"
+    ? content.imageUrl.trim()
+    : "";
 
   // Shuffle MC options once per mount (parent keys by question.id so this is per-question)
   const [shuffledMc] = useState<{ options: string[]; correctIndex: number }>(() => {
@@ -1064,6 +1071,21 @@ function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
       }
     }
     return { options: [], correctIndex: 0 };
+  });
+
+  const [shuffledParadigmOptions] = useState<string[] | undefined>(() => {
+    if (question.type !== "paradigm") return undefined;
+    if (Array.isArray(content.mcOptions) && (content.mcOptions as string[]).length >= 2) {
+      return fisherYates([...(content.mcOptions as string[])]);
+    }
+    if (content.mcMode) {
+      const rawRows = (content.rows as { answers?: string[]; answer?: string }[]) ?? [];
+      const correct = [...new Set(rawRows.flatMap(row => row.answers ?? (row.answer ? [row.answer] : [])))];
+      const distractors = (content.mcDistractors as string[] | undefined) ?? [];
+      const options = [...correct, ...distractors.filter(option => !correct.includes(option))];
+      return options.length >= 2 ? fisherYates(options) : undefined;
+    }
+    return undefined;
   });
 
   let displayPrompt = question.prompt;
@@ -1100,9 +1122,9 @@ function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
           {displayPrompt}
         </h2>
       )}
-      {typeof content.imageUrl === "string" && content.imageUrl.trim() && (
+      {imageSrc && (
         <img
-          src={content.imageUrl}
+          src={imageSrc}
           alt={(content.imageAlt as string | undefined) || "Question image"}
           referrerPolicy="no-referrer"
           className="mx-auto max-h-72 max-w-full rounded-xl border border-border object-contain"
@@ -1172,20 +1194,7 @@ function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
           title={content.title as string | undefined}
           columns={content.columns as string[] | undefined}
           rows={(content.rows as { label: string; answer?: string; answers?: string[] }[] | undefined) ?? []}
-          mcOptions={(() => {
-            // Prefer an explicit mcOptions array on the content
-            if (Array.isArray(content.mcOptions) && (content.mcOptions as string[]).length >= 2) {
-              return content.mcOptions as string[];
-            }
-            // Build mcOptions from correct answers + distractors when mcMode is enabled
-            if (content.mcMode) {
-              const rawRows = (content.rows as { answers?: string[]; answer?: string }[]) ?? [];
-              const correct = [...new Set(rawRows.flatMap(r => r.answers ?? (r.answer ? [r.answer] : [])))];
-              const distractors = (content.mcDistractors as string[] | undefined) ?? [];
-              return fisherYates([...correct, ...distractors.filter(d => !correct.includes(d))]);
-            }
-            return undefined;
-          })()}
+          mcOptions={shuffledParadigmOptions}
           feedback={feedback}
           onAnswer={onAnswer}
         />

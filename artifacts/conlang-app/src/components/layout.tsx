@@ -1,11 +1,15 @@
 import { Link, useLocation } from "wouter";
-import { Home, List, Play, BookOpen, Globe, Menu, X } from "lucide-react";
+import { Home, List, Play, BookOpen, Globe, Menu, X, LogIn, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
+import { useAuth } from "@workspace/replit-auth-web";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { user, isLoading, isAuthenticated, login, logout } = useAuth();
+  const returnTo = `${window.location.pathname}${window.location.search}`;
+  const handleAuthAction = () => isAuthenticated ? logout() : login(returnTo);
 
   const navItems = [
     { href: "/", label: "Dashboard", icon: Home },
@@ -45,6 +49,20 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <div className="p-6 flex items-center gap-3 text-sidebar-foreground">
           <BookOpen className="h-6 w-6 text-primary" />
           <span className="font-serif font-bold text-xl tracking-tight">Lexicon</span>
+        </div>
+        <div className="px-4 pb-3">
+          {isLoading ? (
+            <p className="px-3 py-2 text-xs text-muted-foreground">Checking sign-in…</p>
+          ) : (
+            <button
+              type="button"
+              onClick={handleAuthAction}
+              className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
+            >
+              {isAuthenticated ? <LogOut className="h-4 w-4" /> : <LogIn className="h-4 w-4" />}
+              <span>{isAuthenticated ? (user?.firstName || "Sign out") : "Sign in"}</span>
+            </button>
+          )}
         </div>
         <NavLinks />
       </aside>
@@ -91,6 +109,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <BookOpen className="h-5 w-5 text-primary" />
             <span className="font-serif font-bold text-lg tracking-tight">Lexicon</span>
           </div>
+          {!isLoading && (
+            <button
+              type="button"
+              onClick={handleAuthAction}
+              aria-label={isAuthenticated ? "Sign out" : "Sign in"}
+              className="ml-auto flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
+            >
+              {isAuthenticated ? <LogOut className="h-4 w-4" /> : <LogIn className="h-4 w-4" />}
+              <span>{isAuthenticated ? "Sign out" : "Sign in"}</span>
+            </button>
+          )}
         </div>
         <div className="max-w-5xl mx-auto p-4 md:p-8">
           {children}

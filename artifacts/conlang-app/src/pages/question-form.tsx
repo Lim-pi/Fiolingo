@@ -13,13 +13,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Plus, X, Loader2, CheckSquare, Minus } from "lucide-react";
+import { ArrowLeft, Plus, X, Loader2, CheckSquare, Minus, Upload } from "lucide-react";
 import { getListQuestionsQueryKey, getGetDueCardsQueryKey } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
 import { splitAnnotationText, type AnnotationCategory } from "@/lib/annotation";
+import { useAuth } from "@workspace/replit-auth-web";
 
 // ---------------------------------------------------------------------------
 // Auto-prompt generation
@@ -82,6 +83,7 @@ interface FormState {
   pairs: { left: string; right: string }[];
   // optional image shown during practice
   imageUrl: string;
+  imagePath: string;
   imageAlt: string;
   // annotate
   annotateText: string;
@@ -117,6 +119,7 @@ function defaultState(): FormState {
     paradigmMcDistractors: "",
     pairs: [{ left: "", right: "" }, { left: "", right: "" }],
     imageUrl: "",
+    imagePath: "",
     imageAlt: "",
     annotateText: "",
     annotateCategories: [
@@ -174,6 +177,7 @@ function stateFromQuestion(q: Question): FormState {
     paradigmMcDistractors: Array.isArray(c.mcDistractors) ? (c.mcDistractors as string[]).join(", ") : "",
     pairs: rawPairs.length > 0 ? rawPairs : [{ left: "", right: "" }, { left: "", right: "" }],
     imageUrl: typeof c.imageUrl === "string" ? c.imageUrl : "",
+    imagePath: typeof c.imagePath === "string" ? c.imagePath : "",
     imageAlt: typeof c.imageAlt === "string" ? c.imageAlt : "",
     annotateText: typeof c.text === "string" ? c.text : "",
     annotateCategories: rawCategories,
@@ -247,6 +251,10 @@ function QuestionForm({
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { isAuthenticated, isLoading: authLoading, login } = useAuth();
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const draftKey = `lexicon-question-draft:${initialLanguageId ?? "none"}`;
 
   const { data: languages } = useListLanguages();
 
@@ -255,11 +263,31 @@ function QuestionForm({
       return stateFromQuestion(initialQuestion);
     }
     const def = defaultState();
+    if (!isEditing) {
+      try {
+        const savedDraft = sessionStorage.getItem(draftKey);
+        if (savedDraft) {
+          sessionStorage.removeItem(draftKey);
+          return { ...def, ...(JSON.parse(savedDraft) as Partial<FormState>) };
+        }
+      } catch {
+        // Ignore unavailable or invalid browser storage and start with a clean form.
+      }
+    }
     if (initialLanguageId) {
       def.languageId = initialLanguageId;
     }
     return def;
   });
+
+  useEffect(() => {
+    if (isEditing) return;
+    try {
+      sessionStorage.setItem(draftKey, JSON.stringify(state));
+    } catch {
+      // The form remains usable if browser storage is unavailable.
+    }
+  }, [draftKey, isEditing, state]);
 
   const set = (patch: Partial<FormState>) => setState(prev => ({ ...prev, ...patch }));
 
@@ -271,6 +299,81 @@ function QuestionForm({
   const effectivePrompt = state.promptOverridden
     ? state.prompt
     : (autoPrompt || state.prompt);
+
+  const preserveDraftAndSignIn = () => {
+    try {
+      sessionStorage.setItem(draftKey, JSON.stringify(state));
+    } catch {
+      // Continue to sign-in even when the browser blocks session storage.
+    }
+    login(`${window.location.pathname}${window.location.search}`);
+  };
+
+  const clearDraft = () => {
+    try {
+      sessionStorage.removeItem(draftKey);
+    } catch {
+      // Ignore unavailable browser storage after a successful save.
+    }
+  };
+
+  const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    const allowedTypes = new Set(["image/avif", "image/gif", "image/jpeg", "image/png", "image/webp"]);
+    if (!allowedTypes.has(file.type.toLowerCase()) || file.size <= 0 || file.size > 10 * 1024 * 1024) {
+      toast({
+        title: "Choose a supported image under 10 MiB",
+        description: "Use AVIF, GIF, JPEG, PNG, or WebP.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsUploadingImage(true);
+    try {
+      const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
+      const request = await fetch(`${base}/api/storage/uploads/request-url`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }),
+      });
+      if (!request.ok) {
+        throw new Error(request.status === 401 ? "Sign-in expired. Please sign in and try again." : "Could not prepare the upload.");
+      }
+
+      const { uploadURL, objectPath } = await request.json() as { uploadURL: string; objectPath: string };
+      const uploaded = await fetch(uploadURL, {
+        method: "PUT",
+        headers: { "Content-Type": file.type },
+        body: file,
+      });
+      if (!uploaded.ok) throw new Error("The image could not be uploaded.");
+
+      const finalized = await fetch(`${base}/api/storage/uploads/finalize`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ objectPath }),
+      });
+      if (!finalized.ok) throw new Error("The upload could not be finalized.");
+
+      const result = await finalized.json() as { imagePath: string };
+      set({ imagePath: result.imagePath, imageUrl: "" });
+      toast({ title: "Image uploaded" });
+    } catch (error) {
+      toast({
+        title: "Image upload failed",
+        description: error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsUploadingImage(false);
+    }
+  };
 
   const handleTypeChange = (newType: string) => {
     set({ type: newType, promptOverridden: false, prompt: "" });
@@ -433,7 +536,13 @@ function QuestionForm({
       };
     }
 
-    if (state.imageUrl.trim()) {
+    if (state.imagePath.trim()) {
+      content = {
+        ...content,
+        imagePath: state.imagePath.trim(),
+        ...(state.imageAlt.trim() ? { imageAlt: state.imageAlt.trim() } : {}),
+      };
+    } else if (state.imageUrl.trim()) {
       let imageUrl: URL;
       try {
         imageUrl = new URL(state.imageUrl.trim());
@@ -471,6 +580,7 @@ function QuestionForm({
     if (isEditing && questionId) {
       updateQuestion.mutate({ id: questionId, data }, {
         onSuccess: () => {
+          clearDraft();
           // Bust the stale cached copy so re-opening edit shows fresh data
           queryClient.invalidateQueries({ queryKey: getGetQuestionQueryKey(questionId) });
           queryClient.invalidateQueries({ queryKey: getListQuestionsQueryKey() });
@@ -485,6 +595,7 @@ function QuestionForm({
     } else {
       createQuestion.mutate({ data }, {
         onSuccess: () => {
+          clearDraft();
           queryClient.invalidateQueries({ queryKey: getListQuestionsQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetDueCardsQueryKey() });
           toast({ title: "Question created" });
@@ -499,6 +610,10 @@ function QuestionForm({
 
   const isSubmitting = createQuestion.isPending || updateQuestion.isPending;
   const showSource = state.type !== "cloze" && state.type !== "annotate";
+  const appBase = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
+  const imagePreviewSrc = state.imagePath
+    ? `${appBase}/api/storage${state.imagePath}`
+    : state.imageUrl;
 
   return (
     <Layout>
@@ -641,18 +756,59 @@ function QuestionForm({
 
               <div className="grid gap-3 border-t border-border pt-5">
                 <div>
-                  <Label htmlFor="imageUrl">Question image URL <span className="text-muted-foreground font-normal">(optional)</span></Label>
+                  <Label htmlFor="imageUrl">Question image <span className="text-muted-foreground font-normal">(optional)</span></Label>
                   <Input
                     id="imageUrl"
                     type="url"
                     value={state.imageUrl}
-                    onChange={e => set({ imageUrl: e.target.value, ...(e.target.value.trim() ? {} : { imageAlt: "" }) })}
+                    onChange={e => set({
+                      imageUrl: e.target.value,
+                      ...(e.target.value.trim() ? { imagePath: "" } : {}),
+                    })}
                     placeholder="https://example.com/image.jpg"
                     className="mt-2"
                   />
-                  <p className="text-xs text-muted-foreground mt-1">Use a public image URL. It will appear above the question during practice.</p>
+                  <p className="text-xs text-muted-foreground mt-1">Paste a public image URL, or upload an image from your device.</p>
                 </div>
-                {state.imageUrl.trim() && (
+                <div className="flex flex-wrap items-center gap-3">
+                  <input
+                    ref={imageInputRef}
+                    type="file"
+                    accept="image/avif,image/gif,image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    onChange={handleImageUpload}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={isAuthenticated ? () => imageInputRef.current?.click() : preserveDraftAndSignIn}
+                    disabled={authLoading || isUploadingImage}
+                  >
+                    {isUploadingImage || authLoading
+                      ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      : <Upload className="mr-2 h-4 w-4" />}
+                    {authLoading
+                      ? "Checking sign-in…"
+                      : isUploadingImage
+                      ? "Uploading…"
+                      : isAuthenticated
+                      ? "Upload from device"
+                      : "Sign in to upload"}
+                  </Button>
+                  {state.imagePath && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => set({ imagePath: "", imageAlt: "" })}
+                    >
+                      Remove uploaded image
+                    </Button>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Uploaded images are public to anyone who can view the question. Maximum file size: 10 MiB.
+                </p>
+                {imagePreviewSrc && (
                   <>
                     <div className="grid gap-2">
                       <Label htmlFor="imageAlt">Image description <span className="text-muted-foreground font-normal">(optional)</span></Label>
@@ -664,7 +820,7 @@ function QuestionForm({
                       />
                     </div>
                     <img
-                      src={state.imageUrl}
+                      src={imagePreviewSrc}
                       alt={state.imageAlt || "Question image preview"}
                       referrerPolicy="no-referrer"
                       className="max-h-48 max-w-full rounded-lg border border-border object-contain"

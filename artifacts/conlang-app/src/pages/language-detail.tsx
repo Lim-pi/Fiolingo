@@ -24,6 +24,7 @@ import {
   Play,
   MessageSquare,
   Download,
+  Share2,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -81,18 +82,57 @@ export default function LanguageDetailPage() {
   const deleteQuestion = useDeleteQuestion();
   const toggleStar = useToggleStar();
 
-  const handleExport = async () => {
+  const getExportFile = async () => {
     const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
     const res = await fetch(`${base}/api/languages/${languageId}/export`);
-    if (!res.ok) { toast({ title: "Export failed", variant: "destructive" }); return; }
+    if (!res.ok) throw new Error("Could not export this language.");
     const data = await res.json();
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
+    const filename = `${(language?.name ?? "language").replace(/\s+/g, "-").toLowerCase()}.json`;
+    return new File([JSON.stringify(data, null, 2)], filename, { type: "application/json" });
+  };
+
+  const downloadExportFile = (file: File) => {
+    const url = URL.createObjectURL(file);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${(language?.name ?? "language").replace(/\s+/g, "-").toLowerCase()}.json`;
+    a.download = file.name;
     a.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const handleExport = async () => {
+    try {
+      downloadExportFile(await getExportFile());
+    } catch {
+      toast({ title: "Export failed", variant: "destructive" });
+    }
+  };
+
+  const handleShare = async () => {
+    try {
+      const file = await getExportFile();
+      const shareNavigator = navigator as Navigator & {
+        canShare?: (data: ShareData) => boolean;
+        share?: (data: ShareData) => Promise<void>;
+      };
+      const shareData: ShareData = {
+        title: language?.name ?? "Language export",
+        text: "Import this language into Lexicon. Uploaded images remain hosted in this app.",
+        files: [file],
+      };
+      if (shareNavigator.share && shareNavigator.canShare?.({ files: [file] })) {
+        await shareNavigator.share(shareData);
+      } else {
+        downloadExportFile(file);
+        toast({
+          title: "Share sheet unavailable",
+          description: "The importable language file was downloaded instead.",
+        });
+      }
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
+      toast({ title: "Could not share this language", variant: "destructive" });
+    }
   };
 
   const handleDelete = (id: number) => {
@@ -189,6 +229,10 @@ export default function LanguageDetailPage() {
                 <Button size="lg" variant="outline" className="w-full sm:w-auto bg-background" onClick={handleExport}>
                   <Download className="mr-2 h-5 w-5" />
                   Export
+                </Button>
+                <Button size="lg" variant="outline" className="w-full sm:w-auto bg-background" onClick={handleShare}>
+                  <Share2 className="mr-2 h-5 w-5" />
+                  Share
                 </Button>
               </div>
             </div>
