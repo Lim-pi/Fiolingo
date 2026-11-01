@@ -1474,7 +1474,7 @@ function AnnotationFields({
               onClick={() => setSelectedCategoryId(category.id)}
               aria-pressed={activeCategoryId === category.id}
               className={cn(
-                "rounded-full border px-3 py-1.5 text-sm font-medium transition-colors",
+                "cursor-pointer rounded-full border px-3 py-1.5 text-sm font-medium transition-colors",
                 activeCategoryId === category.id && "ring-2 ring-offset-2 ring-primary"
               )}
               style={{ borderColor: category.color, backgroundColor: `${category.color}18` }}
@@ -1495,8 +1495,8 @@ function AnnotationFields({
                 aria-label={`${token.text}: ${category?.name || "unmarked"}`}
                 title={category?.name || "Unmarked"}
                 className={cn(
-                  "rounded px-1 py-0.5 transition-colors",
-                  category ? "font-semibold" : "cursor-pointer underline decoration-dotted decoration-muted-foreground/50 underline-offset-4 hover:bg-primary/10"
+                  "cursor-pointer rounded px-1 py-0.5 transition-colors",
+                  category ? "font-semibold" : "underline decoration-dotted decoration-muted-foreground/50 underline-offset-4 hover:bg-primary/10"
                 )}
                 style={category ? { backgroundColor: `${category.color}30`, boxShadow: `inset 0 -2px ${category.color}` } : undefined}
               >

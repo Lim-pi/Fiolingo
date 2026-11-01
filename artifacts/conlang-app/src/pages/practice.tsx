@@ -869,6 +869,18 @@ function AnnotateInput({
     ? selectedCategoryId
     : categories[0]?.id ?? "";
   const canSubmit = Object.keys(assignments).length > 0;
+  const wordFeedback = words.flatMap(token => {
+    const wordIndex = token.wordIndex!;
+    const actualCategoryId = assignments[wordIndex] ?? "";
+    const expectedCategoryId = expected[wordIndex] ?? "";
+    if (!actualCategoryId && !expectedCategoryId) return [];
+    return [{
+      text: token.text,
+      correct: actualCategoryId === expectedCategoryId,
+      actualCategory: categories.find(category => category.id === actualCategoryId)?.name ?? "Unmarked",
+      expectedCategory: categories.find(category => category.id === expectedCategoryId)?.name ?? "Unmarked",
+    }];
+  });
 
   if (!categories.length || !annotations.length || !words.length) {
     return (
@@ -922,9 +934,10 @@ function AnnotateInput({
             onClick={() => setSelectedCategoryId(category.id)}
             aria-pressed={activeCategoryId === category.id}
             className={cn(
-              "rounded-full border-2 px-3 py-1.5 text-sm font-medium transition-shadow",
+              "cursor-pointer rounded-full border-2 px-3 py-1.5 text-sm font-medium transition-shadow disabled:cursor-default",
               activeCategoryId === category.id && "ring-2 ring-offset-2 ring-primary"
             )}
+            disabled={!!feedback}
             style={{ borderColor: category.color, backgroundColor: `${category.color}18` }}
           >
             {category.name}
@@ -938,20 +951,31 @@ function AnnotateInput({
         {tokens.map((token, tokenPartIndex) => {
           if (token.wordIndex === null) return <span key={`space-${tokenPartIndex}`}>{token.text}</span>;
           const wordIndex = token.wordIndex;
-          const displayedCategoryId = feedback ? expected[wordIndex] : assignments[wordIndex];
+          const actualCategoryId = assignments[wordIndex] ?? "";
+          const expectedCategoryId = expected[wordIndex] ?? "";
+          const displayedCategoryId = feedback
+            ? (expectedCategoryId || actualCategoryId)
+            : actualCategoryId;
           const category = categories.find(item => item.id === displayedCategoryId);
-          const isWrong = feedback && (assignments[wordIndex] ?? "") !== (expected[wordIndex] ?? "");
+          const isMarked = !!actualCategoryId || !!expectedCategoryId;
+          const isWordCorrect = actualCategoryId === expectedCategoryId;
+          const isWrong = !!feedback && isMarked && !isWordCorrect;
           return (
             <button
               key={`word-${wordIndex}`}
               type="button"
               onClick={() => handleWordClick(wordIndex)}
               disabled={!!feedback}
-              aria-label={`${token.text}: ${category?.name ?? "unmarked"}`}
-              title={category?.name ?? "Unmarked"}
+              aria-label={feedback
+                ? `${token.text}. You chose ${categories.find(item => item.id === actualCategoryId)?.name ?? "Unmarked"}; expected ${categories.find(item => item.id === expectedCategoryId)?.name ?? "Unmarked"}`
+                : `${token.text}: ${categories.find(item => item.id === actualCategoryId)?.name ?? "unmarked"}`}
+              title={feedback
+                ? `You: ${categories.find(item => item.id === actualCategoryId)?.name ?? "Unmarked"} · Expected: ${categories.find(item => item.id === expectedCategoryId)?.name ?? "Unmarked"}`
+                : categories.find(item => item.id === actualCategoryId)?.name ?? "Unmarked"}
               className={cn(
                 "rounded px-1 py-0.5 transition-colors",
                 !feedback && "cursor-pointer underline decoration-dotted decoration-muted-foreground/50 underline-offset-4 hover:bg-primary/10",
+                !!feedback && isMarked && isWordCorrect && "ring-2 ring-emerald-500",
                 isWrong && "ring-2 ring-destructive"
               )}
               style={category ? {
@@ -964,6 +988,31 @@ function AnnotateInput({
           );
         })}
       </div>
+      {feedback && wordFeedback.length > 0 && (
+        <div className="space-y-2" aria-live="polite">
+          <p className="text-sm font-medium text-muted-foreground">Word-by-word feedback</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {wordFeedback.map((item, index) => (
+              <div
+                key={`${item.text}-${index}`}
+                className={cn(
+                  "flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm",
+                  item.correct
+                    ? "border-emerald-500/40 bg-emerald-50 text-emerald-900"
+                    : "border-destructive/40 bg-destructive/5 text-destructive"
+                )}
+              >
+                <span className="font-semibold">{item.text}</span>
+                <span className="text-right">
+                  {item.correct
+                    ? item.expectedCategory
+                    : `${item.actualCategory} → ${item.expectedCategory}`}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       {!feedback && (
         <Button
           type="submit"
