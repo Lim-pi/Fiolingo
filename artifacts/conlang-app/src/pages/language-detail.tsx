@@ -109,29 +109,50 @@ export default function LanguageDetailPage() {
   };
 
   const handleShare = async () => {
+    const shareUrl = new URL(window.location.href);
+    shareUrl.search = "";
+    shareUrl.hash = "";
+    const link = shareUrl.toString();
+    const shareData: ShareData = {
+      title: language?.name ?? "Language",
+      text: `Open ${language?.name ?? "this language"} in Lexicon. Languages are currently visible to anyone with access to this app.`,
+      url: link,
+    };
+
     try {
-      const file = await getExportFile();
-      const shareNavigator = navigator as Navigator & {
-        canShare?: (data: ShareData) => boolean;
-        share?: (data: ShareData) => Promise<void>;
-      };
-      const shareData: ShareData = {
-        title: language?.name ?? "Language export",
-        text: "Import this language into Lexicon. Uploaded images remain hosted in this app.",
-        files: [file],
-      };
-      if (shareNavigator.share && shareNavigator.canShare?.({ files: [file] })) {
-        await shareNavigator.share(shareData);
-      } else {
-        downloadExportFile(file);
-        toast({
-          title: "Share sheet unavailable",
-          description: "The importable language file was downloaded instead.",
-        });
+      if (navigator.share) {
+        await navigator.share(shareData);
+        return;
       }
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") return;
-      toast({ title: "Could not share this language", variant: "destructive" });
+    }
+
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(link);
+      } else {
+        const temporaryInput = document.createElement("textarea");
+        temporaryInput.value = link;
+        temporaryInput.setAttribute("readonly", "");
+        temporaryInput.style.position = "fixed";
+        temporaryInput.style.opacity = "0";
+        document.body.appendChild(temporaryInput);
+        temporaryInput.select();
+        const copied = document.execCommand("copy");
+        temporaryInput.remove();
+        if (!copied) throw new Error("Clipboard access is unavailable.");
+      }
+      toast({
+        title: "Language link copied",
+        description: "Anyone with access to this app can open the link.",
+      });
+    } catch {
+      toast({
+        title: "Could not copy the language link",
+        description: link,
+        variant: "destructive",
+      });
     }
   };
 

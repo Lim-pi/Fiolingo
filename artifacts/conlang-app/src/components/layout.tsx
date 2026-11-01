@@ -45,12 +45,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen w-full bg-background text-foreground">
       {/* Desktop sidebar */}
-      <aside className="hidden md:flex w-64 border-r border-border bg-sidebar flex-col shrink-0">
+      <aside className="hidden md:sticky md:top-0 md:flex md:h-screen w-64 border-r border-border bg-sidebar flex-col shrink-0">
         <div className="p-6 flex items-center gap-3 text-sidebar-foreground">
           <BookOpen className="h-6 w-6 text-primary" />
           <span className="font-serif font-bold text-xl tracking-tight">Lexicon</span>
         </div>
-        <div className="px-4 pb-3">
+        <NavLinks />
+        <div className="mt-auto border-t border-border p-4">
           {isLoading ? (
             <p className="px-3 py-2 text-xs text-muted-foreground">Checking sign-in…</p>
           ) : (
@@ -64,7 +65,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
             </button>
           )}
         </div>
-        <NavLinks />
       </aside>
 
       {/* Mobile overlay */}

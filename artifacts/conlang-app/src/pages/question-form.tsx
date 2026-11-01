@@ -21,6 +21,7 @@ import { getListQuestionsQueryKey, getGetDueCardsQueryKey } from "@workspace/api
 import { cn } from "@/lib/utils";
 import { splitAnnotationText, type AnnotationCategory } from "@/lib/annotation";
 import { useAuth } from "@workspace/replit-auth-web";
+import { ZoomableImage } from "@/components/zoomable-image";
 
 // ---------------------------------------------------------------------------
 // Auto-prompt generation
@@ -819,11 +820,11 @@ function QuestionForm({
                         placeholder="Describe the image for screen readers"
                       />
                     </div>
-                    <img
+                    <ZoomableImage
                       src={imagePreviewSrc}
                       alt={state.imageAlt || "Question image preview"}
-                      referrerPolicy="no-referrer"
-                      className="max-h-48 max-w-full rounded-lg border border-border object-contain"
+                      className="w-fit max-w-full"
+                      imageClassName="max-h-48 max-w-full rounded-lg border border-border object-contain"
                     />
                   </>
                 )}

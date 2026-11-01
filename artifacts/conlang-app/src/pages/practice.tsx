@@ -18,6 +18,7 @@ import { Progress } from "@/components/ui/progress";
 import { Loader2, ArrowRight, XCircle, CheckCircle2, RotateCcw, Home, Shuffle, Star, Tag, Trophy } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { splitAnnotationText, type AnnotationCategory } from "@/lib/annotation";
+import { ZoomableImage } from "@/components/zoomable-image";
 
 // ---------------------------------------------------------------------------
 // Pattern matching helpers
@@ -1123,11 +1124,11 @@ function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
         </h2>
       )}
       {imageSrc && (
-        <img
+        <ZoomableImage
           src={imageSrc}
           alt={(content.imageAlt as string | undefined) || "Question image"}
-          referrerPolicy="no-referrer"
-          className="mx-auto max-h-72 max-w-full rounded-xl border border-border object-contain"
+          className="mx-auto w-fit max-w-full"
+          imageClassName="max-h-72 max-w-full rounded-xl border border-border object-contain"
         />
       )}
 
