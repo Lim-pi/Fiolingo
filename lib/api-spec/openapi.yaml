@@ -290,7 +290,8 @@ paths:
     get:
       operationId: listLanguages
       tags: [languages]
-      summary: List all languages
+      summary: List visible languages
+      description: Returns shared languages and the authenticated user's personal languages.
       responses:
         "200":
           description: List of languages
@@ -304,6 +305,7 @@ paths:
       operationId: createLanguage
       tags: [languages]
       summary: Create a new language
+      description: Requires sign-in. The new language belongs to the authenticated user.
       requestBody:
         required: true
         content:
@@ -317,6 +319,44 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Language"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /languages/import:
+    post:
+      operationId: importLanguage
+      tags: [languages]
+      summary: Import a language into the user's workspace
+      description: Requires sign-in. Imported language and questions become private to the authenticated user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LanguageImportInput"
+      responses:
+        "201":
+          description: Personal language imported
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Language"
+        "400":
+          description: Invalid import data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
 
   /languages/{id}:
     get:
@@ -361,8 +401,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Language"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
         "404":
-          description: Not found
+          description: Language not found or not owned by the authenticated user
     delete:
       operationId: deleteLanguage
       tags: [languages]
@@ -376,6 +422,41 @@ paths:
       responses:
         "204":
           description: Deleted
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Language not found or not owned by the authenticated user
+  /languages/{id}/copy:
+    post:
+      operationId: copyLanguage
+      tags: [languages]
+      summary: Copy a shared language into the user's workspace
+      description: Requires sign-in. Copies only shared questions and creates personal records.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "201":
+          description: Personal copy created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Language"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Shared language not found
 
   /questions:
     get:
@@ -413,6 +494,7 @@ paths:
       operationId: createQuestion
       tags: [questions]
       summary: Create a new question
+      description: Requires sign-in. The new question belongs to the authenticated user.
       requestBody:
         required: true
         content:
@@ -426,13 +508,28 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Question"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Language not found or not visible to the authenticated user
     delete:
       operationId: deleteAllQuestions
       tags: [questions]
-      summary: Delete all questions
+      summary: Delete all of the user's personal questions
+      description: Requires sign-in. Shared questions are never deleted by this operation.
       responses:
         "204":
           description: All questions deleted
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
 
   /questions/{id}:
     get:
@@ -458,6 +555,7 @@ paths:
       operationId: updateQuestion
       tags: [questions]
       summary: Update a question
+      description: Text changes are allowed only for owned questions. Stars are private to the authenticated user and may be changed on visible shared questions.
       parameters:
         - name: id
           in: path
@@ -477,6 +575,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Question"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Question not found or not owned by the authenticated user
     delete:
       operationId: deleteQuestion
       tags: [questions]
@@ -490,6 +596,41 @@ paths:
       responses:
         "204":
           description: Deleted
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Question not found or not owned by the authenticated user
+  /questions/{id}/copy:
+    post:
+      operationId: copyQuestion
+      tags: [questions]
+      summary: Copy a shared question into the user's workspace
+      description: Requires sign-in. The copy starts with fresh practice progress.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "201":
+          description: Personal copy created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Question"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Shared question not found
 
   /practice/due:
     get:
@@ -752,10 +893,13 @@ components:
 
     Language:
       type: object
-      required: [id, name, createdAt]
+      required: [id, ownerId, name, createdAt]
       properties:
         id:
           type: integer
+        ownerId:
+          type: ["string", "null"]
+          description: Null for shared collection languages; otherwise the owning user ID.
         name:
           type: string
         description:
@@ -777,6 +921,17 @@ components:
         description:
           type: string
 
+    LanguageImportInput:
+      type: object
+      required: [language, questions]
+      properties:
+        language:
+          $ref: "#/components/schemas/LanguageInput"
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuestionInput"
+
     LanguageUpdate:
       type: object
       properties:
@@ -788,10 +943,13 @@ components:
 
     Question:
       type: object
-      required: [id, type, prompt, content, tags, starred, createdAt]
+      required: [id, ownerId, type, prompt, content, tags, starred, createdAt]
       properties:
         id:
           type: integer
+        ownerId:
+          type: ["string", "null"]
+          description: Null for shared collection questions; otherwise the owning user ID.
         languageId:
           type: ["integer", "null"]
         type:
@@ -815,7 +973,9 @@ components:
           type: string
           format: date-time
         progress:
-          $ref: "#/components/schemas/CardProgress"
+          oneOf:
+            - $ref: "#/components/schemas/CardProgress"
+            - type: "null"
 
     QuestionInput:
       type: object

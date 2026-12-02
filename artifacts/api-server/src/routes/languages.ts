@@ -1,39 +1,59 @@
 import { Router, type IRouter } from "express";
-import { eq, count } from "drizzle-orm";
+import { and, count, eq, isNull } from "drizzle-orm";
 import { db, languagesTable, questionsTable, cardProgressTable } from "@workspace/db";
 import {
+  CopyLanguageParams,
   CreateLanguageBody,
-  GetLanguageParams,
-  UpdateLanguageParams,
-  UpdateLanguageBody,
   DeleteLanguageParams,
+  GetLanguageParams,
+  UpdateLanguageBody,
+  UpdateLanguageParams,
 } from "@workspace/api-zod";
+import { visibleLanguagesCondition, visibleQuestionsCondition } from "../lib/content-access";
 
 const router: IRouter = Router();
 
-async function withCount(lang: typeof languagesTable.$inferSelect) {
+async function withCount(
+  lang: typeof languagesTable.$inferSelect,
+  userId?: string,
+) {
   const [row] = await db
     .select({ count: count() })
     .from(questionsTable)
-    .where(eq(questionsTable.languageId, lang.id));
+    .where(
+      and(
+        eq(questionsTable.languageId, lang.id),
+        visibleQuestionsCondition(userId),
+      ),
+    );
   return { ...lang, questionCount: Number(row?.count ?? 0) };
 }
 
-router.get("/languages", async (_req, res): Promise<void> => {
-  const langs = await db.select().from(languagesTable).orderBy(languagesTable.createdAt);
-  const result = await Promise.all(langs.map(withCount));
-  res.json(result);
+router.get("/languages", async (req, res): Promise<void> => {
+  const langs = await db
+    .select()
+    .from(languagesTable)
+    .where(visibleLanguagesCondition(req.user?.id))
+    .orderBy(languagesTable.createdAt);
+  res.json(await Promise.all(langs.map((lang) => withCount(lang, req.user?.id))));
 });
 
 router.post("/languages", async (req, res): Promise<void> => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Sign in to create a personal language." });
+    return;
+  }
+
   const parsed = CreateLanguageBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
+
   const [lang] = await db
     .insert(languagesTable)
     .values({
+      ownerId: req.user.id,
       name: parsed.data.name,
       description: parsed.data.description ?? null,
     })
@@ -41,33 +61,62 @@ router.post("/languages", async (req, res): Promise<void> => {
   res.status(201).json({ ...lang, questionCount: 0 });
 });
 
-// Export must come before /:id so "export" isn't parsed as an id
+// Export must come before /:id so "export" isn't parsed as an id.
 router.get("/languages/:id/export", async (req, res): Promise<void> => {
   const id = parseInt(req.params.id, 10);
-  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
-  const [lang] = await db.select().from(languagesTable).where(eq(languagesTable.id, id));
-  if (!lang) { res.status(404).json({ error: "Language not found" }); return; }
-  const questions = await db.select().from(questionsTable).where(eq(questionsTable.languageId, id));
+  if (isNaN(id)) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const [lang] = await db
+    .select()
+    .from(languagesTable)
+    .where(and(eq(languagesTable.id, id), visibleLanguagesCondition(req.user?.id)));
+  if (!lang) {
+    res.status(404).json({ error: "Language not found" });
+    return;
+  }
+  const questions = await db
+    .select()
+    .from(questionsTable)
+    .where(
+      and(
+        eq(questionsTable.languageId, id),
+        visibleQuestionsCondition(req.user?.id),
+      ),
+    );
   res.json({ language: lang, questions });
 });
 
 router.post("/languages/import", async (req, res): Promise<void> => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Sign in to import a personal language." });
+    return;
+  }
+
   const { language, questions } = req.body ?? {};
   if (!language?.name || !Array.isArray(questions)) {
     res.status(400).json({ error: "Invalid import data: expected { language: { name }, questions: [] }" });
     return;
   }
+
   let created: typeof languagesTable.$inferSelect | undefined;
   await db.transaction(async (tx) => {
     const [newLang] = await tx
       .insert(languagesTable)
-      .values({ name: language.name, description: language.description ?? null })
+      .values({
+        ownerId: req.user.id,
+        name: language.name,
+        description: language.description ?? null,
+      })
       .returning();
     created = newLang;
+
     for (const q of questions) {
-      const [newQ] = await tx
+      const [newQuestion] = await tx
         .insert(questionsTable)
         .values({
+          ownerId: req.user.id,
           type: q.type,
           prompt: q.prompt,
           content: q.content ?? {},
@@ -77,7 +126,8 @@ router.post("/languages/import", async (req, res): Promise<void> => {
         })
         .returning();
       await tx.insert(cardProgressTable).values({
-        questionId: newQ.id,
+        questionId: newQuestion.id,
+        ownerId: req.user.id,
         interval: 1,
         easeFactor: 2.5,
         reviewCount: 0,
@@ -90,6 +140,76 @@ router.post("/languages/import", async (req, res): Promise<void> => {
   res.status(201).json({ ...created!, questionCount: questions.length });
 });
 
+router.post("/languages/:id/copy", async (req, res): Promise<void> => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Sign in to copy a shared language." });
+    return;
+  }
+  const params = CopyLanguageParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const [source] = await db
+    .select()
+    .from(languagesTable)
+    .where(and(eq(languagesTable.id, params.data.id), isNull(languagesTable.ownerId)));
+  if (!source) {
+    res.status(404).json({ error: "Shared language not found" });
+    return;
+  }
+
+  const sharedQuestions = await db
+    .select()
+    .from(questionsTable)
+    .where(
+      and(
+        eq(questionsTable.languageId, source.id),
+        isNull(questionsTable.ownerId),
+      ),
+    );
+
+  let copied: typeof languagesTable.$inferSelect | undefined;
+  await db.transaction(async (tx) => {
+    const [newLang] = await tx
+      .insert(languagesTable)
+      .values({
+        ownerId: req.user.id,
+        name: `${source.name} (copy)`,
+        description: source.description,
+      })
+      .returning();
+    copied = newLang;
+
+    for (const question of sharedQuestions) {
+      const [newQuestion] = await tx
+        .insert(questionsTable)
+        .values({
+          ownerId: req.user.id,
+          languageId: newLang.id,
+          type: question.type,
+          prompt: question.prompt,
+          content: question.content,
+          tags: question.tags,
+          isStarred: false,
+        })
+        .returning();
+      await tx.insert(cardProgressTable).values({
+        questionId: newQuestion.id,
+        ownerId: req.user.id,
+        interval: 1,
+        easeFactor: 2.5,
+        reviewCount: 0,
+        correctCount: 0,
+        nextReview: new Date(),
+        lastReviewed: null,
+      });
+    }
+  });
+  res.status(201).json({ ...copied!, questionCount: sharedQuestions.length });
+});
+
 router.get("/languages/:id", async (req, res): Promise<void> => {
   const params = GetLanguageParams.safeParse(req.params);
   if (!params.success) {
@@ -99,15 +219,24 @@ router.get("/languages/:id", async (req, res): Promise<void> => {
   const [lang] = await db
     .select()
     .from(languagesTable)
-    .where(eq(languagesTable.id, params.data.id));
+    .where(
+      and(
+        eq(languagesTable.id, params.data.id),
+        visibleLanguagesCondition(req.user?.id),
+      ),
+    );
   if (!lang) {
     res.status(404).json({ error: "Language not found" });
     return;
   }
-  res.json(await withCount(lang));
+  res.json(await withCount(lang, req.user?.id));
 });
 
 router.patch("/languages/:id", async (req, res): Promise<void> => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Sign in to manage personal languages." });
+    return;
+  }
   const params = UpdateLanguageParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -121,22 +250,33 @@ router.patch("/languages/:id", async (req, res): Promise<void> => {
 
   const updateData: Partial<typeof languagesTable.$inferInsert> = {};
   if (parsed.data.name !== undefined) updateData.name = parsed.data.name;
-  if ("description" in parsed.data) updateData.description = (parsed.data.description as string | undefined) ?? null;
+  if ("description" in parsed.data) {
+    updateData.description = parsed.data.description ?? null;
+  }
 
   const [updated] = await db
     .update(languagesTable)
     .set(updateData)
-    .where(eq(languagesTable.id, params.data.id))
+    .where(
+      and(
+        eq(languagesTable.id, params.data.id),
+        eq(languagesTable.ownerId, req.user.id),
+      ),
+    )
     .returning();
 
   if (!updated) {
     res.status(404).json({ error: "Language not found" });
     return;
   }
-  res.json(await withCount(updated));
+  res.json(await withCount(updated, req.user.id));
 });
 
 router.delete("/languages/:id", async (req, res): Promise<void> => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Sign in to manage personal languages." });
+    return;
+  }
   const params = DeleteLanguageParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -144,7 +284,12 @@ router.delete("/languages/:id", async (req, res): Promise<void> => {
   }
   const [deleted] = await db
     .delete(languagesTable)
-    .where(eq(languagesTable.id, params.data.id))
+    .where(
+      and(
+        eq(languagesTable.id, params.data.id),
+        eq(languagesTable.ownerId, req.user.id),
+      ),
+    )
     .returning();
   if (!deleted) {
     res.status(404).json({ error: "Language not found" });

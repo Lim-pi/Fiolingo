@@ -1,13 +1,15 @@
 import { Router, type IRouter } from "express";
-import { eq, lte, asc, and } from "drizzle-orm";
-import { db, questionsTable, cardProgressTable, practiceSessionsTable } from "@workspace/db";
+import { and, asc, eq, isNull, lte, sql } from "drizzle-orm";
+import { db, questionsTable, cardProgressTable, practiceSessionsTable, questionStarsTable } from "@workspace/db";
 import {
-  GetDueCardsQueryParams,
-  SubmitReviewBody,
-  StartSessionBody,
-  CompleteSessionParams,
   CompleteSessionBody,
+  CompleteSessionParams,
+  GetDueCardsQueryParams,
+  StartSessionBody,
+  SubmitReviewBody,
 } from "@workspace/api-zod";
+import { visibleQuestionsCondition } from "../lib/content-access";
+import { ensureAllUserProgress, ensureUserProgress } from "../lib/practice-progress";
 import { sm2 } from "../lib/srs";
 
 const router: IRouter = Router();
@@ -21,25 +23,32 @@ router.get("/practice/due", async (req, res): Promise<void> => {
 
   const limit = query.data.limit ?? 20;
   const now = new Date();
+  if (req.isAuthenticated()) {
+    await ensureAllUserProgress(req.user.id);
+  }
 
-  // languageId filter
-  const langIdRaw = (req.query as Record<string, unknown>).languageId;
-  const langId = langIdRaw !== undefined ? Number(langIdRaw) : null;
-
-  const conditions = [lte(cardProgressTable.nextReview, now)];
-  if (langId !== null && !isNaN(langId)) {
-    conditions.push(eq(questionsTable.languageId, langId));
+  const conditions = [
+    lte(cardProgressTable.nextReview, now),
+    visibleQuestionsCondition(req.user?.id),
+    req.user
+      ? eq(cardProgressTable.ownerId, req.user.id)
+      : isNull(cardProgressTable.ownerId),
+  ];
+  if (query.data.languageId !== undefined) {
+    conditions.push(eq(questionsTable.languageId, query.data.languageId));
   }
 
   const dueCards = await db
     .select({
       question: {
         id: questionsTable.id,
+        ownerId: questionsTable.ownerId,
         languageId: questionsTable.languageId,
         type: questionsTable.type,
         prompt: questionsTable.prompt,
         content: questionsTable.content,
         tags: questionsTable.tags,
+        starred: sql<boolean>`COALESCE(${questionStarsTable.isStarred}, ${questionsTable.isStarred})`,
         createdAt: questionsTable.createdAt,
       },
       progress: {
@@ -55,6 +64,15 @@ router.get("/practice/due", async (req, res): Promise<void> => {
     })
     .from(cardProgressTable)
     .innerJoin(questionsTable, eq(cardProgressTable.questionId, questionsTable.id))
+    .leftJoin(
+      questionStarsTable,
+      req.user
+        ? and(
+            eq(questionStarsTable.questionId, questionsTable.id),
+            eq(questionStarsTable.userId, req.user.id),
+          )
+        : sql`false`,
+    )
     .where(and(...conditions))
     .orderBy(asc(cardProgressTable.nextReview))
     .limit(limit);
@@ -70,13 +88,37 @@ router.post("/practice/review", async (req, res): Promise<void> => {
   }
 
   const { questionId, quality } = parsed.data;
+  const [question] = await db
+    .select({ id: questionsTable.id })
+    .from(questionsTable)
+    .where(
+      and(
+        eq(questionsTable.id, questionId),
+        visibleQuestionsCondition(req.user?.id),
+      ),
+    );
+  if (!question) {
+    res.status(404).json({ error: "Question not found" });
+    return;
+  }
 
+  if (req.isAuthenticated()) {
+    await ensureUserProgress(req.user.id, questionId);
+  }
+
+  const progressOwnerCondition = req.user
+    ? eq(cardProgressTable.ownerId, req.user.id)
+    : isNull(cardProgressTable.ownerId);
   const [existing] = await db
     .select()
     .from(cardProgressTable)
-    .where(eq(cardProgressTable.questionId, questionId))
+    .where(
+      and(
+        eq(cardProgressTable.questionId, questionId),
+        progressOwnerCondition,
+      ),
+    )
     .limit(1);
-
   if (!existing) {
     res.status(404).json({ error: "Card progress not found" });
     return;
@@ -88,7 +130,6 @@ router.post("/practice/review", async (req, res): Promise<void> => {
     existing.easeFactor,
     existing.reviewCount,
   );
-
   const isCorrect = quality >= 3;
 
   const [updated] = await db
@@ -101,8 +142,22 @@ router.post("/practice/review", async (req, res): Promise<void> => {
       nextReview: nextReviewDate,
       lastReviewed: new Date(),
     })
-    .where(eq(cardProgressTable.questionId, questionId))
-    .returning();
+    .where(
+      and(
+        eq(cardProgressTable.questionId, questionId),
+        progressOwnerCondition,
+      ),
+    )
+    .returning({
+      id: cardProgressTable.id,
+      questionId: cardProgressTable.questionId,
+      interval: cardProgressTable.interval,
+      easeFactor: cardProgressTable.easeFactor,
+      reviewCount: cardProgressTable.reviewCount,
+      correctCount: cardProgressTable.correctCount,
+      nextReview: cardProgressTable.nextReview,
+      lastReviewed: cardProgressTable.lastReviewed,
+    });
 
   res.json(updated);
 });
@@ -117,11 +172,17 @@ router.post("/practice/session", async (req, res): Promise<void> => {
   const [session] = await db
     .insert(practiceSessionsTable)
     .values({
+      ownerId: req.user?.id ?? null,
       cardsReviewed: 0,
       correctCount: 0,
     })
-    .returning();
-
+    .returning({
+      id: practiceSessionsTable.id,
+      startedAt: practiceSessionsTable.startedAt,
+      completedAt: practiceSessionsTable.completedAt,
+      cardsReviewed: practiceSessionsTable.cardsReviewed,
+      correctCount: practiceSessionsTable.correctCount,
+    });
   res.status(201).json(session);
 });
 
@@ -132,13 +193,15 @@ router.patch("/practice/session/:id/complete", async (req, res): Promise<void> =
     res.status(400).json({ error: params.error.message });
     return;
   }
-
   const parsed = CompleteSessionBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
 
+  const ownerCondition = req.user
+    ? eq(practiceSessionsTable.ownerId, req.user.id)
+    : isNull(practiceSessionsTable.ownerId);
   const [session] = await db
     .update(practiceSessionsTable)
     .set({
@@ -146,14 +209,18 @@ router.patch("/practice/session/:id/complete", async (req, res): Promise<void> =
       cardsReviewed: parsed.data.cardsReviewed,
       correctCount: parsed.data.correctCount,
     })
-    .where(eq(practiceSessionsTable.id, params.data.id))
-    .returning();
-
+    .where(and(eq(practiceSessionsTable.id, params.data.id), ownerCondition))
+    .returning({
+      id: practiceSessionsTable.id,
+      startedAt: practiceSessionsTable.startedAt,
+      completedAt: practiceSessionsTable.completedAt,
+      cardsReviewed: practiceSessionsTable.cardsReviewed,
+      correctCount: practiceSessionsTable.correctCount,
+    });
   if (!session) {
     res.status(404).json({ error: "Session not found" });
     return;
   }
-
   res.json(session);
 });
 

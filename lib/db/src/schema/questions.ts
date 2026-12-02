@@ -1,10 +1,12 @@
-import { pgTable, serial, text, jsonb, timestamp, boolean, integer } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, jsonb, timestamp, boolean, integer, varchar, primaryKey } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { languagesTable } from "./languages";
+import { usersTable } from "./auth";
 
 export const questionsTable = pgTable("questions", {
   id: serial("id").primaryKey(),
+  ownerId: varchar("owner_id").references(() => usersTable.id, { onDelete: "cascade" }),
   languageId: integer("language_id").references(() => languagesTable.id, { onDelete: "set null" }),
   type: text("type").notNull(), // multiple_choice | cloze | type_answer | connect | arrange | paradigm | annotate
   prompt: text("prompt").notNull(),
@@ -13,6 +15,16 @@ export const questionsTable = pgTable("questions", {
   isStarred: boolean("is_starred").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const questionStarsTable = pgTable(
+  "question_stars",
+  {
+    userId: varchar("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+    questionId: integer("question_id").notNull().references(() => questionsTable.id, { onDelete: "cascade" }),
+    isStarred: boolean("is_starred").notNull(),
+  },
+  table => [primaryKey({ columns: [table.userId, table.questionId] })],
+);
 
 export const insertQuestionSchema = createInsertSchema(questionsTable).omit({
   id: true,

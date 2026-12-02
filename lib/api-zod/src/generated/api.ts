@@ -163,10 +163,12 @@ export const GetPublicObjectParams = zod.object({
 
 
 /**
- * @summary List all languages
+ * Returns shared languages and the authenticated user's personal languages.
+ * @summary List visible languages
  */
 export const ListLanguagesResponseItem = zod.object({
   "id": zod.number(),
+  "ownerId": zod.string().nullable().describe('Null for shared collection languages; otherwise the owning user ID.'),
   "name": zod.string(),
   "description": zod.string().nullish(),
   "questionCount": zod.number().optional().describe('Number of questions in this language'),
@@ -176,6 +178,7 @@ export const ListLanguagesResponse = zod.array(ListLanguagesResponseItem)
 
 
 /**
+ * Requires sign-in. The new language belongs to the authenticated user.
  * @summary Create a new language
  */
 
@@ -188,6 +191,29 @@ export const CreateLanguageBody = zod.object({
 
 
 /**
+ * Requires sign-in. Imported language and questions become private to the authenticated user.
+ * @summary Import a language into the user's workspace
+ */
+
+
+export const importLanguageBodyQuestionsItemTagsDefault = [];
+
+export const ImportLanguageBody = zod.object({
+  "language": zod.object({
+  "name": zod.string().min(1),
+  "description": zod.string().optional()
+}),
+  "questions": zod.array(zod.object({
+  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate']),
+  "prompt": zod.string().min(1),
+  "content": zod.record(zod.string(), zod.unknown()),
+  "tags": zod.array(zod.string()).default(importLanguageBodyQuestionsItemTagsDefault),
+  "languageId": zod.number().nullish()
+}))
+})
+
+
+/**
  * @summary Get a language by ID
  */
 export const GetLanguageParams = zod.object({
@@ -196,6 +222,7 @@ export const GetLanguageParams = zod.object({
 
 export const GetLanguageResponse = zod.object({
   "id": zod.number(),
+  "ownerId": zod.string().nullable().describe('Null for shared collection languages; otherwise the owning user ID.'),
   "name": zod.string(),
   "description": zod.string().nullish(),
   "questionCount": zod.number().optional().describe('Number of questions in this language'),
@@ -220,6 +247,7 @@ export const UpdateLanguageBody = zod.object({
 
 export const UpdateLanguageResponse = zod.object({
   "id": zod.number(),
+  "ownerId": zod.string().nullable().describe('Null for shared collection languages; otherwise the owning user ID.'),
   "name": zod.string(),
   "description": zod.string().nullish(),
   "questionCount": zod.number().optional().describe('Number of questions in this language'),
@@ -231,6 +259,15 @@ export const UpdateLanguageResponse = zod.object({
  * @summary Delete a language
  */
 export const DeleteLanguageParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+
+/**
+ * Requires sign-in. Copies only shared questions and creates personal records.
+ * @summary Copy a shared language into the user's workspace
+ */
+export const CopyLanguageParams = zod.object({
   "id": zod.coerce.number()
 })
 
@@ -249,6 +286,7 @@ export const listQuestionsResponseStarredDefault = false;
 
 export const ListQuestionsResponseItem = zod.object({
   "id": zod.number(),
+  "ownerId": zod.string().nullable().describe('Null for shared collection questions; otherwise the owning user ID.'),
   "languageId": zod.number().nullish(),
   "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate']),
   "prompt": zod.string().describe('The question prompt shown to the user'),
@@ -256,7 +294,7 @@ export const ListQuestionsResponseItem = zod.object({
   "tags": zod.array(zod.string()),
   "starred": zod.boolean().default(listQuestionsResponseStarredDefault),
   "createdAt": zod.coerce.date(),
-  "progress": zod.object({
+  "progress": zod.union([zod.object({
   "id": zod.number(),
   "questionId": zod.number(),
   "interval": zod.number().describe('Days until next review'),
@@ -265,12 +303,13 @@ export const ListQuestionsResponseItem = zod.object({
   "correctCount": zod.number().optional(),
   "nextReview": zod.coerce.date(),
   "lastReviewed": zod.coerce.date().nullish()
-}).optional()
+}),zod.null()]).optional()
 })
 export const ListQuestionsResponse = zod.array(ListQuestionsResponseItem)
 
 
 /**
+ * Requires sign-in. The new question belongs to the authenticated user.
  * @summary Create a new question
  */
 
@@ -296,6 +335,7 @@ export const getQuestionResponseStarredDefault = false;
 
 export const GetQuestionResponse = zod.object({
   "id": zod.number(),
+  "ownerId": zod.string().nullable().describe('Null for shared collection questions; otherwise the owning user ID.'),
   "languageId": zod.number().nullish(),
   "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate']),
   "prompt": zod.string().describe('The question prompt shown to the user'),
@@ -303,7 +343,7 @@ export const GetQuestionResponse = zod.object({
   "tags": zod.array(zod.string()),
   "starred": zod.boolean().default(getQuestionResponseStarredDefault),
   "createdAt": zod.coerce.date(),
-  "progress": zod.object({
+  "progress": zod.union([zod.object({
   "id": zod.number(),
   "questionId": zod.number(),
   "interval": zod.number().describe('Days until next review'),
@@ -312,11 +352,12 @@ export const GetQuestionResponse = zod.object({
   "correctCount": zod.number().optional(),
   "nextReview": zod.coerce.date(),
   "lastReviewed": zod.coerce.date().nullish()
-}).optional()
+}),zod.null()]).optional()
 })
 
 
 /**
+ * Text changes are allowed only for owned questions. Stars are private to the authenticated user and may be changed on visible shared questions.
  * @summary Update a question
  */
 export const UpdateQuestionParams = zod.object({
@@ -338,6 +379,7 @@ export const updateQuestionResponseStarredDefault = false;
 
 export const UpdateQuestionResponse = zod.object({
   "id": zod.number(),
+  "ownerId": zod.string().nullable().describe('Null for shared collection questions; otherwise the owning user ID.'),
   "languageId": zod.number().nullish(),
   "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate']),
   "prompt": zod.string().describe('The question prompt shown to the user'),
@@ -345,7 +387,7 @@ export const UpdateQuestionResponse = zod.object({
   "tags": zod.array(zod.string()),
   "starred": zod.boolean().default(updateQuestionResponseStarredDefault),
   "createdAt": zod.coerce.date(),
-  "progress": zod.object({
+  "progress": zod.union([zod.object({
   "id": zod.number(),
   "questionId": zod.number(),
   "interval": zod.number().describe('Days until next review'),
@@ -354,7 +396,7 @@ export const UpdateQuestionResponse = zod.object({
   "correctCount": zod.number().optional(),
   "nextReview": zod.coerce.date(),
   "lastReviewed": zod.coerce.date().nullish()
-}).optional()
+}),zod.null()]).optional()
 })
 
 
@@ -362,6 +404,15 @@ export const UpdateQuestionResponse = zod.object({
  * @summary Delete a question
  */
 export const DeleteQuestionParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+
+/**
+ * Requires sign-in. The copy starts with fresh practice progress.
+ * @summary Copy a shared question into the user's workspace
+ */
+export const CopyQuestionParams = zod.object({
   "id": zod.coerce.number()
 })
 
@@ -381,6 +432,7 @@ export const getDueCardsResponseQuestionStarredDefault = false;
 export const GetDueCardsResponseItem = zod.object({
   "question": zod.object({
   "id": zod.number(),
+  "ownerId": zod.string().nullable().describe('Null for shared collection questions; otherwise the owning user ID.'),
   "languageId": zod.number().nullish(),
   "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate']),
   "prompt": zod.string().describe('The question prompt shown to the user'),
@@ -388,7 +440,7 @@ export const GetDueCardsResponseItem = zod.object({
   "tags": zod.array(zod.string()),
   "starred": zod.boolean().default(getDueCardsResponseQuestionStarredDefault),
   "createdAt": zod.coerce.date(),
-  "progress": zod.object({
+  "progress": zod.union([zod.object({
   "id": zod.number(),
   "questionId": zod.number(),
   "interval": zod.number().describe('Days until next review'),
@@ -397,7 +449,7 @@ export const GetDueCardsResponseItem = zod.object({
   "correctCount": zod.number().optional(),
   "nextReview": zod.coerce.date(),
   "lastReviewed": zod.coerce.date().nullish()
-}).optional()
+}),zod.null()]).optional()
 }),
   "progress": zod.object({
   "id": zod.number(),

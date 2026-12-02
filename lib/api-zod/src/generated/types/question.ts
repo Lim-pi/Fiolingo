@@ -11,6 +11,11 @@ import type { QuestionType } from './questionType';
 
 export interface Question {
   id: number;
+  /**
+     * Null for shared collection questions; otherwise the owning user ID.
+     * @nullable
+     */
+  ownerId: string | null;
   /** @nullable */
   languageId?: number | null;
   type: QuestionType;
@@ -21,5 +26,5 @@ export interface Question {
   tags: string[];
   starred: boolean;
   createdAt: Date;
-  progress?: CardProgress;
+  progress?: CardProgress | null;
 }

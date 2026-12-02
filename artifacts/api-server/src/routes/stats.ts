@@ -1,82 +1,58 @@
 import { Router, type IRouter } from "express";
-import { sql, gte, count, desc, eq, and } from "drizzle-orm";
+import { and, count, desc, eq, isNull, sql } from "drizzle-orm";
 import { db, questionsTable, cardProgressTable, practiceSessionsTable } from "@workspace/db";
+import { visibleQuestionsCondition } from "../lib/content-access";
+import { ensureAllUserProgress } from "../lib/practice-progress";
 
 const router: IRouter = Router();
 
-router.get("/stats/summary", async (req, res): Promise<void> => {
-  const now = new Date();
+function progressOwnerCondition(userId?: string) {
+  return userId
+    ? eq(cardProgressTable.ownerId, userId)
+    : isNull(cardProgressTable.ownerId);
+}
 
-  // languageId filter
+function sessionOwnerCondition(userId?: string) {
+  return userId
+    ? eq(practiceSessionsTable.ownerId, userId)
+    : isNull(practiceSessionsTable.ownerId);
+}
+
+router.get("/stats/summary", async (req, res): Promise<void> => {
+  if (req.isAuthenticated()) {
+    await ensureAllUserProgress(req.user.id);
+  }
+  const now = new Date();
   const langIdRaw = (req.query as Record<string, unknown>).languageId;
   const langId = langIdRaw !== undefined ? Number(langIdRaw) : null;
-  const hasLangFilter = langId !== null && !isNaN(langId);
-
-  // Helper to join with languageId filter
-  function withLangJoin(qb: ReturnType<typeof db.select>) {
-    if (!hasLangFilter) return qb;
-    // @ts-expect-error dynamic
-    return qb.innerJoin(questionsTable, eq(cardProgressTable.questionId, questionsTable.id))
-      .where(eq(questionsTable.languageId, langId!));
+  const questionFilters = [visibleQuestionsCondition(req.user?.id)];
+  if (langId !== null && !isNaN(langId)) {
+    questionFilters.push(eq(questionsTable.languageId, langId));
   }
 
-  // Total questions
-  let totalCount: number;
-  if (hasLangFilter) {
-    const [r] = await db.select({ count: count() }).from(questionsTable).where(eq(questionsTable.languageId, langId!));
-    totalCount = Number(r.count);
-  } else {
-    const [r] = await db.select({ count: count() }).from(questionsTable);
-    totalCount = Number(r.count);
-  }
+  const [totalRow] = await db
+    .select({ count: count() })
+    .from(questionsTable)
+    .where(and(...questionFilters));
+  const totalCount = Number(totalRow?.count ?? 0);
 
-  // For progress-based stats we join questions when filtering by language
-  const progressBase = () =>
-    db.select({
-      questionId: cardProgressTable.questionId,
+  const progressFilters = [
+    progressOwnerCondition(req.user?.id),
+    visibleQuestionsCondition(req.user?.id),
+  ];
+  if (langId !== null && !isNaN(langId)) {
+    progressFilters.push(eq(questionsTable.languageId, langId));
+  }
+  const progressRows = await db
+    .select({
       interval: cardProgressTable.interval,
-      easeFactor: cardProgressTable.easeFactor,
       reviewCount: cardProgressTable.reviewCount,
       correctCount: cardProgressTable.correctCount,
       nextReview: cardProgressTable.nextReview,
     })
     .from(cardProgressTable)
-    .$dynamic();
-
-  let progressRows: Array<{
-    questionId: number;
-    interval: number;
-    easeFactor: number;
-    reviewCount: number;
-    correctCount: number;
-    nextReview: Date;
-  }>;
-
-  if (hasLangFilter) {
-    progressRows = await db
-      .select({
-        questionId: cardProgressTable.questionId,
-        interval: cardProgressTable.interval,
-        easeFactor: cardProgressTable.easeFactor,
-        reviewCount: cardProgressTable.reviewCount,
-        correctCount: cardProgressTable.correctCount,
-        nextReview: cardProgressTable.nextReview,
-      })
-      .from(cardProgressTable)
-      .innerJoin(questionsTable, eq(cardProgressTable.questionId, questionsTable.id))
-      .where(eq(questionsTable.languageId, langId!));
-  } else {
-    progressRows = await db
-      .select({
-        questionId: cardProgressTable.questionId,
-        interval: cardProgressTable.interval,
-        easeFactor: cardProgressTable.easeFactor,
-        reviewCount: cardProgressTable.reviewCount,
-        correctCount: cardProgressTable.correctCount,
-        nextReview: cardProgressTable.nextReview,
-      })
-      .from(cardProgressTable);
-  }
+    .innerJoin(questionsTable, eq(cardProgressTable.questionId, questionsTable.id))
+    .where(and(...progressFilters));
 
   let dueToday = 0;
   let masteredCount = 0;
@@ -84,7 +60,6 @@ router.get("/stats/summary", async (req, res): Promise<void> => {
   let newCount = 0;
   let totalReviews = 0;
   let totalCorrect = 0;
-
   for (const row of progressRows) {
     if (row.nextReview <= now) dueToday++;
     if (row.interval >= 21) masteredCount++;
@@ -96,18 +71,22 @@ router.get("/stats/summary", async (req, res): Promise<void> => {
 
   const accuracy =
     totalReviews > 0 ? Math.round((totalCorrect / totalReviews) * 100) : 0;
-
-  // Streak calculation (global — not filtered by language)
+  const sessionFilter = and(
+    sql`${practiceSessionsTable.completedAt} IS NOT NULL`,
+    sessionOwnerCondition(req.user?.id),
+  );
   const recentSessionDays = await db
     .select({
       day: sql<string>`DATE(${practiceSessionsTable.completedAt} AT TIME ZONE 'UTC')`,
     })
     .from(practiceSessionsTable)
-    .where(sql`${practiceSessionsTable.completedAt} IS NOT NULL`)
+    .where(sessionFilter)
     .orderBy(desc(practiceSessionsTable.completedAt))
     .limit(100);
 
-  const uniqueDays = [...new Set(recentSessionDays.map((r) => r.day))].sort().reverse();
+  const uniqueDays = [...new Set(recentSessionDays.map((row) => row.day))]
+    .sort()
+    .reverse();
   let streakDays = 0;
   const today = new Date().toISOString().split("T")[0];
   const practicedToday = uniqueDays.length > 0 && uniqueDays[0] === today;
@@ -115,23 +94,23 @@ router.get("/stats/summary", async (req, res): Promise<void> => {
   for (let i = 0; i < uniqueDays.length; i++) {
     const expected = new Date();
     expected.setDate(expected.getDate() - startOffset - i);
-    const expectedStr = expected.toISOString().split("T")[0];
-    if (uniqueDays[i] === expectedStr) {
-      streakDays++;
-    } else {
-      break;
-    }
+    if (uniqueDays[i] === expected.toISOString().split("T")[0]) streakDays++;
+    else break;
   }
 
-  // Recent sessions
   const recentSessions = await db
-    .select()
+    .select({
+      id: practiceSessionsTable.id,
+      startedAt: practiceSessionsTable.startedAt,
+      completedAt: practiceSessionsTable.completedAt,
+      cardsReviewed: practiceSessionsTable.cardsReviewed,
+      correctCount: practiceSessionsTable.correctCount,
+    })
     .from(practiceSessionsTable)
-    .where(sql`${practiceSessionsTable.completedAt} IS NOT NULL`)
+    .where(sessionFilter)
     .orderBy(desc(practiceSessionsTable.completedAt))
     .limit(5);
 
-  // Today's activity
   const [todayRow] = await db
     .select({
       sessionsToday: sql<number>`COUNT(*)`,
@@ -139,8 +118,11 @@ router.get("/stats/summary", async (req, res): Promise<void> => {
     })
     .from(practiceSessionsTable)
     .where(
-      sql`DATE(${practiceSessionsTable.completedAt} AT TIME ZONE 'UTC') = CURRENT_DATE
-          AND ${practiceSessionsTable.completedAt} IS NOT NULL`
+      and(
+        sessionOwnerCondition(req.user?.id),
+        sql`DATE(${practiceSessionsTable.completedAt} AT TIME ZONE 'UTC') = CURRENT_DATE
+          AND ${practiceSessionsTable.completedAt} IS NOT NULL`,
+      ),
     );
 
   res.json({
@@ -160,41 +142,37 @@ router.get("/stats/summary", async (req, res): Promise<void> => {
 });
 
 router.get("/stats/tags", async (req, res): Promise<void> => {
-  // languageId filter
+  if (req.isAuthenticated()) {
+    await ensureAllUserProgress(req.user.id);
+  }
   const langIdRaw = (req.query as Record<string, unknown>).languageId;
   const langId = langIdRaw !== undefined ? Number(langIdRaw) : null;
-  const hasLangFilter = langId !== null && !isNaN(langId);
-
-  let questionsWithProgress;
-
-  if (hasLangFilter) {
-    questionsWithProgress = await db
-      .select({
-        tags: questionsTable.tags,
-        interval: cardProgressTable.interval,
-        reviewCount: cardProgressTable.reviewCount,
-        correctCount: cardProgressTable.correctCount,
-      })
-      .from(questionsTable)
-      .where(eq(questionsTable.languageId, langId!))
-      .leftJoin(cardProgressTable, sql`${questionsTable.id} = ${cardProgressTable.questionId}`);
-  } else {
-    questionsWithProgress = await db
-      .select({
-        tags: questionsTable.tags,
-        interval: cardProgressTable.interval,
-        reviewCount: cardProgressTable.reviewCount,
-        correctCount: cardProgressTable.correctCount,
-      })
-      .from(questionsTable)
-      .leftJoin(cardProgressTable, sql`${questionsTable.id} = ${cardProgressTable.questionId}`);
+  const filters = [visibleQuestionsCondition(req.user?.id)];
+  if (langId !== null && !isNaN(langId)) {
+    filters.push(eq(questionsTable.languageId, langId));
   }
+
+  const questionsWithProgress = await db
+    .select({
+      tags: questionsTable.tags,
+      interval: cardProgressTable.interval,
+      reviewCount: cardProgressTable.reviewCount,
+      correctCount: cardProgressTable.correctCount,
+    })
+    .from(questionsTable)
+    .leftJoin(
+      cardProgressTable,
+      and(
+        eq(questionsTable.id, cardProgressTable.questionId),
+        progressOwnerCondition(req.user?.id),
+      ),
+    )
+    .where(and(...filters));
 
   const tagMap = new Map<
     string,
     { total: number; mastered: number; totalReviews: number; totalCorrect: number }
   >();
-
   for (const row of questionsWithProgress) {
     for (const tag of row.tags ?? []) {
       if (!tagMap.has(tag)) {
@@ -208,15 +186,17 @@ router.get("/stats/tags", async (req, res): Promise<void> => {
     }
   }
 
-  const result = Array.from(tagMap.entries()).map(([tag, data]) => ({
-    tag,
-    total: data.total,
-    mastered: data.mastered,
-    accuracy:
-      data.totalReviews > 0 ? Math.round((data.totalCorrect / data.totalReviews) * 100) : 0,
-  }));
-
-  res.json(result);
+  res.json(
+    Array.from(tagMap.entries()).map(([tag, data]) => ({
+      tag,
+      total: data.total,
+      mastered: data.mastered,
+      accuracy:
+        data.totalReviews > 0
+          ? Math.round((data.totalCorrect / data.totalReviews) * 100)
+          : 0,
+    })),
+  );
 });
 
 export default router;

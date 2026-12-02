@@ -15,24 +15,27 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
+import { useAuth } from "@workspace/replit-auth-web";
 
 export default function Dashboard() {
+  const { user } = useAuth();
+  const userCacheScope = user?.id ?? "anonymous";
   const { data: stats, isLoading: statsLoading } = useGetStatsSummary(
     {},
-    { query: { queryKey: getGetStatsSummaryQueryKey() } }
+    { query: { queryKey: [...getGetStatsSummaryQueryKey(), userCacheScope], refetchOnMount: "always" } }
   );
   
   const { data: tags, isLoading: tagsLoading } = useGetTagBreakdown(
     {},
-    { query: { queryKey: getGetTagBreakdownQueryKey() } }
+    { query: { queryKey: [...getGetTagBreakdownQueryKey(), userCacheScope], refetchOnMount: "always" } }
   );
 
   const { data: questions } = useListQuestions(
     {},
-    { query: { queryKey: getListQuestionsQueryKey() } }
+    { query: { queryKey: [...getListQuestionsQueryKey(), userCacheScope], refetchOnMount: "always" } }
   );
 
-  const starredCount = questions?.filter(q => !!(q as { starred?: boolean }).starred).length ?? 0;
+  const starredCount = questions?.filter(q => q.starred).length ?? 0;
   const allTags = [...new Set(questions?.flatMap(q => q.tags) ?? [])];
 
   return (

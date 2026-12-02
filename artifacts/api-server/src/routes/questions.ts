@@ -1,25 +1,30 @@
 import { Router, type IRouter } from "express";
-import { eq, and, sql } from "drizzle-orm";
-import { db, questionsTable, cardProgressTable } from "@workspace/db";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { db, cardProgressTable, languagesTable, questionStarsTable, questionsTable } from "@workspace/db";
 import {
-  ListQuestionsQueryParams,
+  CopyQuestionParams,
   CreateQuestionBody,
-  GetQuestionParams,
-  UpdateQuestionParams,
   DeleteQuestionParams,
+  GetQuestionParams,
+  ListQuestionsQueryParams,
+  UpdateQuestionBody,
+  UpdateQuestionParams,
 } from "@workspace/api-zod";
+import { visibleLanguagesCondition, visibleQuestionsCondition } from "../lib/content-access";
+import { ensureUserProgress } from "../lib/practice-progress";
 
 const router: IRouter = Router();
 
 function questionSelect() {
   return {
     id: questionsTable.id,
+    ownerId: questionsTable.ownerId,
     languageId: questionsTable.languageId,
     type: questionsTable.type,
     prompt: questionsTable.prompt,
     content: questionsTable.content,
     tags: questionsTable.tags,
-    starred: questionsTable.isStarred,
+    starred: sql<boolean>`COALESCE(${questionStarsTable.isStarred}, ${questionsTable.isStarred})`,
     createdAt: questionsTable.createdAt,
     progress: {
       id: cardProgressTable.id,
@@ -34,9 +39,48 @@ function questionSelect() {
   };
 }
 
-// DELETE all — must be before /:id route
+function questionProgressJoin(userId?: string) {
+  return and(
+    eq(questionsTable.id, cardProgressTable.questionId),
+    userId
+      ? eq(cardProgressTable.ownerId, userId)
+      : isNull(cardProgressTable.ownerId),
+  );
+}
+
+function questionStarJoin(userId?: string) {
+  return and(
+    eq(questionsTable.id, questionStarsTable.questionId),
+    userId
+      ? eq(questionStarsTable.userId, userId)
+      : sql`false`,
+  );
+}
+
+async function getVisibleQuestion(id: number, userId?: string) {
+  const rows = await db
+    .select(questionSelect())
+    .from(questionsTable)
+    .leftJoin(cardProgressTable, questionProgressJoin(userId))
+    .leftJoin(questionStarsTable, questionStarJoin(userId))
+    .where(
+      and(
+        eq(questionsTable.id, id),
+        visibleQuestionsCondition(userId),
+      ),
+    )
+    .limit(1);
+  return rows[0];
+}
+
 router.delete("/questions", async (req, res): Promise<void> => {
-  await db.delete(questionsTable);
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Sign in to delete your personal questions." });
+    return;
+  }
+  await db
+    .delete(questionsTable)
+    .where(eq(questionsTable.ownerId, req.user.id));
   res.sendStatus(204);
 });
 
@@ -47,50 +91,67 @@ router.get("/questions", async (req, res): Promise<void> => {
     return;
   }
 
-  const conditions = [];
-  if (query.data.type) {
-    conditions.push(eq(questionsTable.type, query.data.type));
-  }
+  const conditions = [visibleQuestionsCondition(req.user?.id)];
+  if (query.data.type) conditions.push(eq(questionsTable.type, query.data.type));
   if (query.data.tag) {
     conditions.push(sql`${query.data.tag} = ANY(${questionsTable.tags})`);
   }
-  if (query.data.starred === true) {
-    conditions.push(eq(questionsTable.isStarred, true));
+  if (query.data.starred !== undefined) {
+    conditions.push(
+      eq(
+        sql<boolean>`COALESCE(${questionStarsTable.isStarred}, ${questionsTable.isStarred})`,
+        query.data.starred,
+      ),
+    );
   }
-  // languageId filter: use raw query param since codegen may not have synced yet
-  const langIdRaw = (req.query as Record<string, unknown>).languageId;
-  if (langIdRaw !== undefined) {
-    const langId = Number(langIdRaw);
-    if (!isNaN(langId)) {
-      conditions.push(eq(questionsTable.languageId, langId));
-    }
+  if (query.data.languageId !== undefined) {
+    conditions.push(eq(questionsTable.languageId, query.data.languageId));
   }
 
   const questions = await db
     .select(questionSelect())
     .from(questionsTable)
-    .leftJoin(cardProgressTable, eq(questionsTable.id, cardProgressTable.questionId))
-    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .leftJoin(cardProgressTable, questionProgressJoin(req.user?.id))
+    .leftJoin(questionStarsTable, questionStarJoin(req.user?.id))
+    .where(and(...conditions))
     .orderBy(questionsTable.createdAt);
 
   res.json(questions);
 });
 
 router.post("/questions", async (req, res): Promise<void> => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Sign in to create a personal question." });
+    return;
+  }
   const parsed = CreateQuestionBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
 
-  // Accept languageId from body (may not be in generated types yet)
-  const languageId = (req.body as Record<string, unknown>).languageId;
-  const langId = typeof languageId === "number" ? languageId : null;
+  const languageId = parsed.data.languageId ?? null;
+  if (languageId !== null) {
+    const [language] = await db
+      .select({ id: languagesTable.id })
+      .from(languagesTable)
+      .where(
+        and(
+          eq(languagesTable.id, languageId),
+          visibleLanguagesCondition(req.user.id),
+        ),
+      );
+    if (!language) {
+      res.status(404).json({ error: "Language not found" });
+      return;
+    }
+  }
 
   const [question] = await db
     .insert(questionsTable)
     .values({
-      languageId: langId,
+      ownerId: req.user.id,
+      languageId,
       type: parsed.data.type,
       prompt: parsed.data.prompt,
       content: parsed.data.content,
@@ -99,22 +160,94 @@ router.post("/questions", async (req, res): Promise<void> => {
     })
     .returning();
 
-  await db.insert(cardProgressTable).values({
-    questionId: question.id,
-    interval: 1,
-    easeFactor: 2.5,
-    reviewCount: 0,
-    correctCount: 0,
-    nextReview: new Date(),
+  const [progress] = await db
+    .insert(cardProgressTable)
+    .values({ questionId: question.id, ownerId: req.user.id })
+    .returning({
+      id: cardProgressTable.id,
+      questionId: cardProgressTable.questionId,
+      interval: cardProgressTable.interval,
+      easeFactor: cardProgressTable.easeFactor,
+      reviewCount: cardProgressTable.reviewCount,
+      correctCount: cardProgressTable.correctCount,
+      nextReview: cardProgressTable.nextReview,
+      lastReviewed: cardProgressTable.lastReviewed,
+    });
+
+  res.status(201).json({
+    ...question,
+    starred: false,
+    progress,
   });
+});
 
-  const progress = await db
+router.post("/questions/:id/copy", async (req, res): Promise<void> => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Sign in to copy a shared question." });
+    return;
+  }
+  const params = CopyQuestionParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const [source] = await db
     .select()
-    .from(cardProgressTable)
-    .where(eq(cardProgressTable.questionId, question.id))
-    .limit(1);
+    .from(questionsTable)
+    .where(
+      and(
+        eq(questionsTable.id, params.data.id),
+        isNull(questionsTable.ownerId),
+      ),
+    );
+  if (!source) {
+    res.status(404).json({ error: "Shared question not found" });
+    return;
+  }
+  if (source.languageId !== null) {
+    const [language] = await db
+      .select({ id: languagesTable.id })
+      .from(languagesTable)
+      .where(
+        and(
+          eq(languagesTable.id, source.languageId),
+          visibleLanguagesCondition(req.user.id),
+        ),
+      );
+    if (!language) {
+      res.status(404).json({ error: "Shared question not found" });
+      return;
+    }
+  }
 
-  res.status(201).json({ ...question, starred: question.isStarred, progress: progress[0] ?? null });
+  const [question] = await db
+    .insert(questionsTable)
+    .values({
+      ownerId: req.user.id,
+      languageId: source.languageId,
+      type: source.type,
+      prompt: source.prompt,
+      content: source.content,
+      tags: source.tags,
+      isStarred: false,
+    })
+    .returning();
+  const [progress] = await db
+    .insert(cardProgressTable)
+    .values({ questionId: question.id, ownerId: req.user.id })
+    .returning({
+      id: cardProgressTable.id,
+      questionId: cardProgressTable.questionId,
+      interval: cardProgressTable.interval,
+      easeFactor: cardProgressTable.easeFactor,
+      reviewCount: cardProgressTable.reviewCount,
+      correctCount: cardProgressTable.correctCount,
+      nextReview: cardProgressTable.nextReview,
+      lastReviewed: cardProgressTable.lastReviewed,
+    });
+
+  res.status(201).json({ ...question, starred: false, progress });
 });
 
 router.get("/questions/:id", async (req, res): Promise<void> => {
@@ -123,19 +256,12 @@ router.get("/questions/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: params.error.message });
     return;
   }
-
-  const rows = await db
-    .select(questionSelect())
-    .from(questionsTable)
-    .leftJoin(cardProgressTable, eq(questionsTable.id, cardProgressTable.questionId))
-    .where(eq(questionsTable.id, params.data.id));
-
-  if (!rows[0]) {
+  const question = await getVisibleQuestion(params.data.id, req.user?.id);
+  if (!question) {
     res.status(404).json({ error: "Question not found" });
     return;
   }
-
-  res.json(rows[0]);
+  res.json(question);
 });
 
 router.patch("/questions/:id", async (req, res): Promise<void> => {
@@ -144,43 +270,102 @@ router.patch("/questions/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: params.error.message });
     return;
   }
+  const parsed = UpdateQuestionBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Sign in to manage questions and stars." });
+    return;
+  }
 
-  const body = req.body as {
-    prompt?: string;
-    content?: Record<string, unknown>;
-    tags?: string[];
-    starred?: boolean;
-    languageId?: number | null;
-  };
-
-  const updateData: Partial<typeof questionsTable.$inferInsert> = {};
-  if (body.prompt !== undefined) updateData.prompt = body.prompt;
-  if (body.content !== undefined) updateData.content = body.content;
-  if (body.tags !== undefined) updateData.tags = body.tags;
-  if (body.starred !== undefined) updateData.isStarred = body.starred;
-  if ("languageId" in body) updateData.languageId = body.languageId ?? null;
-
-  const [updated] = await db
-    .update(questionsTable)
-    .set(updateData)
-    .where(eq(questionsTable.id, params.data.id))
-    .returning();
-
-  if (!updated) {
+  const [visibleQuestion] = await db
+    .select()
+    .from(questionsTable)
+    .where(
+      and(
+        eq(questionsTable.id, params.data.id),
+        visibleQuestionsCondition(req.user.id),
+      ),
+    );
+  if (!visibleQuestion) {
     res.status(404).json({ error: "Question not found" });
     return;
   }
 
-  const progress = await db
-    .select()
-    .from(cardProgressTable)
-    .where(eq(cardProgressTable.questionId, updated.id))
-    .limit(1);
+  const hasContentChanges =
+    parsed.data.prompt !== undefined ||
+    parsed.data.content !== undefined ||
+    parsed.data.tags !== undefined ||
+    "languageId" in parsed.data;
+  if (hasContentChanges && visibleQuestion.ownerId !== req.user.id) {
+    res.status(404).json({ error: "Question not found" });
+    return;
+  }
 
-  res.json({ ...updated, starred: updated.isStarred, progress: progress[0] ?? null });
+  const languageId = parsed.data.languageId ?? null;
+  if (hasContentChanges && languageId !== null) {
+    const [language] = await db
+      .select({ id: languagesTable.id })
+      .from(languagesTable)
+      .where(
+        and(
+          eq(languagesTable.id, languageId),
+          visibleLanguagesCondition(req.user.id),
+        ),
+      );
+    if (!language) {
+      res.status(404).json({ error: "Language not found" });
+      return;
+    }
+  }
+
+  if (parsed.data.starred !== undefined) {
+    await db
+      .insert(questionStarsTable)
+      .values({
+        userId: req.user.id,
+        questionId: params.data.id,
+        isStarred: parsed.data.starred,
+      })
+      .onConflictDoUpdate({
+        target: [questionStarsTable.userId, questionStarsTable.questionId],
+        set: { isStarred: parsed.data.starred },
+      });
+  }
+
+  if (hasContentChanges) {
+    const updateData: Partial<typeof questionsTable.$inferInsert> = {};
+    if (parsed.data.prompt !== undefined) updateData.prompt = parsed.data.prompt;
+    if (parsed.data.content !== undefined) updateData.content = parsed.data.content;
+    if (parsed.data.tags !== undefined) updateData.tags = parsed.data.tags;
+    if ("languageId" in parsed.data) updateData.languageId = languageId;
+
+    await db
+      .update(questionsTable)
+      .set(updateData)
+      .where(
+        and(
+          eq(questionsTable.id, params.data.id),
+          eq(questionsTable.ownerId, req.user.id),
+        ),
+      );
+  }
+
+  const question = await getVisibleQuestion(params.data.id, req.user.id);
+  if (!question) {
+    res.status(404).json({ error: "Question not found" });
+    return;
+  }
+  res.json(question);
 });
 
 router.delete("/questions/:id", async (req, res): Promise<void> => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Sign in to delete personal questions." });
+    return;
+  }
   const params = DeleteQuestionParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -189,14 +374,17 @@ router.delete("/questions/:id", async (req, res): Promise<void> => {
 
   const deleted = await db
     .delete(questionsTable)
-    .where(eq(questionsTable.id, params.data.id))
+    .where(
+      and(
+        eq(questionsTable.id, params.data.id),
+        eq(questionsTable.ownerId, req.user.id),
+      ),
+    )
     .returning();
-
   if (!deleted[0]) {
     res.status(404).json({ error: "Question not found" });
     return;
   }
-
   res.sendStatus(204);
 });
 

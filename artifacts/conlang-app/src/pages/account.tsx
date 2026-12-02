@@ -83,8 +83,8 @@ export default function AccountPage() {
               <CardContent className="p-5 sm:p-6">
                 <h2 className="font-semibold">Account access</h2>
                 <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                  Signing in currently enables image uploads. Personal language workspaces
-                  and sharing permissions are planned as the next account stage.
+                  Your languages and questions are private to your account. Shared
+                  collection material stays read-only unless you copy it into your workspace.
                 </p>
               </CardContent>
             </Card>
@@ -95,7 +95,8 @@ export default function AccountPage() {
               <div>
                 <h2 className="font-semibold">Sign in to view your account</h2>
                 <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                  Signing in lets you upload images and will prepare your account for personal workspaces.
+                  Sign in to create a private language workspace, manage your own questions,
+                  and copy shared material into your collection.
                 </p>
               </div>
               <Button onClick={() => login("/account")}>

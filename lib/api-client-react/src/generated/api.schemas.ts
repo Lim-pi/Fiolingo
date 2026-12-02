@@ -77,6 +77,11 @@ export interface ErrorEnvelope {
 
 export interface Language {
   id: number;
+  /**
+     * Null for shared collection languages; otherwise the owning user ID.
+     * @nullable
+     */
+  ownerId: string | null;
   name: string;
   /** @nullable */
   description?: string | null;
@@ -89,6 +94,36 @@ export interface LanguageInput {
   /** @minLength 1 */
   name: string;
   description?: string;
+}
+
+export type QuestionInputType = typeof QuestionInputType[keyof typeof QuestionInputType];
+
+
+export const QuestionInputType = {
+  multiple_choice: 'multiple_choice',
+  cloze: 'cloze',
+  type_answer: 'type_answer',
+  connect: 'connect',
+  arrange: 'arrange',
+  paradigm: 'paradigm',
+  annotate: 'annotate',
+} as const;
+
+export type QuestionInputContent = { [key: string]: unknown };
+
+export interface QuestionInput {
+  type: QuestionInputType;
+  /** @minLength 1 */
+  prompt: string;
+  content: QuestionInputContent;
+  tags?: string[];
+  /** @nullable */
+  languageId?: number | null;
+}
+
+export interface LanguageImportInput {
+  language: LanguageInput;
+  questions: QuestionInput[];
 }
 
 export interface LanguageUpdate {
@@ -131,6 +166,11 @@ export interface CardProgress {
 
 export interface Question {
   id: number;
+  /**
+     * Null for shared collection questions; otherwise the owning user ID.
+     * @nullable
+     */
+  ownerId: string | null;
   /** @nullable */
   languageId?: number | null;
   type: QuestionType;
@@ -141,32 +181,7 @@ export interface Question {
   tags: string[];
   starred: boolean;
   createdAt: string;
-  progress?: CardProgress;
-}
-
-export type QuestionInputType = typeof QuestionInputType[keyof typeof QuestionInputType];
-
-
-export const QuestionInputType = {
-  multiple_choice: 'multiple_choice',
-  cloze: 'cloze',
-  type_answer: 'type_answer',
-  connect: 'connect',
-  arrange: 'arrange',
-  paradigm: 'paradigm',
-  annotate: 'annotate',
-} as const;
-
-export type QuestionInputContent = { [key: string]: unknown };
-
-export interface QuestionInput {
-  type: QuestionInputType;
-  /** @minLength 1 */
-  prompt: string;
-  content: QuestionInputContent;
-  tags?: string[];
-  /** @nullable */
-  languageId?: number | null;
+  progress?: CardProgress | null;
 }
 
 export type QuestionUpdateContent = { [key: string]: unknown };

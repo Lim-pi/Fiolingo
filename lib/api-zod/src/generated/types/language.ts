@@ -8,6 +8,11 @@
 
 export interface Language {
   id: number;
+  /**
+     * Null for shared collection languages; otherwise the owning user ID.
+     * @nullable
+     */
+  ownerId: string | null;
   name: string;
   /** @nullable */
   description?: string | null;

@@ -6,6 +6,8 @@ import {
   useCreateQuestion,
   useUpdateQuestion,
   useListLanguages,
+  getListLanguagesQueryKey,
+  useCopyQuestion,
 } from "@workspace/api-client-react";
 import type { Question } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -16,7 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Plus, X, Loader2, CheckSquare, Minus, Upload } from "lucide-react";
+import { ArrowLeft, Plus, X, Loader2, CheckSquare, Minus, Upload, Copy } from "lucide-react";
 import { getListQuestionsQueryKey, getGetDueCardsQueryKey } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
 import { splitAnnotationText, type AnnotationCategory } from "@/lib/annotation";
@@ -194,6 +196,10 @@ function stateFromQuestion(q: Question): FormState {
 
 export default function QuestionFormPage() {
   const params = useParams();
+  const [, setLocation] = useLocation();
+  const { user, isAuthenticated, login } = useAuth();
+  const queryClient = useQueryClient();
+  const copyQuestion = useCopyQuestion();
   const searchString = useSearch();
   const urlParams = new URLSearchParams(searchString);
   const initialLanguageId = urlParams.get("languageId") ? parseInt(urlParams.get("languageId")!, 10) : null;
@@ -204,9 +210,8 @@ export default function QuestionFormPage() {
   const { data: question, isLoading } = useGetQuestion(questionId ?? 0, {
     query: {
       enabled: isEditing && !!questionId && !isNaN(questionId ?? NaN),
-      queryKey: getGetQuestionQueryKey(questionId ?? 0),
-      staleTime: Infinity,
-      refetchOnWindowFocus: false,
+      queryKey: [...getGetQuestionQueryKey(questionId ?? 0), user?.id ?? "anonymous"],
+      refetchOnMount: "always",
     },
   });
 
@@ -220,8 +225,58 @@ export default function QuestionFormPage() {
     );
   }
 
+  if (isEditing && !question) {
+    return (
+      <Layout>
+        <div className="mx-auto max-w-lg space-y-4 py-16 text-center">
+          <h1 className="text-2xl font-semibold">Question not found</h1>
+          <p className="text-muted-foreground">This question is not in your workspace or the shared collection.</p>
+          <Button onClick={() => setLocation("/questions")}>Back to questions</Button>
+        </div>
+      </Layout>
+    );
+  }
+
+  if (isEditing && question?.ownerId === null) {
+    const copySharedQuestion = () => {
+      if (!isAuthenticated) {
+        login(`${window.location.pathname}${window.location.search}`);
+        return;
+      }
+      copyQuestion.mutate(
+        { id: question.id },
+        {
+          onSuccess: async (copy) => {
+            await queryClient.invalidateQueries({ queryKey: getListQuestionsQueryKey() });
+            setLocation(`/questions/${copy.id}/edit`);
+          },
+        },
+      );
+    };
+    return (
+      <Layout>
+        <div className="mx-auto max-w-xl py-16">
+          <Card>
+            <CardContent className="space-y-4 p-6">
+              <h1 className="text-2xl font-semibold">Shared questions are read-only</h1>
+              <p className="text-muted-foreground">
+                Copy this question to your workspace before editing it. The shared version will remain unchanged.
+              </p>
+              <div className="flex gap-2">
+                <Button onClick={copySharedQuestion} disabled={copyQuestion.isPending}>
+                  <Copy className="mr-2 h-4 w-4" /> Copy to workspace
+                </Button>
+                <Button variant="outline" onClick={() => setLocation("/questions")}>Back</Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </Layout>
+    );
+  }
+
   // Key changes when a different question is loaded, forcing fresh state
-  const formKey = isEditing ? `edit-${questionId}` : "new";
+  const formKey = `${isEditing ? `edit-${questionId}` : "new"}-${user?.id ?? "anonymous"}`;
 
   return (
     <QuestionForm
@@ -252,12 +307,18 @@ function QuestionForm({
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const { isAuthenticated, isLoading: authLoading, login } = useAuth();
+  const { user, isAuthenticated, isLoading: authLoading, login } = useAuth();
   const imageInputRef = useRef<HTMLInputElement>(null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
-  const draftKey = `lexicon-question-draft:${initialLanguageId ?? "none"}`;
+  const draftKey = `lexicon-question-draft:${user?.id ?? "anonymous"}:${initialLanguageId ?? "none"}`;
+  const pendingDraftKey = "lexicon-question-pending-draft";
 
-  const { data: languages } = useListLanguages();
+  const { data: languages } = useListLanguages({
+    query: {
+      queryKey: [...getListLanguagesQueryKey(), user?.id ?? "anonymous"],
+      refetchOnMount: "always",
+    },
+  });
 
   const [state, setState] = useState<FormState>(() => {
     if (isEditing && initialQuestion) {
@@ -266,6 +327,13 @@ function QuestionForm({
     const def = defaultState();
     if (!isEditing) {
       try {
+        if (isAuthenticated) {
+          const pendingDraft = sessionStorage.getItem(pendingDraftKey);
+          if (pendingDraft) {
+            sessionStorage.removeItem(pendingDraftKey);
+            return { ...def, ...(JSON.parse(pendingDraft) as Partial<FormState>) };
+          }
+        }
         const savedDraft = sessionStorage.getItem(draftKey);
         if (savedDraft) {
           sessionStorage.removeItem(draftKey);
@@ -303,7 +371,9 @@ function QuestionForm({
 
   const preserveDraftAndSignIn = () => {
     try {
-      sessionStorage.setItem(draftKey, JSON.stringify(state));
+      const serialized = JSON.stringify(state);
+      sessionStorage.setItem(draftKey, serialized);
+      sessionStorage.setItem(pendingDraftKey, serialized);
     } catch {
       // Continue to sign-in even when the browser blocks session storage.
     }
@@ -390,6 +460,10 @@ function QuestionForm({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isAuthenticated) {
+      preserveDraftAndSignIn();
+      return;
+    }
 
     let content: Record<string, unknown> = {};
 

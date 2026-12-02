@@ -3,10 +3,15 @@ import { Link, useLocation, useParams } from "wouter";
 import {
   useGetLanguage,
   getGetLanguageQueryKey,
+  getListLanguagesQueryKey,
   useListQuestions,
   getListQuestionsQueryKey,
+  getGetDueCardsQueryKey,
   useDeleteQuestion,
+  useCopyLanguage,
+  useCopyQuestion,
 } from "@workspace/api-client-react";
+import { useAuth } from "@workspace/replit-auth-web";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -24,7 +29,7 @@ import {
   Play,
   MessageSquare,
   Download,
-  Share2,
+  Copy,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -40,6 +45,7 @@ import { cn } from "@/lib/utils";
 
 function useToggleStar() {
   const queryClient = useQueryClient();
+  const { toast } = useToast();
   return useMutation({
     mutationFn: async ({ id, starred }: { id: number; starred: boolean }) => {
       const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
@@ -48,11 +54,14 @@ function useToggleStar() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ starred }),
       });
+      if (!res.ok) throw new Error("Could not update this star.");
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: getListQuestionsQueryKey() });
+      queryClient.invalidateQueries({ queryKey: getGetDueCardsQueryKey() });
     },
+    onError: () => toast({ title: "Could not update this star", variant: "destructive" }),
   });
 }
 
@@ -60,6 +69,8 @@ export default function LanguageDetailPage() {
   const params = useParams();
   const languageId = parseInt(params.id as string, 10);
   const [, setLocation] = useLocation();
+  const { user, isAuthenticated, login } = useAuth();
+  const userCacheScope = user?.id ?? "anonymous";
   const [search, setSearch] = useState("");
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -67,7 +78,8 @@ export default function LanguageDetailPage() {
   const { data: language, isLoading: languageLoading } = useGetLanguage(languageId, {
     query: {
       enabled: !isNaN(languageId),
-      queryKey: getGetLanguageQueryKey(languageId),
+      queryKey: [...getGetLanguageQueryKey(languageId), userCacheScope],
+      refetchOnMount: "always",
     },
   });
 
@@ -75,12 +87,54 @@ export default function LanguageDetailPage() {
   const { data: questions, isLoading: questionsLoading } = useListQuestions(listParams, {
     query: {
       enabled: !isNaN(languageId),
-      queryKey: getListQuestionsQueryKey(listParams),
+      queryKey: [...getListQuestionsQueryKey(listParams), userCacheScope],
+      refetchOnMount: "always",
     },
   });
 
   const deleteQuestion = useDeleteQuestion();
   const toggleStar = useToggleStar();
+  const copyLanguage = useCopyLanguage();
+  const copyQuestion = useCopyQuestion();
+
+  const handleCopyLanguage = () => {
+    if (!isAuthenticated) {
+      login(`${window.location.pathname}${window.location.search}`);
+      return;
+    }
+    copyLanguage.mutate(
+      { id: languageId },
+      {
+        onSuccess: async (copy) => {
+          await queryClient.invalidateQueries({ queryKey: getListLanguagesQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getListQuestionsQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getGetDueCardsQueryKey() });
+          toast({ title: "Language copied to your workspace" });
+          setLocation(`/languages/${copy.id}`);
+        },
+        onError: () => toast({ title: "Could not copy this language", variant: "destructive" }),
+      },
+    );
+  };
+
+  const handleCopyQuestion = (id: number) => {
+    if (!isAuthenticated) {
+      login(`${window.location.pathname}${window.location.search}`);
+      return;
+    }
+    copyQuestion.mutate(
+      { id },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getListQuestionsQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getGetLanguageQueryKey(languageId) });
+          queryClient.invalidateQueries({ queryKey: getGetDueCardsQueryKey() });
+          toast({ title: "Question copied to your workspace" });
+        },
+        onError: () => toast({ title: "Could not copy this question", variant: "destructive" }),
+      },
+    );
+  };
 
   const getExportFile = async () => {
     const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
@@ -108,54 +162,6 @@ export default function LanguageDetailPage() {
     }
   };
 
-  const handleShare = async () => {
-    const shareUrl = new URL(window.location.href);
-    shareUrl.search = "";
-    shareUrl.hash = "";
-    const link = shareUrl.toString();
-    const shareData: ShareData = {
-      title: language?.name ?? "Language",
-      text: `Open ${language?.name ?? "this language"} in Lexicon. Languages are currently visible to anyone with access to this app.`,
-      url: link,
-    };
-
-    try {
-      if (navigator.share) {
-        await navigator.share(shareData);
-        return;
-      }
-    } catch (error) {
-      if (error instanceof Error && error.name === "AbortError") return;
-    }
-
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(link);
-      } else {
-        const temporaryInput = document.createElement("textarea");
-        temporaryInput.value = link;
-        temporaryInput.setAttribute("readonly", "");
-        temporaryInput.style.position = "fixed";
-        temporaryInput.style.opacity = "0";
-        document.body.appendChild(temporaryInput);
-        temporaryInput.select();
-        const copied = document.execCommand("copy");
-        temporaryInput.remove();
-        if (!copied) throw new Error("Clipboard access is unavailable.");
-      }
-      toast({
-        title: "Language link copied",
-        description: "Anyone with access to this app can open the link.",
-      });
-    } catch {
-      toast({
-        title: "Could not copy the language link",
-        description: link,
-        variant: "destructive",
-      });
-    }
-  };
-
   const handleDelete = (id: number) => {
     deleteQuestion.mutate(
       { id },
@@ -163,6 +169,7 @@ export default function LanguageDetailPage() {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getListQuestionsQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetLanguageQueryKey(languageId) });
+          queryClient.invalidateQueries({ queryKey: getGetDueCardsQueryKey() });
           toast({ title: "Question deleted" });
         },
       }
@@ -222,6 +229,9 @@ export default function LanguageDetailPage() {
                 <h1 className="text-4xl font-serif font-bold tracking-tight text-foreground">
                   {language.name}
                 </h1>
+                {language.ownerId === null && (
+                  <Badge variant="outline">Shared collection · read-only source</Badge>
+                )}
                 {language.description ? (
                   <p className="text-muted-foreground text-lg max-w-2xl">{language.description}</p>
                 ) : (
@@ -251,10 +261,18 @@ export default function LanguageDetailPage() {
                   <Download className="mr-2 h-5 w-5" />
                   Export
                 </Button>
-                <Button size="lg" variant="outline" className="w-full sm:w-auto bg-background" onClick={handleShare}>
-                  <Share2 className="mr-2 h-5 w-5" />
-                  Share
-                </Button>
+                {language.ownerId === null && (
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    className="w-full sm:w-auto bg-background"
+                    onClick={handleCopyLanguage}
+                    disabled={copyLanguage.isPending}
+                  >
+                    <Copy className="mr-2 h-5 w-5" />
+                    Copy to workspace
+                  </Button>
+                )}
               </div>
             </div>
           </div>
@@ -311,6 +329,7 @@ export default function LanguageDetailPage() {
                       >
                         {q.type.replace("_", " ")}
                       </Badge>
+                      {q.ownerId === null && <Badge variant="outline">Shared</Badge>}
                       {isStarred && (
                         <Badge
                           variant="outline"
@@ -335,41 +354,54 @@ export default function LanguageDetailPage() {
                       <div className="font-medium text-foreground">{q.progress?.reviewCount || 0}</div>
                     </div>
                     <div className="flex items-center gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        title={isStarred ? "Unstar" : "Star this question"}
-                        className={cn(
-                          "opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity",
-                          isStarred && "opacity-100 text-yellow-500 hover:text-yellow-600"
-                        )}
-                        onClick={() => toggleStar.mutate({ id: q.id, starred: !isStarred })}
-                      >
-                        <Star className={cn("h-4 w-4", isStarred && "fill-yellow-400 stroke-yellow-500")} />
-                      </Button>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity"
-                          >
-                            <MoreVertical className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => setLocation(`/questions/${q.id}/edit`)}>
-                            <Pencil className="mr-2 h-4 w-4" /> Edit
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            className="text-destructive focus:text-destructive"
-                            onClick={() => handleDelete(q.id)}
-                          >
-                            <Trash2 className="mr-2 h-4 w-4" /> Delete
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      {isAuthenticated && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          title={isStarred ? "Unstar" : "Star this question"}
+                          className={cn(
+                            "opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity",
+                            isStarred && "opacity-100 text-yellow-500 hover:text-yellow-600"
+                          )}
+                          onClick={() => toggleStar.mutate({ id: q.id, starred: !isStarred })}
+                        >
+                          <Star className={cn("h-4 w-4", isStarred && "fill-yellow-400 stroke-yellow-500")} />
+                        </Button>
+                      )}
+                      {q.ownerId !== null ? (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity"
+                            >
+                              <MoreVertical className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => setLocation(`/questions/${q.id}/edit`)}>
+                              <Pencil className="mr-2 h-4 w-4" /> Edit
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              className="text-destructive focus:text-destructive"
+                              onClick={() => handleDelete(q.id)}
+                            >
+                              <Trash2 className="mr-2 h-4 w-4" /> Delete
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      ) : (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleCopyQuestion(q.id)}
+                          disabled={copyQuestion.isPending}
+                        >
+                          <Copy className="mr-2 h-4 w-4" /> Copy
+                        </Button>
+                      )}
                     </div>
                   </div>
                 </Card>

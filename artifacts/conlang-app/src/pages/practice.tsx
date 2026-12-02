@@ -19,6 +19,7 @@ import { Loader2, ArrowRight, XCircle, CheckCircle2, RotateCcw, Home, Shuffle, S
 import { cn } from "@/lib/utils";
 import { splitAnnotationText, type AnnotationCategory } from "@/lib/annotation";
 import { ZoomableImage } from "@/components/zoomable-image";
+import { useAuth } from "@workspace/replit-auth-web";
 
 // ---------------------------------------------------------------------------
 // Pattern matching helpers
@@ -114,6 +115,8 @@ type PracticeMode = "srs" | "all" | "starred" | "tag" | "language";
 
 export default function Practice() {
   const [, setLocation] = useLocation();
+  const { user, isAuthenticated, isLoading: authLoading, login } = useAuth();
+  const userCacheScope = user?.id ?? "anonymous";
   const searchString = useSearch();
   const urlParams = new URLSearchParams(searchString);
 
@@ -148,10 +151,22 @@ export default function Practice() {
   // track star state locally so the button is instant
   const [starredOverrides, setStarredOverrides] = useState<Record<number, boolean>>({});
 
+  useEffect(() => {
+    setCards(null);
+    setCurrentIndex(0);
+    setSessionId(null);
+    setCardsReviewed(0);
+    setCorrectCount(0);
+    setIsFinished(false);
+    setFeedback(null);
+    setFeedbackMeta(null);
+    setStarredOverrides({});
+  }, [userCacheScope]);
+
   const queryClient = useQueryClient();
   const { data: dueCardsData, isLoading: dueLoading, isFetching: dueFetching } = useGetDueCards(
     { limit: 50, ...(languageId ? { languageId } : {}) },
-    { query: { queryKey: getGetDueCardsQueryKey({ limit: 50, ...(languageId ? { languageId } : {}) }), refetchOnWindowFocus: false, enabled: isSrs } }
+    { query: { queryKey: [...getGetDueCardsQueryKey({ limit: 50, ...(languageId ? { languageId } : {}) }), userCacheScope], refetchOnWindowFocus: false, refetchOnMount: "always", enabled: isSrs } }
   );
 
   // Build listQuestions params based on mode
@@ -159,10 +174,10 @@ export default function Practice() {
     mode === "tag" && tagFilter ? { tag: tagFilter, languageId } :
     { languageId }; // includes 'all' and 'language' modes (when 'all=true')
 
-  const listQueryKey = [...getListQuestionsQueryKey(listParams)];
+  const listQueryKey = [...getListQuestionsQueryKey(listParams), userCacheScope];
   const { data: listQuestionsData, isLoading: listLoading } = useListQuestions(
     listParams,
-    { query: { queryKey: listQueryKey, refetchOnWindowFocus: false, enabled: isFiltered } }
+    { query: { queryKey: listQueryKey, refetchOnWindowFocus: false, refetchOnMount: "always", enabled: isFiltered } }
   );
 
   // Build card list once data arrives
@@ -199,12 +214,13 @@ export default function Practice() {
   }, [dueCardsData, listQuestionsData, isSrs, isFiltered, cards, dueFetching]);
 
   useEffect(() => {
+    if (authLoading) return;
     if (!sessionId && !startSession.isPending) {
       startSession.mutate({ data: {} }, {
         onSuccess: (data) => setSessionId(data.id)
       });
     }
-  }, [sessionId, startSession]);
+  }, [authLoading, sessionId, startSession]);
 
   const finishSession = useCallback(() => {
     if (sessionId) {
@@ -366,9 +382,17 @@ export default function Practice() {
   const isStarred = starredOverrides[currentId] ?? currentCard.question.starred ?? false;
 
   const handleToggleStar = () => {
+    if (!isAuthenticated) {
+      login(`${window.location.pathname}${window.location.search}`);
+      return;
+    }
     const next = !isStarred;
     setStarredOverrides(prev => ({ ...prev, [currentId]: next }));
-    updateQuestion.mutate({ id: currentId, data: { starred: next } });
+    updateQuestion.mutate({ id: currentId, data: { starred: next } }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListQuestionsQueryKey() });
+      },
+    });
   };
 
   return (
@@ -383,15 +407,17 @@ export default function Practice() {
           </div>
           <div className="flex items-center gap-2">
             {mode === "tag" && tagFilter && <span className="text-xs text-muted-foreground font-medium">{tagFilter}</span>}
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={handleToggleStar}
-              title={isStarred ? "Unstar question" : "Star question"}
-              className="shrink-0"
-            >
-              <Star className={cn("h-4 w-4 transition-colors", isStarred ? "fill-yellow-400 stroke-yellow-500" : "stroke-muted-foreground")} />
-            </Button>
+            {isAuthenticated && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={handleToggleStar}
+                title={isStarred ? "Unstar question" : "Star question"}
+                className="shrink-0"
+              >
+                <Star className={cn("h-4 w-4 transition-colors", isStarred ? "fill-yellow-400 stroke-yellow-500" : "stroke-muted-foreground")} />
+              </Button>
+            )}
             <span className="text-sm font-medium text-muted-foreground min-w-[3rem] text-right">
               {currentIndex + 1} / {cards!.length}
             </span>

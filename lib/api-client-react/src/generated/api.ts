@@ -33,6 +33,7 @@ import type {
   HealthStatus,
   ImageUploadFinalized,
   Language,
+  LanguageImportInput,
   LanguageInput,
   LanguageUpdate,
   ListQuestionsParams,
@@ -919,7 +920,8 @@ export const getListLanguagesUrl = () => {
 }
 
 /**
- * @summary List all languages
+ * Returns shared languages and the authenticated user's personal languages.
+ * @summary List visible languages
  */
 export const listLanguages = async ( options?: RequestInit): Promise<Language[]> => {
 
@@ -966,7 +968,7 @@ export type ListLanguagesQueryError = ErrorType<unknown>
 
 
 /**
- * @summary List all languages
+ * @summary List visible languages
  */
 
 export function useListLanguages<TData = Awaited<ReturnType<typeof listLanguages>>, TError = ErrorType<unknown>>(
@@ -996,6 +998,7 @@ export const getCreateLanguageUrl = () => {
 }
 
 /**
+ * Requires sign-in. The new language belongs to the authenticated user.
  * @summary Create a new language
  */
 export const createLanguage = async (languageInput: LanguageInput, options?: RequestInit): Promise<Language> => {
@@ -1013,7 +1016,7 @@ export const createLanguage = async (languageInput: LanguageInput, options?: Req
 
 
 
-export const getCreateLanguageMutationOptions = <TError = ErrorType<unknown>,
+export const getCreateLanguageMutationOptions = <TError = ErrorType<ErrorEnvelope>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createLanguage>>, TError,{data: BodyType<LanguageInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createLanguage>>, TError,{data: BodyType<LanguageInput>}, TContext> => {
 
@@ -1042,12 +1045,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateLanguageMutationResult = NonNullable<Awaited<ReturnType<typeof createLanguage>>>
     export type CreateLanguageMutationBody = BodyType<LanguageInput>
-    export type CreateLanguageMutationError = ErrorType<unknown>
+    export type CreateLanguageMutationError = ErrorType<ErrorEnvelope>
 
     /**
  * @summary Create a new language
  */
-export const useCreateLanguage = <TError = ErrorType<unknown>,
+export const useCreateLanguage = <TError = ErrorType<ErrorEnvelope>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createLanguage>>, TError,{data: BodyType<LanguageInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof createLanguage>>,
@@ -1056,6 +1059,78 @@ export const useCreateLanguage = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getCreateLanguageMutationOptions(options));
+    }
+
+export const getImportLanguageUrl = () => {
+
+
+
+
+  return `/api/languages/import`
+}
+
+/**
+ * Requires sign-in. Imported language and questions become private to the authenticated user.
+ * @summary Import a language into the user's workspace
+ */
+export const importLanguage = async (languageImportInput: LanguageImportInput, options?: RequestInit): Promise<Language> => {
+
+  return customFetch<Language>(getImportLanguageUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      languageImportInput,)
+  }
+);}
+
+
+
+
+export const getImportLanguageMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importLanguage>>, TError,{data: BodyType<LanguageImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importLanguage>>, TError,{data: BodyType<LanguageImportInput>}, TContext> => {
+
+const mutationKey = ['importLanguage'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importLanguage>>, {data: BodyType<LanguageImportInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  importLanguage(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportLanguageMutationResult = NonNullable<Awaited<ReturnType<typeof importLanguage>>>
+    export type ImportLanguageMutationBody = BodyType<LanguageImportInput>
+    export type ImportLanguageMutationError = ErrorType<ErrorEnvelope>
+
+    /**
+ * @summary Import a language into the user's workspace
+ */
+export const useImportLanguage = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importLanguage>>, TError,{data: BodyType<LanguageImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof importLanguage>>,
+        TError,
+        {data: BodyType<LanguageImportInput>},
+        TContext
+      > => {
+      return useMutation(getImportLanguageMutationOptions(options));
     }
 
 export const getGetLanguageUrl = (id: number,) => {
@@ -1162,7 +1237,7 @@ export const updateLanguage = async (id: number,
 
 
 
-export const getUpdateLanguageMutationOptions = <TError = ErrorType<void>,
+export const getUpdateLanguageMutationOptions = <TError = ErrorType<ErrorEnvelope | void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateLanguage>>, TError,{id: number;data: BodyType<LanguageUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateLanguage>>, TError,{id: number;data: BodyType<LanguageUpdate>}, TContext> => {
 
@@ -1191,12 +1266,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateLanguageMutationResult = NonNullable<Awaited<ReturnType<typeof updateLanguage>>>
     export type UpdateLanguageMutationBody = BodyType<LanguageUpdate>
-    export type UpdateLanguageMutationError = ErrorType<void>
+    export type UpdateLanguageMutationError = ErrorType<ErrorEnvelope | void>
 
     /**
  * @summary Update a language
  */
-export const useUpdateLanguage = <TError = ErrorType<void>,
+export const useUpdateLanguage = <TError = ErrorType<ErrorEnvelope | void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateLanguage>>, TError,{id: number;data: BodyType<LanguageUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof updateLanguage>>,
@@ -1232,7 +1307,7 @@ export const deleteLanguage = async (id: number, options?: RequestInit): Promise
 
 
 
-export const getDeleteLanguageMutationOptions = <TError = ErrorType<unknown>,
+export const getDeleteLanguageMutationOptions = <TError = ErrorType<ErrorEnvelope | void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteLanguage>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteLanguage>>, TError,{id: number}, TContext> => {
 
@@ -1261,12 +1336,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteLanguageMutationResult = NonNullable<Awaited<ReturnType<typeof deleteLanguage>>>
 
-    export type DeleteLanguageMutationError = ErrorType<unknown>
+    export type DeleteLanguageMutationError = ErrorType<ErrorEnvelope | void>
 
     /**
  * @summary Delete a language
  */
-export const useDeleteLanguage = <TError = ErrorType<unknown>,
+export const useDeleteLanguage = <TError = ErrorType<ErrorEnvelope | void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteLanguage>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof deleteLanguage>>,
@@ -1275,6 +1350,77 @@ export const useDeleteLanguage = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getDeleteLanguageMutationOptions(options));
+    }
+
+export const getCopyLanguageUrl = (id: number,) => {
+
+
+
+
+  return `/api/languages/${id}/copy`
+}
+
+/**
+ * Requires sign-in. Copies only shared questions and creates personal records.
+ * @summary Copy a shared language into the user's workspace
+ */
+export const copyLanguage = async (id: number, options?: RequestInit): Promise<Language> => {
+
+  return customFetch<Language>(getCopyLanguageUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getCopyLanguageMutationOptions = <TError = ErrorType<ErrorEnvelope | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof copyLanguage>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof copyLanguage>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['copyLanguage'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof copyLanguage>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  copyLanguage(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CopyLanguageMutationResult = NonNullable<Awaited<ReturnType<typeof copyLanguage>>>
+
+    export type CopyLanguageMutationError = ErrorType<ErrorEnvelope | void>
+
+    /**
+ * @summary Copy a shared language into the user's workspace
+ */
+export const useCopyLanguage = <TError = ErrorType<ErrorEnvelope | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof copyLanguage>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof copyLanguage>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getCopyLanguageMutationOptions(options));
     }
 
 export const getListQuestionsUrl = (params?: ListQuestionsParams,) => {
@@ -1370,6 +1516,7 @@ export const getCreateQuestionUrl = () => {
 }
 
 /**
+ * Requires sign-in. The new question belongs to the authenticated user.
  * @summary Create a new question
  */
 export const createQuestion = async (questionInput: QuestionInput, options?: RequestInit): Promise<Question> => {
@@ -1387,7 +1534,7 @@ export const createQuestion = async (questionInput: QuestionInput, options?: Req
 
 
 
-export const getCreateQuestionMutationOptions = <TError = ErrorType<unknown>,
+export const getCreateQuestionMutationOptions = <TError = ErrorType<ErrorEnvelope | void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createQuestion>>, TError,{data: BodyType<QuestionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createQuestion>>, TError,{data: BodyType<QuestionInput>}, TContext> => {
 
@@ -1416,12 +1563,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateQuestionMutationResult = NonNullable<Awaited<ReturnType<typeof createQuestion>>>
     export type CreateQuestionMutationBody = BodyType<QuestionInput>
-    export type CreateQuestionMutationError = ErrorType<unknown>
+    export type CreateQuestionMutationError = ErrorType<ErrorEnvelope | void>
 
     /**
  * @summary Create a new question
  */
-export const useCreateQuestion = <TError = ErrorType<unknown>,
+export const useCreateQuestion = <TError = ErrorType<ErrorEnvelope | void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createQuestion>>, TError,{data: BodyType<QuestionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof createQuestion>>,
@@ -1441,7 +1588,8 @@ export const getDeleteAllQuestionsUrl = () => {
 }
 
 /**
- * @summary Delete all questions
+ * Requires sign-in. Shared questions are never deleted by this operation.
+ * @summary Delete all of the user's personal questions
  */
 export const deleteAllQuestions = async ( options?: RequestInit): Promise<void> => {
 
@@ -1457,7 +1605,7 @@ export const deleteAllQuestions = async ( options?: RequestInit): Promise<void> 
 
 
 
-export const getDeleteAllQuestionsMutationOptions = <TError = ErrorType<unknown>,
+export const getDeleteAllQuestionsMutationOptions = <TError = ErrorType<ErrorEnvelope>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAllQuestions>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteAllQuestions>>, TError,void, TContext> => {
 
@@ -1486,12 +1634,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteAllQuestionsMutationResult = NonNullable<Awaited<ReturnType<typeof deleteAllQuestions>>>
 
-    export type DeleteAllQuestionsMutationError = ErrorType<unknown>
+    export type DeleteAllQuestionsMutationError = ErrorType<ErrorEnvelope>
 
     /**
- * @summary Delete all questions
+ * @summary Delete all of the user's personal questions
  */
-export const useDeleteAllQuestions = <TError = ErrorType<unknown>,
+export const useDeleteAllQuestions = <TError = ErrorType<ErrorEnvelope>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAllQuestions>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof deleteAllQuestions>>,
@@ -1588,6 +1736,7 @@ export const getUpdateQuestionUrl = (id: number,) => {
 }
 
 /**
+ * Text changes are allowed only for owned questions. Stars are private to the authenticated user and may be changed on visible shared questions.
  * @summary Update a question
  */
 export const updateQuestion = async (id: number,
@@ -1606,7 +1755,7 @@ export const updateQuestion = async (id: number,
 
 
 
-export const getUpdateQuestionMutationOptions = <TError = ErrorType<unknown>,
+export const getUpdateQuestionMutationOptions = <TError = ErrorType<ErrorEnvelope | void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateQuestion>>, TError,{id: number;data: BodyType<QuestionUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateQuestion>>, TError,{id: number;data: BodyType<QuestionUpdate>}, TContext> => {
 
@@ -1635,12 +1784,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateQuestionMutationResult = NonNullable<Awaited<ReturnType<typeof updateQuestion>>>
     export type UpdateQuestionMutationBody = BodyType<QuestionUpdate>
-    export type UpdateQuestionMutationError = ErrorType<unknown>
+    export type UpdateQuestionMutationError = ErrorType<ErrorEnvelope | void>
 
     /**
  * @summary Update a question
  */
-export const useUpdateQuestion = <TError = ErrorType<unknown>,
+export const useUpdateQuestion = <TError = ErrorType<ErrorEnvelope | void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateQuestion>>, TError,{id: number;data: BodyType<QuestionUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof updateQuestion>>,
@@ -1676,7 +1825,7 @@ export const deleteQuestion = async (id: number, options?: RequestInit): Promise
 
 
 
-export const getDeleteQuestionMutationOptions = <TError = ErrorType<unknown>,
+export const getDeleteQuestionMutationOptions = <TError = ErrorType<ErrorEnvelope | void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteQuestion>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteQuestion>>, TError,{id: number}, TContext> => {
 
@@ -1705,12 +1854,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteQuestionMutationResult = NonNullable<Awaited<ReturnType<typeof deleteQuestion>>>
 
-    export type DeleteQuestionMutationError = ErrorType<unknown>
+    export type DeleteQuestionMutationError = ErrorType<ErrorEnvelope | void>
 
     /**
  * @summary Delete a question
  */
-export const useDeleteQuestion = <TError = ErrorType<unknown>,
+export const useDeleteQuestion = <TError = ErrorType<ErrorEnvelope | void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteQuestion>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof deleteQuestion>>,
@@ -1719,6 +1868,77 @@ export const useDeleteQuestion = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getDeleteQuestionMutationOptions(options));
+    }
+
+export const getCopyQuestionUrl = (id: number,) => {
+
+
+
+
+  return `/api/questions/${id}/copy`
+}
+
+/**
+ * Requires sign-in. The copy starts with fresh practice progress.
+ * @summary Copy a shared question into the user's workspace
+ */
+export const copyQuestion = async (id: number, options?: RequestInit): Promise<Question> => {
+
+  return customFetch<Question>(getCopyQuestionUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getCopyQuestionMutationOptions = <TError = ErrorType<ErrorEnvelope | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof copyQuestion>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof copyQuestion>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['copyQuestion'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof copyQuestion>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  copyQuestion(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CopyQuestionMutationResult = NonNullable<Awaited<ReturnType<typeof copyQuestion>>>
+
+    export type CopyQuestionMutationError = ErrorType<ErrorEnvelope | void>
+
+    /**
+ * @summary Copy a shared question into the user's workspace
+ */
+export const useCopyQuestion = <TError = ErrorType<ErrorEnvelope | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof copyQuestion>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof copyQuestion>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getCopyQuestionMutationOptions(options));
     }
 
 export const getGetDueCardsUrl = (params?: GetDueCardsParams,) => {

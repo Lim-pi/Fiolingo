@@ -4,10 +4,14 @@ import {
   useListLanguages,
   getListLanguagesQueryKey,
   useCreateLanguage,
+  useCopyLanguage,
   useUpdateLanguage,
   useDeleteLanguage,
+  getListQuestionsQueryKey,
+  getGetDueCardsQueryKey,
   Language,
 } from "@workspace/api-client-react";
+import { useAuth } from "@workspace/replit-auth-web";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -22,6 +26,7 @@ import {
   MessageSquare,
   Loader2,
   Upload,
+  Copy,
 } from "lucide-react";
 import {
   Dialog,
@@ -56,6 +61,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 export default function LanguagesPage() {
   const [, setLocation] = useLocation();
+  const { user, isAuthenticated, login } = useAuth();
   const [search, setSearch] = useState("");
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -68,11 +74,15 @@ export default function LanguagesPage() {
 
   const [formData, setFormData] = useState({ name: "", description: "" });
 
-  const { data: languages, isLoading } = useListLanguages(
-    { query: { queryKey: getListLanguagesQueryKey() } }
-  );
+  const { data: languages, isLoading } = useListLanguages({
+    query: {
+      queryKey: [...getListLanguagesQueryKey(), user?.id ?? "anonymous"],
+      refetchOnMount: "always",
+    },
+  });
 
   const createLanguage = useCreateLanguage();
+  const copyLanguage = useCopyLanguage();
   const updateLanguage = useUpdateLanguage();
   const deleteLanguage = useDeleteLanguage();
 
@@ -81,8 +91,14 @@ export default function LanguagesPage() {
       l.name.toLowerCase().includes(search.toLowerCase()) ||
       (l.description && l.description.toLowerCase().includes(search.toLowerCase()))
   );
+  const personalLanguages = filteredLanguages?.filter((language) => language.ownerId !== null) ?? [];
+  const sharedLanguages = filteredLanguages?.filter((language) => language.ownerId === null) ?? [];
 
   const handleOpenCreate = () => {
+    if (!isAuthenticated) {
+      login(`${window.location.pathname}${window.location.search}`);
+      return;
+    }
     setFormData({ name: "", description: "" });
     setIsCreateOpen(true);
   };
@@ -133,6 +149,8 @@ export default function LanguagesPage() {
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getListLanguagesQueryKey() });
+            queryClient.invalidateQueries({ queryKey: getListQuestionsQueryKey() });
+            queryClient.invalidateQueries({ queryKey: getGetDueCardsQueryKey() });
           toast({ title: "Language deleted" });
           setDeletingLanguage(null);
         },
@@ -142,6 +160,11 @@ export default function LanguagesPage() {
   };
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!isAuthenticated) {
+      login(`${window.location.pathname}${window.location.search}`);
+      e.target.value = "";
+      return;
+    }
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = "";
@@ -171,7 +194,106 @@ export default function LanguagesPage() {
     }
   };
 
+  const handleCopy = (lang: Language, event: React.MouseEvent) => {
+    event.stopPropagation();
+    if (!isAuthenticated) {
+      login(`${window.location.pathname}${window.location.search}`);
+      return;
+    }
+    copyLanguage.mutate(
+      { id: lang.id },
+      {
+        onSuccess: async (copy) => {
+          await queryClient.invalidateQueries({ queryKey: getListLanguagesQueryKey() });
+          toast({ title: `Copied "${lang.name}" to your languages` });
+          setLocation(`/languages/${copy.id}`);
+        },
+        onError: (error) => {
+          if ((error as { status?: number }).status === 401) {
+            login(`${window.location.pathname}${window.location.search}`);
+            return;
+          }
+          toast({ title: "Could not copy this language", variant: "destructive" });
+        },
+      },
+    );
+  };
+
   const isSubmitting = createLanguage.isPending || updateLanguage.isPending;
+  const renderLanguageCards = (items: Language[]) => (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {items.map((lang) => (
+        <Card
+          key={lang.id}
+          className="group hover:border-primary/50 transition-all duration-200 shadow-sm overflow-hidden flex flex-col hover:shadow-md cursor-pointer"
+          onClick={() => setLocation(`/languages/${lang.id}`)}
+        >
+          <div className="p-5 flex-1 flex flex-col">
+            <div className="flex justify-between items-start mb-2">
+              <div>
+                <h3 className="font-serif text-xl font-semibold text-foreground group-hover:text-primary transition-colors">
+                  {lang.name}
+                </h3>
+                {lang.ownerId === null && (
+                  <p className="mt-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    Shared collection
+                  </p>
+                )}
+              </div>
+              {lang.ownerId !== null ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 -mr-2 -mt-2 opacity-0 group-hover:opacity-100 transition-opacity focus:opacity-100"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <MoreVertical className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" onClick={(event) => event.stopPropagation()}>
+                    <DropdownMenuItem onClick={() => handleOpenEdit(lang)}>
+                      <Pencil className="mr-2 h-4 w-4" /> Edit
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      className="text-destructive focus:text-destructive"
+                      onClick={() => setDeletingLanguage(lang)}
+                    >
+                      <Trash2 className="mr-2 h-4 w-4" /> Delete
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={(event) => handleCopy(lang, event)}
+                  disabled={copyLanguage.isPending}
+                >
+                  <Copy className="mr-2 h-4 w-4" />
+                  Copy
+                </Button>
+              )}
+            </div>
+            {lang.description && (
+              <p className="text-sm text-muted-foreground line-clamp-2 mb-4 flex-1">
+                {lang.description}
+              </p>
+            )}
+            <div className="mt-auto pt-4 flex items-center gap-4 text-xs text-muted-foreground border-t border-border/50">
+              <div className="flex items-center gap-1.5">
+                <MessageSquare className="h-3.5 w-3.5" />
+                <span className="font-medium text-foreground">{lang.questionCount || 0}</span> questions
+              </div>
+            </div>
+          </div>
+        </Card>
+      ))}
+    </div>
+  );
 
   return (
     <Layout>
@@ -215,79 +337,51 @@ export default function LanguagesPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {isLoading ? (
-            Array(4)
-              .fill(0)
-              .map((_, i) => <Skeleton key={i} className="h-32 w-full rounded-xl" />)
-          ) : filteredLanguages?.length === 0 ? (
-            <div className="col-span-full text-center py-12 px-4 border border-dashed rounded-lg bg-card/50">
-              <div className="bg-secondary/50 w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4">
-                <Globe className="h-6 w-6 text-muted-foreground" />
-              </div>
-              <h3 className="text-lg font-medium text-foreground mb-1">No languages found</h3>
-              <p className="text-muted-foreground mb-4">
-                {search ? "No languages match your search." : "You haven't added any languages yet."}
-              </p>
-              {!search && (
-                <Button variant="outline" onClick={handleOpenCreate}>
-                  Create your first language
-                </Button>
-              )}
+        {isLoading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-32 w-full rounded-xl" />)}
+          </div>
+        ) : filteredLanguages?.length === 0 ? (
+          <div className="text-center py-12 px-4 border border-dashed rounded-lg bg-card/50">
+            <div className="bg-secondary/50 w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4">
+              <Globe className="h-6 w-6 text-muted-foreground" />
             </div>
-          ) : (
-            filteredLanguages?.map((lang) => (
-              <Card
-                key={lang.id}
-                className="group hover:border-primary/50 transition-all duration-200 shadow-sm overflow-hidden flex flex-col hover:shadow-md cursor-pointer"
-                onClick={() => setLocation(`/languages/${lang.id}`)}
-              >
-                <div className="p-5 flex-1 flex flex-col">
-                  <div className="flex justify-between items-start mb-2">
-                    <h3 className="font-serif text-xl font-semibold text-foreground group-hover:text-primary transition-colors">
-                      {lang.name}
-                    </h3>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 -mr-2 -mt-2 opacity-0 group-hover:opacity-100 transition-opacity focus:opacity-100"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <MoreVertical className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                        <DropdownMenuItem onClick={() => handleOpenEdit(lang)}>
-                          <Pencil className="mr-2 h-4 w-4" /> Edit
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          className="text-destructive focus:text-destructive"
-                          onClick={() => setDeletingLanguage(lang)}
-                        >
-                          <Trash2 className="mr-2 h-4 w-4" /> Delete
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
-                  {lang.description && (
-                    <p className="text-sm text-muted-foreground line-clamp-2 mb-4 flex-1">
-                      {lang.description}
-                    </p>
-                  )}
-                  <div className="mt-auto pt-4 flex items-center gap-4 text-xs text-muted-foreground border-t border-border/50">
-                    <div className="flex items-center gap-1.5">
-                      <MessageSquare className="h-3.5 w-3.5" />
-                      <span className="font-medium text-foreground">{lang.questionCount || 0}</span> questions
-                    </div>
-                  </div>
-                </div>
-              </Card>
-            ))
-          )}
-        </div>
+            <h3 className="text-lg font-medium text-foreground mb-1">No languages found</h3>
+            <p className="text-muted-foreground mb-4">
+              {search ? "No languages match your search." : "Your workspace is empty. Shared languages remain available below once they match your search."}
+            </p>
+            {!search && (
+              <Button variant="outline" onClick={handleOpenCreate}>
+                Create your first language
+              </Button>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-8">
+            <section className="space-y-3">
+              <div>
+                <h2 className="text-xl font-semibold">Your workspace</h2>
+                <p className="text-sm text-muted-foreground">Only you can see and manage these languages.</p>
+              </div>
+              {personalLanguages.length > 0 ? renderLanguageCards(personalLanguages) : (
+                <p className="rounded-lg border border-dashed p-5 text-sm text-muted-foreground">
+                  No personal languages yet. Create one or copy a shared language to get started.
+                </p>
+              )}
+            </section>
+            <section className="space-y-3">
+              <div>
+                <h2 className="text-xl font-semibold">Shared collection</h2>
+                <p className="text-sm text-muted-foreground">Shared languages are read-only until you copy them to your workspace.</p>
+              </div>
+              {sharedLanguages.length > 0 ? renderLanguageCards(sharedLanguages) : (
+                <p className="rounded-lg border border-dashed p-5 text-sm text-muted-foreground">
+                  No shared languages match this search.
+                </p>
+              )}
+            </section>
+          </div>
+        )}
       </div>
 
       {/* Create / Edit Dialog */}
