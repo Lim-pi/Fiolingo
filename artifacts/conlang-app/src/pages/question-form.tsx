@@ -22,7 +22,7 @@ import { ArrowLeft, Plus, X, Loader2, CheckSquare, Minus, Upload, Copy } from "l
 import { getListQuestionsQueryKey, getGetDueCardsQueryKey } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
 import { splitAnnotationText, type AnnotationCategory } from "@/lib/annotation";
-import { useAuth } from "@workspace/replit-auth-web";
+import { useAuth } from "@workspace/auth-web";
 import { ZoomableImage } from "@/components/zoomable-image";
 
 // ---------------------------------------------------------------------------

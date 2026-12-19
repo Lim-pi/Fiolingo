@@ -19,7 +19,7 @@ import { Loader2, ArrowRight, XCircle, CheckCircle2, RotateCcw, Home, Shuffle, S
 import { cn } from "@/lib/utils";
 import { splitAnnotationText, type AnnotationCategory } from "@/lib/annotation";
 import { ZoomableImage } from "@/components/zoomable-image";
-import { useAuth } from "@workspace/replit-auth-web";
+import { useAuth } from "@workspace/auth-web";
 
 // ---------------------------------------------------------------------------
 // Pattern matching helpers

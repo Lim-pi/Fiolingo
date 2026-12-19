@@ -1,4 +1,4 @@
-import { Readable } from 'stream';
+import crypto from 'crypto';
 import {
   FinalizeImageUploadBody,
   FinalizeImageUploadResponse,
@@ -6,18 +6,15 @@ import {
   RequestUploadUrlBody,
   RequestUploadUrlResponse,
 } from '@workspace/api-zod';
-import { Router, type IRouter, type Request, type Response } from 'express';
+import { db, imageBlobsTable, imageUploadsTable } from '@workspace/db';
 import { eq } from 'drizzle-orm';
-import { db, imageUploadsTable } from '@workspace/db';
+import express, { Router, type IRouter, type Request, type Response } from 'express';
 
-import { ObjectPermission } from '../lib/objectAcl';
-import {
-  ObjectNotFoundError,
-  ObjectStorageService,
-} from '../lib/objectStorage';
+// Images are stored in Postgres (table image_blobs). The three-step flow below
+// (request a URL, PUT the bytes to it, finalize) is unchanged from the original
+// object-storage version, so the web app did not need to change.
 
 const router: IRouter = Router();
-const objectStorageService = new ObjectStorageService();
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set([
@@ -28,20 +25,21 @@ const ALLOWED_IMAGE_TYPES = new Set([
   'image/webp',
 ]);
 
+function getOrigin(req: Request): string {
+  return `${req.protocol}://${req.get('host')}`;
+}
+
 /**
  * POST /storage/uploads/request-url
  *
- * Request a presigned URL for file upload.
- * The client sends JSON metadata (name, size, contentType) — NOT the file.
- * Then uploads the file directly to the returned presigned URL.
- * Requires auth middleware so public callers cannot mint write-capable URLs.
+ * The client sends JSON metadata (name, size, contentType), not the file, and
+ * gets back a URL to PUT the file to. Requires sign-in.
  */
 router.post(
   '/storage/uploads/request-url',
   async (req: Request, res: Response) => {
     if (!req.isAuthenticated()) {
       res.status(401).json({ error: 'Unauthorized' });
-
       return;
     }
 
@@ -58,12 +56,8 @@ router.post(
         return;
       }
 
-      const uploadURL = await objectStorageService.getObjectEntityUploadURL();
-      const objectPath =
-        objectStorageService.normalizeObjectEntityPath(uploadURL);
-      if (!objectPath.startsWith('/objects/uploads/')) {
-        throw new Error('Generated upload path is not an object upload path');
-      }
+      const id = crypto.randomUUID();
+      const objectPath = `/objects/uploads/${id}`;
       await db.insert(imageUploadsTable).values({
         objectPath,
         ownerId: req.user.id,
@@ -74,14 +68,77 @@ router.post(
 
       res.json(
         RequestUploadUrlResponse.parse({
-          uploadURL,
+          uploadURL: `${getOrigin(req)}/api/storage/uploads/${id}/data`,
           objectPath,
           metadata: { name, size, contentType },
         }),
       );
     } catch (error) {
-      req.log.error({ err: error }, 'Error generating upload URL');
+      req.log.error({ err: error }, 'Error preparing upload');
       res.status(500).json({ error: 'Failed to generate upload URL' });
+    }
+  },
+);
+
+/**
+ * PUT /storage/uploads/:id/data
+ *
+ * Receives the raw image bytes for an upload created above. Only the user who
+ * requested the upload can send bytes, and only once.
+ */
+router.put(
+  '/storage/uploads/:id/data',
+  express.raw({ type: () => true, limit: MAX_IMAGE_SIZE }),
+  async (req: Request, res: Response): Promise<void> => {
+    if (!req.isAuthenticated()) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+
+    const parsed = GetStorageObjectParams.safeParse(req.params);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid upload id' });
+      return;
+    }
+    const objectPath = `/objects/uploads/${parsed.data.id}`;
+
+    try {
+      const [upload] = await db
+        .select()
+        .from(imageUploadsTable)
+        .where(eq(imageUploadsTable.objectPath, objectPath));
+      if (!upload) {
+        res.status(404).json({ error: 'Upload not found' });
+        return;
+      }
+      if (upload.ownerId !== req.user.id) {
+        res.status(403).json({ error: 'Upload belongs to another user' });
+        return;
+      }
+      if (upload.status !== 'pending') {
+        res.status(409).json({ error: 'Upload already completed' });
+        return;
+      }
+
+      const body = req.body;
+      const sentType = String(req.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase();
+      if (
+        !Buffer.isBuffer(body) ||
+        body.length !== upload.fileSize ||
+        sentType !== upload.contentType
+      ) {
+        res.status(400).json({ error: 'Uploaded image does not match the request' });
+        return;
+      }
+
+      await db
+        .insert(imageBlobsTable)
+        .values({ objectPath, data: body })
+        .onConflictDoNothing();
+      res.status(200).json({ ok: true });
+    } catch (error) {
+      req.log.error({ err: error }, 'Error storing upload');
+      res.status(500).json({ error: 'Failed to store image' });
     }
   },
 );
@@ -100,42 +157,33 @@ router.post(
       return;
     }
 
-    const [upload] = await db
-      .select()
-      .from(imageUploadsTable)
-      .where(eq(imageUploadsTable.objectPath, parsed.data.objectPath));
-    if (!upload) {
-      res.status(404).json({ error: 'Upload not found' });
-      return;
-    }
-    if (upload.ownerId !== req.user.id) {
-      res.status(403).json({ error: 'Upload belongs to another user' });
-      return;
-    }
-    if (upload.status === 'ready') {
-      res.json(FinalizeImageUploadResponse.parse({ imagePath: upload.objectPath }));
-      return;
-    }
-
     try {
-      const objectFile = await objectStorageService.getObjectEntityFile(upload.objectPath);
-      const [metadata] = await objectFile.getMetadata();
-      const actualType = String(metadata.contentType ?? '').toLowerCase();
-      const actualSize = Number(metadata.size ?? 0);
-      if (
-        !ALLOWED_IMAGE_TYPES.has(actualType) ||
-        actualType !== upload.contentType ||
-        actualSize !== upload.fileSize ||
-        actualSize > MAX_IMAGE_SIZE
-      ) {
-        res.status(400).json({ error: 'Uploaded image metadata does not match the request' });
+      const [upload] = await db
+        .select()
+        .from(imageUploadsTable)
+        .where(eq(imageUploadsTable.objectPath, parsed.data.objectPath));
+      if (!upload) {
+        res.status(404).json({ error: 'Upload not found' });
+        return;
+      }
+      if (upload.ownerId !== req.user.id) {
+        res.status(403).json({ error: 'Upload belongs to another user' });
+        return;
+      }
+      if (upload.status === 'ready') {
+        res.json(FinalizeImageUploadResponse.parse({ imagePath: upload.objectPath }));
         return;
       }
 
-      await objectStorageService.trySetObjectEntityAclPolicy(upload.objectPath, {
-        owner: req.user.id,
-        visibility: 'public',
-      });
+      const [blob] = await db
+        .select({ objectPath: imageBlobsTable.objectPath })
+        .from(imageBlobsTable)
+        .where(eq(imageBlobsTable.objectPath, upload.objectPath));
+      if (!blob) {
+        res.status(404).json({ error: 'Uploaded image not found' });
+        return;
+      }
+
       await db
         .update(imageUploadsTable)
         .set({ status: 'ready' })
@@ -143,10 +191,6 @@ router.post(
 
       res.json(FinalizeImageUploadResponse.parse({ imagePath: upload.objectPath }));
     } catch (error) {
-      if (error instanceof ObjectNotFoundError) {
-        res.status(404).json({ error: 'Uploaded image not found' });
-        return;
-      }
       req.log.error({ err: error }, 'Error finalizing image upload');
       res.status(500).json({ error: 'Failed to finalize image upload' });
     }
@@ -154,91 +198,41 @@ router.post(
 );
 
 /**
- * GET /storage/public-objects/*
+ * GET /storage/objects/uploads/:id
  *
- * Serve public assets from PUBLIC_OBJECT_SEARCH_PATHS.
- * These are unconditionally public — no authentication or ACL checks.
- * IMPORTANT: Always provide this endpoint when object storage is set up.
- */
-router.get(
-  '/storage/public-objects/*filePath',
-  async (req: Request, res: Response) => {
-    try {
-      const raw = req.params.filePath;
-      const filePath = Array.isArray(raw) ? raw.join('/') : raw;
-      const file = await objectStorageService.searchPublicObject(filePath);
-      if (!file) {
-        res.status(404).json({ error: 'File not found' });
-        return;
-      }
-
-      const response = await objectStorageService.downloadObject(file);
-
-      res.status(response.status);
-      response.headers.forEach((value, key) => res.setHeader(key, value));
-
-      if (response.body) {
-        const nodeStream = Readable.fromWeb(
-          response.body as ReadableStream<Uint8Array>,
-        );
-        nodeStream.pipe(res);
-      } else {
-        res.end();
-      }
-    } catch (error) {
-      req.log.error({ err: error }, 'Error serving public object');
-      res.status(500).json({ error: 'Failed to serve public object' });
-    }
-  },
-);
-
-/**
- * GET /storage/objects/*
- *
- * Serve object entities from PRIVATE_OBJECT_DIR.
- * These are served from a separate path from /public-objects and can optionally
- * be protected with authentication or ACL checks based on the use case.
+ * Serves a finished upload. Published images are viewable by anyone, matching
+ * the original behaviour (the URL is an unguessable UUID).
  */
 router.get('/storage/objects/uploads/:id', async (req: Request, res: Response) => {
+  const parsed = GetStorageObjectParams.safeParse(req.params);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid object id' });
+    return;
+  }
+  const objectPath = `/objects/uploads/${parsed.data.id}`;
+
   try {
-    const parsed = GetStorageObjectParams.safeParse(req.params);
-    if (!parsed.success) {
-      res.status(400).json({ error: 'Invalid object id' });
-      return;
-    }
-    const objectPath = `/objects/uploads/${parsed.data.id}`;
-    const objectFile =
-      await objectStorageService.getObjectEntityFile(objectPath);
+    const [row] = await db
+      .select({
+        contentType: imageUploadsTable.contentType,
+        status: imageUploadsTable.status,
+        data: imageBlobsTable.data,
+      })
+      .from(imageUploadsTable)
+      .innerJoin(imageBlobsTable, eq(imageBlobsTable.objectPath, imageUploadsTable.objectPath))
+      .where(eq(imageUploadsTable.objectPath, objectPath));
 
-    const canAccess = await objectStorageService.canAccessObjectEntity({
-      userId: req.isAuthenticated() ? req.user.id : undefined,
-      objectFile,
-      requestedPermission: ObjectPermission.READ,
-    });
-    if (!canAccess) {
-      res.status(403).json({ error: 'Forbidden' });
-      return;
-    }
-
-    const response = await objectStorageService.downloadObject(objectFile);
-
-    res.status(response.status);
-    response.headers.forEach((value, key) => res.setHeader(key, value));
-
-    if (response.body) {
-      const nodeStream = Readable.fromWeb(
-        response.body as ReadableStream<Uint8Array>,
-      );
-      nodeStream.pipe(res);
-    } else {
-      res.end();
-    }
-  } catch (error) {
-    if (error instanceof ObjectNotFoundError) {
-      req.log.warn({ err: error }, 'Object not found');
+    if (!row || row.status !== 'ready') {
       res.status(404).json({ error: 'Object not found' });
       return;
     }
+
+    res.setHeader('Content-Type', row.contentType);
+    res.setHeader('Content-Length', String(row.data.length));
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.end(row.data);
+  } catch (error) {
     req.log.error({ err: error }, 'Error serving object');
     res.status(500).json({ error: 'Failed to serve object' });
   }

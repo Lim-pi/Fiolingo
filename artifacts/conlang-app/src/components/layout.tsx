@@ -2,7 +2,7 @@ import { Link, useLocation } from "wouter";
 import { Home, List, Play, BookOpen, Globe, Menu, X, LogIn, LogOut, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
-import { useAuth } from "@workspace/replit-auth-web";
+import { useAuth } from "@workspace/auth-web";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();

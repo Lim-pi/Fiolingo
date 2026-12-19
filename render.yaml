@@ -1,0 +1,35 @@
+# Render Blueprint: one free web service that serves both the API and the web app.
+# Docs: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: conlingo
+    runtime: node
+    plan: free
+    region: frankfurt # closest to the Neon database (aws-eu-central-1)
+    healthCheckPath: /api/healthz
+    buildCommand: >-
+      corepack enable &&
+      pnpm install --frozen-lockfile --prod=false &&
+      pnpm --filter @workspace/conlang-app run build &&
+      pnpm --filter @workspace/api-server run build
+    startCommand: node --enable-source-maps artifacts/api-server/dist/index.mjs
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: STATIC_DIR
+        value: artifacts/conlang-app/dist/public
+      # Neon connection string (pooled), set in the Render dashboard.
+      - key: DATABASE_URL
+        sync: false
+      # Signs login cookies; Render generates a random value once.
+      - key: BETTER_AUTH_SECRET
+        generateValue: true
+      # OAuth app credentials. Leave a provider's pair empty to hide its button.
+      - key: GITHUB_CLIENT_ID
+        sync: false
+      - key: GITHUB_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false

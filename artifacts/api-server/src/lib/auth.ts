@@ -1,83 +1,82 @@
-import crypto from 'crypto';
-import type { AuthUser } from '@workspace/api-zod';
-import { db, sessionsTable } from '@workspace/db';
-import { eq } from 'drizzle-orm';
-import { type Request, type Response } from 'express';
-import * as client from 'openid-client';
+import {
+  authAccountsTable,
+  authSessionsTable,
+  authVerificationsTable,
+  db,
+  usersTable,
+} from '@workspace/db';
+import { betterAuth } from 'better-auth';
+import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 
-export const ISSUER_URL = process.env.ISSUER_URL ?? 'https://replit.com/oidc';
-export const SESSION_COOKIE = 'sid';
-export const SESSION_TTL = 7 * 24 * 60 * 60 * 1000;
+/** Where Better Auth's own endpoints live (sign-in, callbacks, sign-out). */
+export const AUTH_BASE_PATH = '/api/identity';
 
-export interface SessionData {
-  user: AuthUser;
-  access_token: string;
-  refresh_token?: string;
-  expires_at?: number;
+// Public address of the site. Render provides RENDER_EXTERNAL_URL automatically.
+const baseURL =
+  process.env.BETTER_AUTH_URL ??
+  process.env.RENDER_EXTERNAL_URL ??
+  'http://localhost:5173';
+
+if (!process.env.BETTER_AUTH_SECRET && process.env.NODE_ENV === 'production') {
+  throw new Error('BETTER_AUTH_SECRET must be set in production.');
 }
 
-let oidcConfig: client.Configuration | null = null;
+const githubConfigured =
+  !!process.env.GITHUB_CLIENT_ID && !!process.env.GITHUB_CLIENT_SECRET;
+const googleConfigured =
+  !!process.env.GOOGLE_CLIENT_ID && !!process.env.GOOGLE_CLIENT_SECRET;
 
-export async function getOidcConfig(): Promise<client.Configuration> {
-  if (!oidcConfig) {
-    oidcConfig = await client.discovery(
-      new URL(ISSUER_URL),
-      process.env.REPL_ID!,
-    );
-  }
-  return oidcConfig;
+export type AuthProviderId = 'github' | 'google';
+
+export function configuredProviders(): AuthProviderId[] {
+  const providers: AuthProviderId[] = [];
+  if (githubConfigured) providers.push('github');
+  if (googleConfigured) providers.push('google');
+  return providers;
 }
 
-export async function createSession(data: SessionData): Promise<string> {
-  const sid = crypto.randomBytes(32).toString('hex');
-  await db.insert(sessionsTable).values({
-    sid,
-    sess: data as unknown as Record<string, unknown>,
-    expire: new Date(Date.now() + SESSION_TTL),
-  });
-  return sid;
-}
-
-export async function getSession(sid: string): Promise<SessionData | null> {
-  const [row] = await db
-    .select()
-    .from(sessionsTable)
-    .where(eq(sessionsTable.sid, sid));
-
-  if (!row || row.expire < new Date()) {
-    if (row) await deleteSession(sid);
-    return null;
-  }
-
-  return row.sess as unknown as SessionData;
-}
-
-export async function updateSession(
-  sid: string,
-  data: SessionData,
-): Promise<void> {
-  await db
-    .update(sessionsTable)
-    .set({
-      sess: data as unknown as Record<string, unknown>,
-      expire: new Date(Date.now() + SESSION_TTL),
-    })
-    .where(eq(sessionsTable.sid, sid));
-}
-
-export async function deleteSession(sid: string): Promise<void> {
-  await db.delete(sessionsTable).where(eq(sessionsTable.sid, sid));
-}
-
-export async function clearSession(res: Response, sid?: string): Promise<void> {
-  if (sid) await deleteSession(sid);
-  res.clearCookie(SESSION_COOKIE, { path: '/' });
-}
-
-export function getSessionId(req: Request): string | undefined {
-  const authHeader = req.headers['authorization'];
-  if (authHeader?.startsWith('Bearer ')) {
-    return authHeader.slice(7);
-  }
-  return req.cookies?.[SESSION_COOKIE];
-}
+export const auth = betterAuth({
+  baseURL,
+  basePath: AUTH_BASE_PATH,
+  secret: process.env.BETTER_AUTH_SECRET ?? 'dev-only-secret-change-me-in-production-00000',
+  trustedOrigins: (process.env.TRUSTED_ORIGINS ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+  database: drizzleAdapter(db, {
+    provider: 'pg',
+    schema: {
+      user: usersTable,
+      session: authSessionsTable,
+      account: authAccountsTable,
+      verification: authVerificationsTable,
+    },
+  }),
+  user: {
+    // The existing `users` table calls this column profile_image_url.
+    fields: { image: 'profileImageUrl' },
+  },
+  // `users.id` is a varchar holding UUIDs, so let Better Auth mint UUIDs.
+  advanced: { database: { generateId: 'uuid' } },
+  // Sign in only through GitHub or Google; there are no passwords to manage.
+  emailAndPassword: { enabled: false },
+  account: {
+    // If someone signs in with GitHub and later with Google using the same
+    // verified email, link both to the same user instead of creating a second one.
+    accountLinking: { enabled: true, trustedProviders: ['github', 'google'] },
+  },
+  socialProviders: {
+    ...(githubConfigured && {
+      github: {
+        clientId: process.env.GITHUB_CLIENT_ID!,
+        clientSecret: process.env.GITHUB_CLIENT_SECRET!,
+      },
+    }),
+    ...(googleConfigured && {
+      google: {
+        clientId: process.env.GOOGLE_CLIENT_ID!,
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+      },
+    }),
+  },
+});
