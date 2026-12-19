@@ -72,7 +72,7 @@ export default function AccountPage() {
                     <h2 className="font-semibold">Profile details</h2>
                     <p className="mt-1 text-sm leading-6 text-muted-foreground">
                       Your name, email, and profile photo come from your sign-in provider.
-                      They can’t be edited from Lexicon yet.
+                      They can’t be edited from Fiolingo yet.
                     </p>
                   </div>
                 </div>

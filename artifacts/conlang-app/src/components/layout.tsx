@@ -48,7 +48,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <aside className="hidden md:sticky md:top-0 md:flex md:h-screen w-64 border-r border-border bg-sidebar flex-col shrink-0">
         <div className="p-6 flex items-center gap-3 text-sidebar-foreground">
           <BookOpen className="h-6 w-6 text-primary" />
-          <span className="font-serif font-bold text-xl tracking-tight">Lexicon</span>
+          <span className="font-serif font-bold text-xl tracking-tight">Fiolingo</span>
         </div>
         <NavLinks />
         <div className="mt-auto border-t border-border p-4">
@@ -97,7 +97,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <div className="p-6 flex items-center justify-between text-sidebar-foreground">
           <div className="flex items-center gap-3">
             <BookOpen className="h-6 w-6 text-primary" />
-            <span className="font-serif font-bold text-xl tracking-tight">Lexicon</span>
+            <span className="font-serif font-bold text-xl tracking-tight">Fiolingo</span>
           </div>
           <button
             className="text-muted-foreground hover:text-foreground"
@@ -137,7 +137,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </button>
           <div className="flex items-center gap-2">
             <BookOpen className="h-5 w-5 text-primary" />
-            <span className="font-serif font-bold text-lg tracking-tight">Lexicon</span>
+            <span className="font-serif font-bold text-lg tracking-tight">Fiolingo</span>
           </div>
           {!isLoading && (
             <button

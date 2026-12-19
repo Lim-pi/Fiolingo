@@ -2,7 +2,7 @@
 # Docs: https://render.com/docs/blueprint-spec
 services:
   - type: web
-    name: conlingo
+    name: fiolingo
     runtime: node
     plan: free
     region: frankfurt # closest to the Neon database (aws-eu-central-1)

@@ -60,7 +60,7 @@ export default function LoginPage() {
         <CardContent className="space-y-6 p-6">
           <div className="flex items-center gap-3">
             <BookOpen className="h-6 w-6 text-primary" />
-            <span className="font-serif text-xl font-bold tracking-tight">Lexicon</span>
+            <span className="font-serif text-xl font-bold tracking-tight">Fiolingo</span>
           </div>
           <div>
             <h1 className="text-xl font-semibold">Sign in</h1>

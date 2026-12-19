@@ -173,7 +173,7 @@ export default function LanguagesPage() {
       const text = await file.text();
       const data = JSON.parse(text);
       if (!data?.language?.name || !Array.isArray(data?.questions)) {
-        toast({ title: "Invalid file", description: "This doesn't look like a Lexicon export.", variant: "destructive" });
+        toast({ title: "Invalid file", description: "This doesn't look like a Fiolingo export.", variant: "destructive" });
         return;
       }
       const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
