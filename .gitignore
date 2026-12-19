@@ -47,3 +47,16 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Replit leftovers
+.replit
+.replitignore
+replit.nix
+.agents/
+.config/
+.upm/
