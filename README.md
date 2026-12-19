@@ -1,4 +1,4 @@
-# Conlingo
+# Conlingua
 
 A spaced-repetition practice app for constructed languages. Users create language workspaces, write questions
 (multiple choice, cloze, type-answer, connect, arrange, paradigm, annotate) and practice them with an SM-2 style
