@@ -83,8 +83,9 @@ export default function AccountPage() {
               <CardContent className="p-5 sm:p-6">
                 <h2 className="font-semibold">Account access</h2>
                 <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                  Your languages and questions are private to your account. Shared
-                  collection material stays read-only unless you copy it into your workspace.
+                  Your languages and questions are private by default. You can make a
+                  language public so anyone can view and copy it; copies are always private
+                  to whoever makes them. Shared and public material is read-only unless you copy it.
                 </p>
               </CardContent>
             </Card>

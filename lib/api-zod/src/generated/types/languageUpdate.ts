@@ -10,4 +10,5 @@ export interface LanguageUpdate {
   /** @minLength 1 */
   name?: string;
   description?: string;
+  isPublic?: boolean;
 }

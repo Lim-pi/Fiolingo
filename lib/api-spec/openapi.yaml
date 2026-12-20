@@ -904,6 +904,9 @@ components:
           type: string
         description:
           type: ["string", "null"]
+        isPublic:
+          type: boolean
+          description: Public languages can be viewed and copied by anyone. Private ones are visible only to the owner.
         questionCount:
           type: integer
           description: Number of questions in this language
@@ -920,6 +923,8 @@ components:
           minLength: 1
         description:
           type: string
+        isPublic:
+          type: boolean
 
     LanguageImportInput:
       type: object
@@ -940,6 +945,8 @@ components:
           minLength: 1
         description:
           type: string
+        isPublic:
+          type: boolean
 
     Question:
       type: object

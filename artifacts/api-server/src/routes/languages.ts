@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, count, eq, isNull } from "drizzle-orm";
+import { and, count, eq, isNull, ne, or } from "drizzle-orm";
 import { db, languagesTable, questionsTable, cardProgressTable } from "@workspace/db";
 import {
   CopyLanguageParams,
@@ -9,7 +9,11 @@ import {
   UpdateLanguageBody,
   UpdateLanguageParams,
 } from "@workspace/api-zod";
-import { visibleLanguagesCondition, visibleQuestionsCondition } from "../lib/content-access";
+import {
+  browsableQuestionsCondition,
+  sourceQuestionsCondition,
+  visibleLanguagesCondition,
+} from "../lib/content-access";
 
 const router: IRouter = Router();
 
@@ -23,7 +27,7 @@ async function withCount(
     .where(
       and(
         eq(questionsTable.languageId, lang.id),
-        visibleQuestionsCondition(userId),
+        browsableQuestionsCondition(userId),
       ),
     );
   return { ...lang, questionCount: Number(row?.count ?? 0) };
@@ -56,6 +60,7 @@ router.post("/languages", async (req, res): Promise<void> => {
       ownerId: req.user.id,
       name: parsed.data.name,
       description: parsed.data.description ?? null,
+      isPublic: parsed.data.isPublic ?? false,
     })
     .returning();
   res.status(201).json({ ...lang, questionCount: 0 });
@@ -82,7 +87,7 @@ router.get("/languages/:id/export", async (req, res): Promise<void> => {
     .where(
       and(
         eq(questionsTable.languageId, id),
-        visibleQuestionsCondition(req.user?.id),
+        browsableQuestionsCondition(req.user?.id),
       ),
     );
   res.json({ language: lang, questions });
@@ -154,9 +159,17 @@ router.post("/languages/:id/copy", async (req, res): Promise<void> => {
   const [source] = await db
     .select()
     .from(languagesTable)
-    .where(and(eq(languagesTable.id, params.data.id), isNull(languagesTable.ownerId)));
+    .where(
+      and(
+        eq(languagesTable.id, params.data.id),
+        or(
+          isNull(languagesTable.ownerId),
+          and(eq(languagesTable.isPublic, true), ne(languagesTable.ownerId, req.user.id)),
+        ),
+      ),
+    );
   if (!source) {
-    res.status(404).json({ error: "Shared language not found" });
+    res.status(404).json({ error: "Public language not found" });
     return;
   }
 
@@ -166,7 +179,7 @@ router.post("/languages/:id/copy", async (req, res): Promise<void> => {
     .where(
       and(
         eq(questionsTable.languageId, source.id),
-        isNull(questionsTable.ownerId),
+        sourceQuestionsCondition(source),
       ),
     );
 
@@ -253,6 +266,7 @@ router.patch("/languages/:id", async (req, res): Promise<void> => {
   if ("description" in parsed.data) {
     updateData.description = parsed.data.description ?? null;
   }
+  if (parsed.data.isPublic !== undefined) updateData.isPublic = parsed.data.isPublic;
 
   const [updated] = await db
     .update(languagesTable)

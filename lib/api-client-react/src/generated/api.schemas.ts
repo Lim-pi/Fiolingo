@@ -85,6 +85,8 @@ export interface Language {
   name: string;
   /** @nullable */
   description?: string | null;
+  /** Public languages can be viewed and copied by anyone. Private ones are visible only to the owner. */
+  isPublic?: boolean;
   /** Number of questions in this language */
   questionCount?: number;
   createdAt: string;
@@ -94,6 +96,7 @@ export interface LanguageInput {
   /** @minLength 1 */
   name: string;
   description?: string;
+  isPublic?: boolean;
 }
 
 export type QuestionInputType = typeof QuestionInputType[keyof typeof QuestionInputType];
@@ -130,6 +133,7 @@ export interface LanguageUpdate {
   /** @minLength 1 */
   name?: string;
   description?: string;
+  isPublic?: boolean;
 }
 
 export type QuestionType = typeof QuestionType[keyof typeof QuestionType];

@@ -58,6 +58,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 
 export default function LanguagesPage() {
   const [, setLocation] = useLocation();
@@ -72,7 +73,7 @@ export default function LanguagesPage() {
   const [isImporting, setIsImporting] = useState(false);
   const importInputRef = useRef<HTMLInputElement>(null);
 
-  const [formData, setFormData] = useState({ name: "", description: "" });
+  const [formData, setFormData] = useState({ name: "", description: "", isPublic: false });
 
   const { data: languages, isLoading } = useListLanguages({
     query: {
@@ -91,20 +92,21 @@ export default function LanguagesPage() {
       l.name.toLowerCase().includes(search.toLowerCase()) ||
       (l.description && l.description.toLowerCase().includes(search.toLowerCase()))
   );
-  const personalLanguages = filteredLanguages?.filter((language) => language.ownerId !== null) ?? [];
-  const sharedLanguages = filteredLanguages?.filter((language) => language.ownerId === null) ?? [];
+  const isMine = (language: Language) => !!user && language.ownerId === user.id;
+  const personalLanguages = filteredLanguages?.filter(isMine) ?? [];
+  const sharedLanguages = filteredLanguages?.filter((language) => !isMine(language)) ?? [];
 
   const handleOpenCreate = () => {
     if (!isAuthenticated) {
       login(`${window.location.pathname}${window.location.search}`);
       return;
     }
-    setFormData({ name: "", description: "" });
+    setFormData({ name: "", description: "", isPublic: false });
     setIsCreateOpen(true);
   };
 
   const handleOpenEdit = (lang: Language) => {
-    setFormData({ name: lang.name, description: lang.description || "" });
+    setFormData({ name: lang.name, description: lang.description || "", isPublic: !!lang.isPublic });
     setEditingLanguage(lang);
   };
 
@@ -117,7 +119,7 @@ export default function LanguagesPage() {
 
     if (editingLanguage) {
       updateLanguage.mutate(
-        { id: editingLanguage.id, data: { name: formData.name.trim(), description: formData.description.trim() } },
+        { id: editingLanguage.id, data: { name: formData.name.trim(), description: formData.description.trim(), isPublic: formData.isPublic } },
         {
           onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: getListLanguagesQueryKey() });
@@ -129,7 +131,7 @@ export default function LanguagesPage() {
       );
     } else {
       createLanguage.mutate(
-        { data: { name: formData.name.trim(), description: formData.description.trim() } },
+        { data: { name: formData.name.trim(), description: formData.description.trim(), isPublic: formData.isPublic } },
         {
           onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: getListLanguagesQueryKey() });
@@ -234,13 +236,11 @@ export default function LanguagesPage() {
                 <h3 className="font-serif text-xl font-semibold text-foreground group-hover:text-primary transition-colors">
                   {lang.name}
                 </h3>
-                {lang.ownerId === null && (
-                  <p className="mt-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    Shared collection
-                  </p>
-                )}
+                <p className="mt-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  {lang.ownerId === null ? "Shared collection" : isMine(lang) ? (lang.isPublic ? "Public" : "Private") : "Public language"}
+                </p>
               </div>
-              {lang.ownerId !== null ? (
+              {isMine(lang) ? (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
@@ -361,22 +361,22 @@ export default function LanguagesPage() {
             <section className="space-y-3">
               <div>
                 <h2 className="text-xl font-semibold">Your workspace</h2>
-                <p className="text-sm text-muted-foreground">Only you can see and manage these languages.</p>
+                <p className="text-sm text-muted-foreground">Only you can manage these. Private languages are visible only to you; public ones can be viewed and copied by anyone.</p>
               </div>
               {personalLanguages.length > 0 ? renderLanguageCards(personalLanguages) : (
                 <p className="rounded-lg border border-dashed p-5 text-sm text-muted-foreground">
-                  No personal languages yet. Create one or copy a shared language to get started.
+                  No personal languages yet. Create one or copy a public language to get started.
                 </p>
               )}
             </section>
             <section className="space-y-3">
               <div>
-                <h2 className="text-xl font-semibold">Shared collection</h2>
-                <p className="text-sm text-muted-foreground">Shared languages are read-only until you copy them to your workspace.</p>
+                <h2 className="text-xl font-semibold">Public &amp; shared languages</h2>
+                <p className="text-sm text-muted-foreground">These are read-only until you copy them to your workspace. Your copy is private.</p>
               </div>
               {sharedLanguages.length > 0 ? renderLanguageCards(sharedLanguages) : (
                 <p className="rounded-lg border border-dashed p-5 text-sm text-muted-foreground">
-                  No shared languages match this search.
+                  No public languages match this search.
                 </p>
               )}
             </section>
@@ -425,6 +425,21 @@ export default function LanguagesPage() {
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   placeholder="Brief notes about this language's grammar or purpose..."
                   rows={3}
+                />
+              </div>
+              <div className="flex items-start justify-between gap-4 rounded-lg border p-3">
+                <div className="space-y-0.5">
+                  <Label htmlFor="isPublic">Make this language public</Label>
+                  <p className="text-xs text-muted-foreground">
+                    {formData.isPublic
+                      ? "Anyone can view this language and copy it. They get their own private copy; your original stays yours."
+                      : "Only you can see this language. You can publish it later."}
+                  </p>
+                </div>
+                <Switch
+                  id="isPublic"
+                  checked={formData.isPublic}
+                  onCheckedChange={(checked) => setFormData({ ...formData, isPublic: checked })}
                 />
               </div>
             </div>

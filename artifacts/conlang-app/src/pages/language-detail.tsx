@@ -71,6 +71,7 @@ export default function LanguageDetailPage() {
   const [, setLocation] = useLocation();
   const { user, isAuthenticated, login } = useAuth();
   const userCacheScope = user?.id ?? "anonymous";
+
   const [search, setSearch] = useState("");
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -219,6 +220,7 @@ export default function LanguageDetailPage() {
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to Languages
         </Button>
 
+        {/* Computed inline so the page works for owned, shared and other people's public languages */}
         <Card className="border-l-4 border-l-primary shadow-sm bg-card overflow-hidden relative">
           <div className="absolute top-0 right-0 p-8 opacity-5 pointer-events-none">
             <Globe className="w-48 h-48" />
@@ -229,8 +231,12 @@ export default function LanguageDetailPage() {
                 <h1 className="text-4xl font-serif font-bold tracking-tight text-foreground">
                   {language.name}
                 </h1>
-                {language.ownerId === null && (
+                {language.ownerId === null ? (
                   <Badge variant="outline">Shared collection · read-only source</Badge>
+                ) : language.ownerId === user?.id ? (
+                  <Badge variant="outline">{language.isPublic ? "Public · anyone can view and copy" : "Private · only you"}</Badge>
+                ) : (
+                  <Badge variant="outline">Public language · read-only, copy it to practice</Badge>
                 )}
                 {language.description ? (
                   <p className="text-muted-foreground text-lg max-w-2xl">{language.description}</p>
@@ -245,23 +251,27 @@ export default function LanguageDetailPage() {
                 </div>
               </div>
               <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
-                <Link href={`/practice?languageId=${language.id}`}>
-                  <Button size="lg" className="w-full sm:w-auto shadow-sm" disabled={!questions || questions.length === 0}>
-                    <Play className="mr-2 h-5 w-5" />
-                    Practice
-                  </Button>
-                </Link>
-                <Link href={`/questions/new?languageId=${language.id}`}>
-                  <Button size="lg" variant="outline" className="w-full sm:w-auto bg-background">
-                    <Plus className="mr-2 h-5 w-5" />
-                    Add Question
-                  </Button>
-                </Link>
+                {(language.ownerId === null || language.ownerId === user?.id) && (
+                  <Link href={`/practice?languageId=${language.id}`}>
+                    <Button size="lg" className="w-full sm:w-auto shadow-sm" disabled={!questions || questions.length === 0}>
+                      <Play className="mr-2 h-5 w-5" />
+                      Practice
+                    </Button>
+                  </Link>
+                )}
+                {(language.ownerId === null || language.ownerId === user?.id) && (
+                  <Link href={`/questions/new?languageId=${language.id}`}>
+                    <Button size="lg" variant="outline" className="w-full sm:w-auto bg-background">
+                      <Plus className="mr-2 h-5 w-5" />
+                      Add Question
+                    </Button>
+                  </Link>
+                )}
                 <Button size="lg" variant="outline" className="w-full sm:w-auto bg-background" onClick={handleExport}>
                   <Download className="mr-2 h-5 w-5" />
                   Export
                 </Button>
-                {language.ownerId === null && (
+                {language.ownerId !== user?.id && (
                   <Button
                     size="lg"
                     variant="outline"
@@ -354,7 +364,7 @@ export default function LanguageDetailPage() {
                       <div className="font-medium text-foreground">{q.progress?.reviewCount || 0}</div>
                     </div>
                     <div className="flex items-center gap-1">
-                      {isAuthenticated && (
+                      {isAuthenticated && (q.ownerId === null || q.ownerId === user?.id) && (
                         <Button
                           variant="ghost"
                           size="icon"
@@ -368,7 +378,7 @@ export default function LanguageDetailPage() {
                           <Star className={cn("h-4 w-4", isStarred && "fill-yellow-400 stroke-yellow-500")} />
                         </Button>
                       )}
-                      {q.ownerId !== null ? (
+                      {q.ownerId !== null && q.ownerId !== user?.id ? null : q.ownerId !== null ? (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button

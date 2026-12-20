@@ -10,7 +10,11 @@ import {
   UpdateQuestionBody,
   UpdateQuestionParams,
 } from "@workspace/api-zod";
-import { visibleLanguagesCondition, visibleQuestionsCondition } from "../lib/content-access";
+import {
+  attachableLanguagesCondition,
+  browsableQuestionsCondition,
+  visibleQuestionsCondition,
+} from "../lib/content-access";
 import { ensureUserProgress } from "../lib/practice-progress";
 
 const router: IRouter = Router();
@@ -91,7 +95,13 @@ router.get("/questions", async (req, res): Promise<void> => {
     return;
   }
 
-  const conditions = [visibleQuestionsCondition(req.user?.id)];
+  // Browsing a single language may also show questions of someone's public language;
+  // the global list (practice-style views) only ever shows own + shared questions.
+  const conditions = [
+    query.data.languageId !== undefined
+      ? browsableQuestionsCondition(req.user?.id)
+      : visibleQuestionsCondition(req.user?.id),
+  ];
   if (query.data.type) conditions.push(eq(questionsTable.type, query.data.type));
   if (query.data.tag) {
     conditions.push(sql`${query.data.tag} = ANY(${questionsTable.tags})`);
@@ -138,7 +148,7 @@ router.post("/questions", async (req, res): Promise<void> => {
       .where(
         and(
           eq(languagesTable.id, languageId),
-          visibleLanguagesCondition(req.user.id),
+          attachableLanguagesCondition(req.user.id),
         ),
       );
     if (!language) {
@@ -212,7 +222,7 @@ router.post("/questions/:id/copy", async (req, res): Promise<void> => {
       .where(
         and(
           eq(languagesTable.id, source.languageId),
-          visibleLanguagesCondition(req.user.id),
+          attachableLanguagesCondition(req.user.id),
         ),
       );
     if (!language) {
@@ -312,7 +322,7 @@ router.patch("/questions/:id", async (req, res): Promise<void> => {
       .where(
         and(
           eq(languagesTable.id, languageId),
-          visibleLanguagesCondition(req.user.id),
+          attachableLanguagesCondition(req.user.id),
         ),
       );
     if (!language) {

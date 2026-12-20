@@ -171,6 +171,7 @@ export const ListLanguagesResponseItem = zod.object({
   "ownerId": zod.string().nullable().describe('Null for shared collection languages; otherwise the owning user ID.'),
   "name": zod.string(),
   "description": zod.string().nullish(),
+  "isPublic": zod.boolean().optional().describe('Public languages can be viewed and copied by anyone. Private ones are visible only to the owner.'),
   "questionCount": zod.number().optional().describe('Number of questions in this language'),
   "createdAt": zod.coerce.date()
 })
@@ -186,7 +187,8 @@ export const ListLanguagesResponse = zod.array(ListLanguagesResponseItem)
 
 export const CreateLanguageBody = zod.object({
   "name": zod.string().min(1),
-  "description": zod.string().optional()
+  "description": zod.string().optional(),
+  "isPublic": zod.boolean().optional()
 })
 
 
@@ -201,7 +203,8 @@ export const importLanguageBodyQuestionsItemTagsDefault = [];
 export const ImportLanguageBody = zod.object({
   "language": zod.object({
   "name": zod.string().min(1),
-  "description": zod.string().optional()
+  "description": zod.string().optional(),
+  "isPublic": zod.boolean().optional()
 }),
   "questions": zod.array(zod.object({
   "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate']),
@@ -225,6 +228,7 @@ export const GetLanguageResponse = zod.object({
   "ownerId": zod.string().nullable().describe('Null for shared collection languages; otherwise the owning user ID.'),
   "name": zod.string(),
   "description": zod.string().nullish(),
+  "isPublic": zod.boolean().optional().describe('Public languages can be viewed and copied by anyone. Private ones are visible only to the owner.'),
   "questionCount": zod.number().optional().describe('Number of questions in this language'),
   "createdAt": zod.coerce.date()
 })
@@ -242,7 +246,8 @@ export const UpdateLanguageParams = zod.object({
 
 export const UpdateLanguageBody = zod.object({
   "name": zod.string().min(1).optional(),
-  "description": zod.string().optional()
+  "description": zod.string().optional(),
+  "isPublic": zod.boolean().optional()
 })
 
 export const UpdateLanguageResponse = zod.object({
@@ -250,6 +255,7 @@ export const UpdateLanguageResponse = zod.object({
   "ownerId": zod.string().nullable().describe('Null for shared collection languages; otherwise the owning user ID.'),
   "name": zod.string(),
   "description": zod.string().nullish(),
+  "isPublic": zod.boolean().optional().describe('Public languages can be viewed and copied by anyone. Private ones are visible only to the owner.'),
   "questionCount": zod.number().optional().describe('Number of questions in this language'),
   "createdAt": zod.coerce.date()
 })

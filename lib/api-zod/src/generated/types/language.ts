@@ -16,6 +16,8 @@ export interface Language {
   name: string;
   /** @nullable */
   description?: string | null;
+  /** Public languages can be viewed and copied by anyone. Private ones are visible only to the owner. */
+  isPublic?: boolean;
   /** Number of questions in this language */
   questionCount?: number;
   createdAt: Date;
