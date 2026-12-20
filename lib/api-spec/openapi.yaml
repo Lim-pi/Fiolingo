@@ -167,8 +167,8 @@ paths:
     post:
       operationId: requestUploadUrl
       tags: [Storage]
-      summary: Request a signed image upload URL
-      description: Requires sign-in. Only image files up to 10 MiB are accepted.
+      summary: Request an upload URL for an image or audio clip
+      description: Requires sign-in. Images up to 10 MiB and audio clips up to 5 MiB are accepted.
       requestBody:
         required: true
         content:

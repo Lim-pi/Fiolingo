@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { splitAnnotationText, type AnnotationCategory } from "@/lib/annotation";
 import { useAuth } from "@workspace/auth-web";
 import { ZoomableImage } from "@/components/zoomable-image";
+import { AudioClip } from "@/components/audio-clip";
 
 // ---------------------------------------------------------------------------
 // Auto-prompt generation
@@ -88,6 +89,8 @@ interface FormState {
   imageUrl: string;
   imagePath: string;
   imageAlt: string;
+  // optional audio clip (word or sentence) played during practice
+  audioPath: string;
   // annotate
   annotateText: string;
   annotateCategories: AnnotationCategory[];
@@ -124,6 +127,7 @@ function defaultState(): FormState {
     imageUrl: "",
     imagePath: "",
     imageAlt: "",
+    audioPath: "",
     annotateText: "",
     annotateCategories: [
       { id: "category-1", name: "Category 1", color: "#f59e0b" },
@@ -182,6 +186,7 @@ function stateFromQuestion(q: Question): FormState {
     imageUrl: typeof c.imageUrl === "string" ? c.imageUrl : "",
     imagePath: typeof c.imagePath === "string" ? c.imagePath : "",
     imageAlt: typeof c.imageAlt === "string" ? c.imageAlt : "",
+    audioPath: typeof c.audioPath === "string" ? c.audioPath : "",
     annotateText: typeof c.text === "string" ? c.text : "",
     annotateCategories: rawCategories,
     annotateAssignments: Object.fromEntries(
@@ -310,6 +315,8 @@ function QuestionForm({
   const { user, isAuthenticated, isLoading: authLoading, login } = useAuth();
   const imageInputRef = useRef<HTMLInputElement>(null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const audioInputRef = useRef<HTMLInputElement>(null);
+  const [isUploadingAudio, setIsUploadingAudio] = useState(false);
   const draftKey = `lexicon-question-draft:${user?.id ?? "anonymous"}:${initialLanguageId ?? "none"}`;
   const pendingDraftKey = "lexicon-question-pending-draft";
 
@@ -388,6 +395,40 @@ function QuestionForm({
     }
   };
 
+  // Shared 3-step upload: request a URL, PUT the bytes, finalize. Returns the stored object path.
+  const uploadToStorage = async (file: File, contentType: string): Promise<string> => {
+    const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
+    const request = await fetch(`${base}/api/storage/uploads/request-url`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: file.name, size: file.size, contentType }),
+    });
+    if (!request.ok) {
+      throw new Error(request.status === 401 ? "Sign-in expired. Please sign in and try again." : "Could not prepare the upload.");
+    }
+
+    const { uploadURL, objectPath } = await request.json() as { uploadURL: string; objectPath: string };
+    const uploaded = await fetch(uploadURL, {
+      method: "PUT",
+      credentials: "include",
+      headers: { "Content-Type": contentType },
+      body: file,
+    });
+    if (!uploaded.ok) throw new Error("The file could not be uploaded.");
+
+    const finalized = await fetch(`${base}/api/storage/uploads/finalize`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ objectPath }),
+    });
+    if (!finalized.ok) throw new Error("The upload could not be finalized.");
+
+    const result = await finalized.json() as { imagePath: string };
+    return result.imagePath;
+  };
+
   const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -405,35 +446,8 @@ function QuestionForm({
 
     setIsUploadingImage(true);
     try {
-      const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
-      const request = await fetch(`${base}/api/storage/uploads/request-url`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }),
-      });
-      if (!request.ok) {
-        throw new Error(request.status === 401 ? "Sign-in expired. Please sign in and try again." : "Could not prepare the upload.");
-      }
-
-      const { uploadURL, objectPath } = await request.json() as { uploadURL: string; objectPath: string };
-      const uploaded = await fetch(uploadURL, {
-        method: "PUT",
-        headers: { "Content-Type": file.type },
-        body: file,
-      });
-      if (!uploaded.ok) throw new Error("The image could not be uploaded.");
-
-      const finalized = await fetch(`${base}/api/storage/uploads/finalize`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ objectPath }),
-      });
-      if (!finalized.ok) throw new Error("The upload could not be finalized.");
-
-      const result = await finalized.json() as { imagePath: string };
-      set({ imagePath: result.imagePath, imageUrl: "" });
+      const imagePath = await uploadToStorage(file, file.type);
+      set({ imagePath, imageUrl: "" });
       toast({ title: "Image uploaded" });
     } catch (error) {
       toast({
@@ -443,6 +457,48 @@ function QuestionForm({
       });
     } finally {
       setIsUploadingImage(false);
+    }
+  };
+
+  const handleAudioUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    // Browsers often leave the type empty for some audio files, so fall back to the extension.
+    const byExtension: Record<string, string> = {
+      mp3: "audio/mpeg", m4a: "audio/mp4", mp4: "audio/mp4", aac: "audio/aac",
+      ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/ogg", webm: "audio/webm",
+      wav: "audio/wav", flac: "audio/flac",
+    };
+    const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+    const contentType = (file.type || byExtension[ext] || "").toLowerCase();
+    const allowedTypes = new Set([
+      "audio/mpeg", "audio/mp4", "audio/x-m4a", "audio/aac", "audio/ogg",
+      "audio/webm", "audio/wav", "audio/x-wav", "audio/flac",
+    ]);
+    if (!allowedTypes.has(contentType) || file.size <= 0 || file.size > 5 * 1024 * 1024) {
+      toast({
+        title: "Choose a supported audio clip under 5 MiB",
+        description: "Use MP3, M4A, AAC, OGG, WebM, WAV, or FLAC.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsUploadingAudio(true);
+    try {
+      const audioPath = await uploadToStorage(file, contentType);
+      set({ audioPath });
+      toast({ title: "Audio uploaded" });
+    } catch (error) {
+      toast({
+        title: "Audio upload failed",
+        description: error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsUploadingAudio(false);
     }
   };
 
@@ -609,6 +665,10 @@ function QuestionForm({
         categories: validCategories,
         annotations,
       };
+    }
+
+    if (state.audioPath.trim()) {
+      content = { ...content, audioPath: state.audioPath.trim() };
     }
 
     if (state.imagePath.trim()) {
@@ -902,6 +962,50 @@ function QuestionForm({
                     />
                   </>
                 )}
+              </div>
+
+              <div className="grid gap-3 border-t border-border pt-5">
+                <div>
+                  <Label>Pronunciation audio <span className="text-muted-foreground font-normal">(optional)</span></Label>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Upload a recording of the word or sentence. It plays with the question during practice.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <input
+                    ref={audioInputRef}
+                    type="file"
+                    accept="audio/*,.mp3,.m4a,.aac,.ogg,.opus,.webm,.wav,.flac"
+                    className="hidden"
+                    onChange={handleAudioUpload}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={isAuthenticated ? () => audioInputRef.current?.click() : preserveDraftAndSignIn}
+                    disabled={authLoading || isUploadingAudio}
+                  >
+                    {isUploadingAudio || authLoading
+                      ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      : <Upload className="mr-2 h-4 w-4" />}
+                    {authLoading
+                      ? "Checking sign-in…"
+                      : isUploadingAudio
+                      ? "Uploading…"
+                      : isAuthenticated
+                      ? (state.audioPath ? "Replace audio" : "Upload audio")
+                      : "Sign in to upload"}
+                  </Button>
+                  {state.audioPath && (
+                    <Button type="button" variant="ghost" onClick={() => set({ audioPath: "" })}>
+                      Remove audio
+                    </Button>
+                  )}
+                </div>
+                {state.audioPath && <AudioClip src={`${appBase}/api/storage${state.audioPath}`} label="Uploaded audio preview" />}
+                <p className="text-xs text-muted-foreground">
+                  Uploaded audio is public to anyone who can view the question. Maximum file size: 5 MiB.
+                </p>
               </div>
             </CardContent>
           </Card>

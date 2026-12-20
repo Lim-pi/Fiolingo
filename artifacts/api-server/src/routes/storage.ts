@@ -10,13 +10,14 @@ import { db, imageBlobsTable, imageUploadsTable } from '@workspace/db';
 import { eq } from 'drizzle-orm';
 import express, { Router, type IRouter, type Request, type Response } from 'express';
 
-// Images are stored in Postgres (table image_blobs). The three-step flow below
+// Images and short audio clips are stored in Postgres (table image_blobs). The three-step flow below
 // (request a URL, PUT the bytes to it, finalize) is unchanged from the original
 // object-storage version, so the web app did not need to change.
 
 const router: IRouter = Router();
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
+const MAX_AUDIO_SIZE = 5 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set([
   'image/avif',
   'image/gif',
@@ -24,6 +25,23 @@ const ALLOWED_IMAGE_TYPES = new Set([
   'image/png',
   'image/webp',
 ]);
+const ALLOWED_AUDIO_TYPES = new Set([
+  'audio/mpeg',
+  'audio/mp4',
+  'audio/x-m4a',
+  'audio/aac',
+  'audio/ogg',
+  'audio/webm',
+  'audio/wav',
+  'audio/x-wav',
+  'audio/flac',
+]);
+
+function maxSizeFor(contentType: string): number | null {
+  if (ALLOWED_IMAGE_TYPES.has(contentType)) return MAX_IMAGE_SIZE;
+  if (ALLOWED_AUDIO_TYPES.has(contentType)) return MAX_AUDIO_SIZE;
+  return null;
+}
 
 function getOrigin(req: Request): string {
   return `${req.protocol}://${req.get('host')}`;
@@ -51,8 +69,11 @@ router.post(
 
     try {
       const { name, size, contentType } = parsed.data;
-      if (size > MAX_IMAGE_SIZE || !ALLOWED_IMAGE_TYPES.has(contentType.toLowerCase())) {
-        res.status(400).json({ error: 'Use a supported image type smaller than 10 MiB' });
+      const maxSize = maxSizeFor(contentType.toLowerCase());
+      if (maxSize === null || size > maxSize || size <= 0) {
+        res.status(400).json({
+          error: 'Use a supported image (up to 10 MiB) or audio file (up to 5 MiB)',
+        });
         return;
       }
 
@@ -127,7 +148,7 @@ router.put(
         body.length !== upload.fileSize ||
         sentType !== upload.contentType
       ) {
-        res.status(400).json({ error: 'Uploaded image does not match the request' });
+        res.status(400).json({ error: 'Uploaded file does not match the request' });
         return;
       }
 
@@ -228,9 +249,37 @@ router.get('/storage/objects/uploads/:id', async (req: Request, res: Response) =
     }
 
     res.setHeader('Content-Type', row.contentType);
-    res.setHeader('Content-Length', String(row.data.length));
+    res.setHeader('Accept-Ranges', 'bytes');
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     res.setHeader('X-Content-Type-Options', 'nosniff');
+
+    // Audio players (Safari especially) request byte ranges, so support them.
+    const total = row.data.length;
+    const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ''));
+    if (range && (range[1] || range[2])) {
+      let start: number;
+      let end: number;
+      if (range[1] === '') {
+        // suffix range: last N bytes
+        start = Math.max(0, total - Number(range[2]));
+        end = total - 1;
+      } else {
+        start = Number(range[1]);
+        end = range[2] === '' ? total - 1 : Math.min(Number(range[2]), total - 1);
+      }
+      if (start > end || start >= total) {
+        res.status(416).setHeader('Content-Range', `bytes */${total}`);
+        res.end();
+        return;
+      }
+      res.status(206);
+      res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
+      res.setHeader('Content-Length', String(end - start + 1));
+      res.end(row.data.subarray(start, end + 1));
+      return;
+    }
+
+    res.setHeader('Content-Length', String(total));
     res.end(row.data);
   } catch (error) {
     req.log.error({ err: error }, 'Error serving object');

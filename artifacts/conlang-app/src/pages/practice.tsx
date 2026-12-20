@@ -19,6 +19,7 @@ import { Loader2, ArrowRight, XCircle, CheckCircle2, RotateCcw, Home, Shuffle, S
 import { cn } from "@/lib/utils";
 import { splitAnnotationText, type AnnotationCategory } from "@/lib/annotation";
 import { ZoomableImage } from "@/components/zoomable-image";
+import { AudioClip } from "@/components/audio-clip";
 import { useAuth } from "@workspace/auth-web";
 
 // ---------------------------------------------------------------------------
@@ -1077,6 +1078,10 @@ function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
     ? content.imageUrl.trim()
     : "";
 
+  const audioSrc = typeof content.audioPath === "string" && content.audioPath
+    ? `${appBase}/api/storage${content.audioPath}`
+    : "";
+
   // Shuffle MC options once per mount (parent keys by question.id so this is per-question)
   const [shuffledMc] = useState<{ options: string[]; correctIndex: number }>(() => {
     if (question.type === "multiple_choice" && Array.isArray(content.options)) {
@@ -1148,6 +1153,11 @@ function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
         <h2 className="text-2xl sm:text-3xl font-serif font-medium text-foreground text-center leading-relaxed">
           {displayPrompt}
         </h2>
+      )}
+      {audioSrc && (
+        <div className="flex justify-center">
+          <AudioClip src={audioSrc} />
+        </div>
       )}
       {imageSrc && (
         <ZoomableImage
