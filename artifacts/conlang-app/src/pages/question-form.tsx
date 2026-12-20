@@ -25,6 +25,7 @@ import { splitAnnotationText, type AnnotationCategory } from "@/lib/annotation";
 import { useAuth } from "@workspace/auth-web";
 import { ZoomableImage } from "@/components/zoomable-image";
 import { AudioClip } from "@/components/audio-clip";
+import { AudioRecorder } from "@/components/audio-recorder";
 
 // ---------------------------------------------------------------------------
 // Auto-prompt generation
@@ -460,10 +461,13 @@ function QuestionForm({
     }
   };
 
-  const handleAudioUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAudioUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (!file) return;
+    if (file) void uploadAudioFile(file);
+  };
+
+  const uploadAudioFile = async (file: File) => {
 
     // Browsers often leave the type empty for some audio files, so fall back to the extension.
     const byExtension: Record<string, string> = {
@@ -968,7 +972,7 @@ function QuestionForm({
                 <div>
                   <Label>Pronunciation audio <span className="text-muted-foreground font-normal">(optional)</span></Label>
                   <p className="text-xs text-muted-foreground mt-1">
-                    Upload a recording of the word or sentence. It plays with the question during practice.
+                    Upload or record the word or sentence. It plays with the question during practice.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
@@ -996,6 +1000,13 @@ function QuestionForm({
                       ? (state.audioPath ? "Replace audio" : "Upload audio")
                       : "Sign in to upload"}
                   </Button>
+                  {isAuthenticated && (
+                    <AudioRecorder
+                      disabled={isUploadingAudio}
+                      onRecorded={(file) => void uploadAudioFile(file)}
+                      onError={(message) => toast({ title: "Recording failed", description: message, variant: "destructive" })}
+                    />
+                  )}
                   {state.audioPath && (
                     <Button type="button" variant="ghost" onClick={() => set({ audioPath: "" })}>
                       Remove audio
