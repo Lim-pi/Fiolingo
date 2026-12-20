@@ -2,6 +2,8 @@ import { Layout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useAuth } from "@workspace/auth-web";
+import { Link } from "wouter";
+import { ProgressInsights } from "@/components/progress-insights";
 import { Loader2, LogIn, LogOut, ShieldCheck, UserRound } from "lucide-react";
 
 export default function AccountPage() {
@@ -76,6 +78,21 @@ export default function AccountPage() {
                     </p>
                   </div>
                 </div>
+              </CardContent>
+            </Card>
+
+            <ProgressInsights userId={user.id} />
+
+            <Card>
+              <CardContent className="p-5 sm:p-6">
+                <h2 className="font-semibold">Your public profile</h2>
+                <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                  Other people see your first name, last initial, photo and the languages you made public.
+                  Your email, progress and private languages stay hidden.
+                </p>
+                <Button asChild variant="outline" className="mt-3">
+                  <Link href={`/u/${user.id}`}>View public profile</Link>
+                </Button>
               </CardContent>
             </Card>
 

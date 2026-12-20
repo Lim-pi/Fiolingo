@@ -100,8 +100,8 @@ export const LogoutMobileSessionResponse = zod.object({
 
 
 /**
- * Requires sign-in. Only image files up to 10 MiB are accepted.
- * @summary Request a signed image upload URL
+ * Requires sign-in. Images up to 10 MiB and audio clips up to 5 MiB are accepted.
+ * @summary Request an upload URL for an image or audio clip
  */
 
 
@@ -571,5 +571,52 @@ export const GetTagBreakdownResponseItem = zod.object({
   "accuracy": zod.number()
 })
 export const GetTagBreakdownResponse = zod.array(GetTagBreakdownResponseItem)
+
+
+/**
+ * Requires sign-in.
+ * @summary Recent activity and the cards you struggle with most
+ */
+export const GetStatsInsightsResponse = zod.object({
+  "activity": zod.array(zod.object({
+  "date": zod.string().describe('Calendar day (UTC) as YYYY-MM-DD'),
+  "reviews": zod.number(),
+  "correct": zod.number()
+})).describe('The last 14 days, oldest first, including days without practice'),
+  "hardest": zod.array(zod.object({
+  "questionId": zod.number(),
+  "prompt": zod.string(),
+  "languageId": zod.number().nullish(),
+  "languageName": zod.string().nullish(),
+  "misses": zod.number().describe('Number of wrong answers so far'),
+  "accuracy": zod.number().describe('Percentage of correct answers')
+})),
+  "totalReviews": zod.number(),
+  "activeDays": zod.number().describe('Number of different days with at least one review')
+})
+
+
+/**
+ * @summary Public profile with the user's public languages
+ */
+export const GetUserProfileParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GetUserProfileResponse = zod.object({
+  "id": zod.string(),
+  "displayName": zod.string(),
+  "profileImageUrl": zod.string().nullish(),
+  "joinedAt": zod.coerce.date().optional(),
+  "languages": zod.array(zod.object({
+  "id": zod.number(),
+  "ownerId": zod.string().nullable().describe('Null for shared collection languages; otherwise the owning user ID.'),
+  "name": zod.string(),
+  "description": zod.string().nullish(),
+  "isPublic": zod.boolean().optional().describe('Public languages can be viewed and copied by anyone. Private ones are visible only to the owner.'),
+  "questionCount": zod.number().optional().describe('Number of questions in this language'),
+  "createdAt": zod.coerce.date()
+}))
+})
 
 

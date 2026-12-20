@@ -758,6 +758,43 @@ paths:
                 items:
                   $ref: "#/components/schemas/TagStat"
 
+  /stats/insights:
+    get:
+      operationId: getStatsInsights
+      tags: [stats]
+      summary: Recent activity and the cards you struggle with most
+      description: Requires sign-in.
+      responses:
+        "200":
+          description: Insights
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatsInsights"
+        "401":
+          description: Sign-in required
+
+  /users/{id}/profile:
+    get:
+      operationId: getUserProfile
+      tags: [users]
+      summary: Public profile with the user's public languages
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "404":
+          description: Not found
+
 components:
   parameters:
     AuthorizationSessionHeader:
@@ -1153,3 +1190,71 @@ components:
           type: integer
         accuracy:
           type: number
+
+    DailyActivity:
+      type: object
+      required: [date, reviews, correct]
+      properties:
+        date:
+          type: string
+          description: Calendar day (UTC) as YYYY-MM-DD
+        reviews:
+          type: integer
+        correct:
+          type: integer
+
+    HardCard:
+      type: object
+      required: [questionId, prompt, misses, accuracy]
+      properties:
+        questionId:
+          type: integer
+        prompt:
+          type: string
+        languageId:
+          type: ["integer", "null"]
+        languageName:
+          type: ["string", "null"]
+        misses:
+          type: integer
+          description: Number of wrong answers so far
+        accuracy:
+          type: integer
+          description: Percentage of correct answers
+
+    StatsInsights:
+      type: object
+      required: [activity, hardest, totalReviews, activeDays]
+      properties:
+        activity:
+          type: array
+          description: The last 14 days, oldest first, including days without practice
+          items:
+            $ref: "#/components/schemas/DailyActivity"
+        hardest:
+          type: array
+          items:
+            $ref: "#/components/schemas/HardCard"
+        totalReviews:
+          type: integer
+        activeDays:
+          type: integer
+          description: Number of different days with at least one review
+
+    UserProfile:
+      type: object
+      required: [id, displayName, languages]
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+        profileImageUrl:
+          type: ["string", "null"]
+        joinedAt:
+          type: string
+          format: date-time
+        languages:
+          type: array
+          items:
+            $ref: "#/components/schemas/Language"

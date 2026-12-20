@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { splitAnnotationText, type AnnotationCategory } from "@/lib/annotation";
 import { useAuth } from "@workspace/auth-web";
 import { ZoomableImage } from "@/components/zoomable-image";
+import { Switch } from "@/components/ui/switch";
 import { AudioClip } from "@/components/audio-clip";
 import { AudioRecorder } from "@/components/audio-recorder";
 
@@ -31,7 +32,13 @@ import { AudioRecorder } from "@/components/audio-recorder";
 // Auto-prompt generation
 // ---------------------------------------------------------------------------
 
-function buildAutoPrompt(type: string, source: string): string {
+function buildAutoPrompt(type: string, source: string, hasAudio = false): string {
+  // A recording without source text is a listening question.
+  if (hasAudio && !source.trim()) {
+    if (type === "type_answer") return "Type what you hear:";
+    if (type === "multiple_choice") return "Choose what you hear:";
+    if (type === "arrange") return "Put the words you hear in order:";
+  }
   if (!source.trim()) {
     if (type === "connect") return "Connect the translations:";
     if (type === "multiple_choice") return "Choose the correct translation:";
@@ -92,6 +99,9 @@ interface FormState {
   imageAlt: string;
   // optional audio clip (word or sentence) played during practice
   audioPath: string;
+  // listening-question options: hide the written prompt, start playing on its own
+  hidePrompt: boolean;
+  audioAutoplay: boolean;
   // annotate
   annotateText: string;
   annotateCategories: AnnotationCategory[];
@@ -129,6 +139,8 @@ function defaultState(): FormState {
     imagePath: "",
     imageAlt: "",
     audioPath: "",
+    hidePrompt: false,
+    audioAutoplay: false,
     annotateText: "",
     annotateCategories: [
       { id: "category-1", name: "Category 1", color: "#f59e0b" },
@@ -188,6 +200,8 @@ function stateFromQuestion(q: Question): FormState {
     imagePath: typeof c.imagePath === "string" ? c.imagePath : "",
     imageAlt: typeof c.imageAlt === "string" ? c.imageAlt : "",
     audioPath: typeof c.audioPath === "string" ? c.audioPath : "",
+    hidePrompt: c.hidePrompt === true,
+    audioAutoplay: c.audioAutoplay === true,
     annotateText: typeof c.text === "string" ? c.text : "",
     annotateCategories: rawCategories,
     annotateAssignments: Object.fromEntries(
@@ -372,7 +386,7 @@ function QuestionForm({
   const updateQuestion = useUpdateQuestion();
 
   // Auto-generate prompt from source
-  const autoPrompt = buildAutoPrompt(state.type, state.source);
+  const autoPrompt = buildAutoPrompt(state.type, state.source, !!state.audioPath);
   const effectivePrompt = state.promptOverridden
     ? state.prompt
     : (autoPrompt || state.prompt);
@@ -672,7 +686,12 @@ function QuestionForm({
     }
 
     if (state.audioPath.trim()) {
-      content = { ...content, audioPath: state.audioPath.trim() };
+      content = {
+        ...content,
+        audioPath: state.audioPath.trim(),
+        ...(state.hidePrompt ? { hidePrompt: true } : {}),
+        ...(state.audioAutoplay ? { audioAutoplay: true } : {}),
+      };
     }
 
     if (state.imagePath.trim()) {
@@ -702,7 +721,7 @@ function QuestionForm({
 
     const finalPrompt =
       effectivePrompt.trim() ||
-      buildAutoPrompt(state.type, "") ||
+      buildAutoPrompt(state.type, "", !!state.audioPath) ||
       "Translate this.";
 
     const data = {
@@ -1014,6 +1033,34 @@ function QuestionForm({
                   )}
                 </div>
                 {state.audioPath && <AudioClip src={`${appBase}/api/storage${state.audioPath}`} label="Uploaded audio preview" />}
+                {state.audioPath && (
+                  <div className="grid gap-3 rounded-lg border p-3">
+                    <label className="flex items-start gap-3 text-sm">
+                      <Switch
+                        checked={state.hidePrompt}
+                        onCheckedChange={(checked) => set({ hidePrompt: checked })}
+                        className="mt-0.5"
+                      />
+                      <span>
+                        <span className="font-medium">Audio only: hide the written prompt</span>
+                        <span className="block text-xs text-muted-foreground">
+                          The learner only hears the clip. Leave "Source" empty for an auto prompt such as "Type what you hear:".
+                        </span>
+                      </span>
+                    </label>
+                    <label className="flex items-start gap-3 text-sm">
+                      <Switch
+                        checked={state.audioAutoplay}
+                        onCheckedChange={(checked) => set({ audioAutoplay: checked })}
+                        className="mt-0.5"
+                      />
+                      <span>
+                        <span className="font-medium">Play automatically</span>
+                        <span className="block text-xs text-muted-foreground">Starts the clip when the question appears in practice.</span>
+                      </span>
+                    </label>
+                  </div>
+                )}
                 <p className="text-xs text-muted-foreground">
                   Uploaded audio is public to anyone who can view the question. Maximum file size: 5 MiB.
                 </p>

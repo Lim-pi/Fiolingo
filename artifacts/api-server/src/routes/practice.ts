@@ -1,6 +1,13 @@
 import { Router, type IRouter } from "express";
 import { and, asc, eq, isNull, lte, sql } from "drizzle-orm";
-import { db, questionsTable, cardProgressTable, practiceSessionsTable, questionStarsTable } from "@workspace/db";
+import {
+  db,
+  questionsTable,
+  cardProgressTable,
+  practiceSessionsTable,
+  questionStarsTable,
+  reviewLogsTable,
+} from "@workspace/db";
 import {
   CompleteSessionBody,
   CompleteSessionParams,
@@ -124,7 +131,7 @@ router.post("/practice/review", async (req, res): Promise<void> => {
     return;
   }
 
-  const { newInterval, newEaseFactor, newReviewCount, nextReviewDate } = sm2(
+  const { newInterval, newEaseFactor, newReviewCount, nextReviewDate, lapsed } = sm2(
     quality,
     existing.interval,
     existing.easeFactor,
@@ -139,6 +146,8 @@ router.post("/practice/review", async (req, res): Promise<void> => {
       easeFactor: newEaseFactor,
       reviewCount: newReviewCount,
       correctCount: isCorrect ? existing.correctCount + 1 : existing.correctCount,
+      // Only count it as a lapse when a card the learner had already got right is missed.
+      lapses: lapsed && existing.correctCount > 0 ? existing.lapses + 1 : existing.lapses,
       nextReview: nextReviewDate,
       lastReviewed: new Date(),
     })
@@ -158,6 +167,15 @@ router.post("/practice/review", async (req, res): Promise<void> => {
       nextReview: cardProgressTable.nextReview,
       lastReviewed: cardProgressTable.lastReviewed,
     });
+
+  if (req.isAuthenticated()) {
+    await db.insert(reviewLogsTable).values({
+      ownerId: req.user.id,
+      questionId,
+      correct: isCorrect,
+      intervalAfter: newInterval,
+    });
+  }
 
   res.json(updated);
 });

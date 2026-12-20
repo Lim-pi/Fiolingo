@@ -106,7 +106,13 @@ interface CardItem {
     lastReviewed: string | null;
   };
   flipped?: boolean;
+  /** 0/undefined = first time this session; 1+ = a repeat of an earlier mistake. */
+  retry?: number;
 }
+
+// Missed cards come back after this many other cards, up to MAX_RETRIES times.
+const RETRY_GAP = 3;
+const MAX_RETRIES = 2;
 
 type PracticeMode = "srs" | "all" | "starred" | "tag" | "language";
 
@@ -265,11 +271,25 @@ export default function Practice() {
   const handleAnswer = (isCorrect: boolean, meta?: { matchedVia: "answer" | "variant" | null; canonical: string }) => {
     setFeedback(isCorrect ? "correct" : "incorrect");
     setFeedbackMeta(meta ?? null);
-    setCardsReviewed(prev => prev + 1);
-    if (isCorrect) setCorrectCount(prev => prev + 1);
-    if (cards?.[currentIndex]) {
+    const current = cards?.[currentIndex];
+    if (!current) return;
+    const retries = current.retry ?? 0;
+
+    // Repeats of a mistake are practice only: the schedule and the score use the first try.
+    if (retries === 0) {
+      setCardsReviewed(prev => prev + 1);
+      if (isCorrect) setCorrectCount(prev => prev + 1);
       submitReview.mutate({
-        data: { questionId: cards[currentIndex].question.id, quality: isCorrect ? 5 : 1, sessionId }
+        data: { questionId: current.question.id, quality: isCorrect ? 5 : 1, sessionId }
+      });
+    }
+
+    if (!isCorrect && retries < MAX_RETRIES) {
+      setCards(prev => {
+        if (!prev) return prev;
+        const next = [...prev];
+        next.splice(Math.min(currentIndex + 1 + RETRY_GAP, next.length), 0, { ...current, retry: retries + 1 });
+        return next;
       });
     }
   };
@@ -428,8 +448,13 @@ export default function Practice() {
 
       <main className="flex-1 flex flex-col items-center p-4 sm:p-8 max-w-3xl mx-auto w-full">
         <div className="w-full flex-1 flex flex-col justify-center max-w-2xl mx-auto py-8">
+          {(currentCard.retry ?? 0) > 0 && (
+            <p className="mb-4 text-center text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Another try — you missed this one earlier
+            </p>
+          )}
           <QuestionDisplay
-            key={currentCard.question.id}
+            key={`${currentCard.question.id}-${currentIndex}`}
             question={currentCard.question}
             flipped={currentCard.flipped ?? false}
             feedback={feedback}
@@ -1149,14 +1174,14 @@ function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
 
   return (
     <div className="w-full space-y-8 animate-in fade-in slide-in-from-right-4 duration-300">
-      {displayPrompt && (
+      {displayPrompt && !(content.hidePrompt === true && audioSrc) && (
         <h2 className="text-2xl sm:text-3xl font-serif font-medium text-foreground text-center leading-relaxed">
           {displayPrompt}
         </h2>
       )}
       {audioSrc && (
         <div className="flex justify-center">
-          <AudioClip src={audioSrc} />
+          <AudioClip src={audioSrc} autoPlay={content.audioAutoplay === true} />
         </div>
       )}
       {imageSrc && (

@@ -263,6 +263,44 @@ export interface TagStat {
   accuracy: number;
 }
 
+export interface DailyActivity {
+  /** Calendar day (UTC) as YYYY-MM-DD */
+  date: string;
+  reviews: number;
+  correct: number;
+}
+
+export interface HardCard {
+  questionId: number;
+  prompt: string;
+  /** @nullable */
+  languageId?: number | null;
+  /** @nullable */
+  languageName?: string | null;
+  /** Number of wrong answers so far */
+  misses: number;
+  /** Percentage of correct answers */
+  accuracy: number;
+}
+
+export interface StatsInsights {
+  /** The last 14 days, oldest first, including days without practice */
+  activity: DailyActivity[];
+  hardest: HardCard[];
+  totalReviews: number;
+  /** Number of different days with at least one review */
+  activeDays: number;
+}
+
+export interface UserProfile {
+  id: string;
+  displayName: string;
+  /** @nullable */
+  profileImageUrl?: string | null;
+  joinedAt?: string;
+  languages: Language[];
+}
+
 export type AuthorizationSessionHeaderParameter = string;
 
 export type BeginBrowserLoginParams = {

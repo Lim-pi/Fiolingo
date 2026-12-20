@@ -10,6 +10,7 @@ import QuestionForm from "@/pages/question-form";
 import LanguagesPage from "@/pages/languages";
 import LanguageDetailPage from "@/pages/language-detail";
 import AccountPage from "@/pages/account";
+import ProfilePage from "@/pages/profile";
 import LoginPage from "@/pages/login";
 
 const queryClient = new QueryClient();
@@ -31,6 +32,7 @@ function Router() {
       <Route path="/questions/new" component={QuestionForm} />
       <Route path="/questions/:id/edit" component={QuestionForm} />
       <Route path="/account" component={AccountPage} />
+      <Route path="/u/:id" component={ProfilePage} />
       <Route path="/login" component={LoginPage} />
       <Route component={NotFound} />
     </Switch>

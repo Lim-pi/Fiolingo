@@ -8,6 +8,8 @@ type AudioClipProps = {
   src: string;
   label?: string;
   className?: string;
+  /** Try to start playing as soon as the clip is ready (browsers may block it). */
+  autoPlay?: boolean;
 };
 
 const SPEEDS = [1, 0.75, 0.5];
@@ -27,7 +29,7 @@ function loadVolume(): number {
  * Round play button with a progress ring, slow-down speeds and a volume slider.
  * Slower playback keeps the pitch, which helps when learning pronunciation.
  */
-export function AudioClip({ src, label = "Question audio", className }: AudioClipProps) {
+export function AudioClip({ src, label = "Question audio", className, autoPlay = false }: AudioClipProps) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [ended, setEnded] = useState(false);
@@ -53,6 +55,12 @@ export function AudioClip({ src, label = "Question audio", className }: AudioCli
     setProgress(0);
     setFailed(false);
   }, [src]);
+
+  useEffect(() => {
+    if (!autoPlay) return;
+    // Autoplay can be refused before the learner has interacted; they can still press play.
+    audioRef.current?.play().catch(() => undefined);
+  }, [autoPlay, src]);
 
   const toggle = () => {
     const audio = audioRef.current;

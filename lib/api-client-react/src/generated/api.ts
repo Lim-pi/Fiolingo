@@ -48,10 +48,12 @@ import type {
   ReviewInput,
   SessionComplete,
   SessionInput,
+  StatsInsights,
   StatsSummary,
   TagStat,
   UploadUrlRequest,
-  UploadUrlResponse
+  UploadUrlResponse,
+  UserProfile
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -622,8 +624,8 @@ export const getRequestUploadUrlUrl = () => {
 }
 
 /**
- * Requires sign-in. Only image files up to 10 MiB are accepted.
- * @summary Request a signed image upload URL
+ * Requires sign-in. Images up to 10 MiB and audio clips up to 5 MiB are accepted.
+ * @summary Request an upload URL for an image or audio clip
  */
 export const requestUploadUrl = async (uploadUrlRequest: UploadUrlRequest, options?: RequestInit): Promise<UploadUrlResponse> => {
 
@@ -672,7 +674,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RequestUploadUrlMutationError = ErrorType<ErrorEnvelope>
 
     /**
- * @summary Request a signed image upload URL
+ * @summary Request an upload URL for an image or audio clip
  */
 export const useRequestUploadUrl = <TError = ErrorType<ErrorEnvelope>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestUploadUrl>>, TError,{data: BodyType<UploadUrlRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -2395,6 +2397,161 @@ export function useGetTagBreakdown<TData = Awaited<ReturnType<typeof getTagBreak
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetTagBreakdownQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetStatsInsightsUrl = () => {
+
+
+
+
+  return `/api/stats/insights`
+}
+
+/**
+ * Requires sign-in.
+ * @summary Recent activity and the cards you struggle with most
+ */
+export const getStatsInsights = async ( options?: RequestInit): Promise<StatsInsights> => {
+
+  return customFetch<StatsInsights>(getGetStatsInsightsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetStatsInsightsQueryKey = () => {
+    return [
+    `/api/stats/insights`
+    ] as const;
+    }
+
+
+export const getGetStatsInsightsQueryOptions = <TData = Awaited<ReturnType<typeof getStatsInsights>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStatsInsights>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetStatsInsightsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStatsInsights>>> = ({ signal }) => getStatsInsights({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStatsInsights>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetStatsInsightsQueryResult = NonNullable<Awaited<ReturnType<typeof getStatsInsights>>>
+export type GetStatsInsightsQueryError = ErrorType<void>
+
+
+/**
+ * @summary Recent activity and the cards you struggle with most
+ */
+
+export function useGetStatsInsights<TData = Awaited<ReturnType<typeof getStatsInsights>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStatsInsights>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetStatsInsightsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetUserProfileUrl = (id: string,) => {
+
+
+
+
+  return `/api/users/${id}/profile`
+}
+
+/**
+ * @summary Public profile with the user's public languages
+ */
+export const getUserProfile = async (id: string, options?: RequestInit): Promise<UserProfile> => {
+
+  return customFetch<UserProfile>(getGetUserProfileUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetUserProfileQueryKey = (id: string,) => {
+    return [
+    `/api/users/${id}/profile`
+    ] as const;
+    }
+
+
+export const getGetUserProfileQueryOptions = <TData = Awaited<ReturnType<typeof getUserProfile>>, TError = ErrorType<void>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getUserProfile>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetUserProfileQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getUserProfile>>> = ({ signal }) => getUserProfile(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getUserProfile>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetUserProfileQueryResult = NonNullable<Awaited<ReturnType<typeof getUserProfile>>>
+export type GetUserProfileQueryError = ErrorType<void>
+
+
+/**
+ * @summary Public profile with the user's public languages
+ */
+
+export function useGetUserProfile<TData = Awaited<ReturnType<typeof getUserProfile>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getUserProfile>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetUserProfileQueryOptions(id,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

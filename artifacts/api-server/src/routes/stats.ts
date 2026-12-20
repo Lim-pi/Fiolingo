@@ -1,6 +1,13 @@
 import { Router, type IRouter } from "express";
 import { and, count, desc, eq, isNull, sql } from "drizzle-orm";
-import { db, questionsTable, cardProgressTable, practiceSessionsTable } from "@workspace/db";
+import {
+  db,
+  questionsTable,
+  cardProgressTable,
+  languagesTable,
+  practiceSessionsTable,
+  reviewLogsTable,
+} from "@workspace/db";
 import { visibleQuestionsCondition } from "../lib/content-access";
 import { ensureAllUserProgress } from "../lib/practice-progress";
 
@@ -197,6 +204,84 @@ router.get("/stats/tags", async (req, res): Promise<void> => {
           : 0,
     })),
   );
+});
+
+router.get("/stats/insights", async (req, res): Promise<void> => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Sign in to see your insights." });
+    return;
+  }
+  const userId = req.user.id;
+  const DAYS = 14;
+
+  const rows = await db
+    .select({
+      day: sql<string>`to_char(${reviewLogsTable.reviewedAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD')`,
+      reviews: sql<number>`COUNT(*)`,
+      correct: sql<number>`COUNT(*) FILTER (WHERE ${reviewLogsTable.correct})`,
+    })
+    .from(reviewLogsTable)
+    .where(
+      and(
+        eq(reviewLogsTable.ownerId, userId),
+        sql`${reviewLogsTable.reviewedAt} >= now() - interval '${sql.raw(String(DAYS))} days'`,
+      ),
+    )
+    .groupBy(sql`1`);
+  const byDay = new Map(rows.map((r) => [r.day, r]));
+  const activity = Array.from({ length: DAYS }, (_, i) => {
+    const d = new Date();
+    d.setUTCDate(d.getUTCDate() - (DAYS - 1 - i));
+    const date = d.toISOString().slice(0, 10);
+    const row = byDay.get(date);
+    return { date, reviews: Number(row?.reviews ?? 0), correct: Number(row?.correct ?? 0) };
+  });
+
+  const [totals] = await db
+    .select({
+      totalReviews: sql<number>`COUNT(*)`,
+      activeDays: sql<number>`COUNT(DISTINCT DATE(${reviewLogsTable.reviewedAt} AT TIME ZONE 'UTC'))`,
+    })
+    .from(reviewLogsTable)
+    .where(eq(reviewLogsTable.ownerId, userId));
+
+  const misses = sql<number>`(${cardProgressTable.reviewCount} - ${cardProgressTable.correctCount})`;
+  const hardest = await db
+    .select({
+      questionId: questionsTable.id,
+      prompt: questionsTable.prompt,
+      languageId: questionsTable.languageId,
+      languageName: languagesTable.name,
+      misses,
+      reviewCount: cardProgressTable.reviewCount,
+      correctCount: cardProgressTable.correctCount,
+    })
+    .from(cardProgressTable)
+    .innerJoin(questionsTable, eq(cardProgressTable.questionId, questionsTable.id))
+    .leftJoin(languagesTable, eq(questionsTable.languageId, languagesTable.id))
+    .where(
+      and(
+        eq(cardProgressTable.ownerId, userId),
+        visibleQuestionsCondition(userId),
+        sql`${misses} > 0`,
+      ),
+    )
+    .orderBy(desc(misses), desc(cardProgressTable.lapses))
+    .limit(5);
+
+  res.json({
+    activity,
+    hardest: hardest.map((h) => ({
+      questionId: h.questionId,
+      prompt: h.prompt,
+      languageId: h.languageId,
+      languageName: h.languageName,
+      misses: Number(h.misses),
+      accuracy: h.reviewCount > 0 ? Math.round((h.correctCount / h.reviewCount) * 100) : 0,
+    })),
+    totalReviews: Number(totals?.totalReviews ?? 0),
+    activeDays: Number(totals?.activeDays ?? 0),
+  });
 });
 
 export default router;

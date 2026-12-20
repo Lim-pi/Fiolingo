@@ -17,6 +17,8 @@ export const cardProgressTable = pgTable(
     easeFactor: real("ease_factor").notNull().default(2.5),
     reviewCount: integer("review_count").notNull().default(0),
     correctCount: integer("correct_count").notNull().default(0),
+    // Times a previously learned card was answered wrong again.
+    lapses: integer("lapses").notNull().default(0),
     nextReview: timestamp("next_review", { withTimezone: true }).notNull().defaultNow(),
     lastReviewed: timestamp("last_reviewed", { withTimezone: true }),
   },

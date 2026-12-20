@@ -10,6 +10,8 @@ import {
   useDeleteQuestion,
   useCopyLanguage,
   useCopyQuestion,
+  useGetUserProfile,
+  getGetUserProfileQueryKey,
 } from "@workspace/api-client-react";
 import { useAuth } from "@workspace/auth-web";
 import { Button } from "@/components/ui/button";
@@ -30,6 +32,7 @@ import {
   MessageSquare,
   Download,
   Copy,
+  Share2,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -92,6 +95,25 @@ export default function LanguageDetailPage() {
       refetchOnMount: "always",
     },
   });
+
+  const authorId = language?.ownerId && language.ownerId !== user?.id ? language.ownerId : "";
+  const { data: author } = useGetUserProfile(authorId, {
+    query: { enabled: !!authorId, queryKey: getGetUserProfileQueryKey(authorId), retry: false },
+  });
+
+  const handleShare = async () => {
+    const url = `${window.location.origin}${(import.meta.env.BASE_URL ?? "/").replace(/\/$/, "")}/languages/${languageId}`;
+    try {
+      if (navigator.share && /Mobi|Android/i.test(navigator.userAgent)) {
+        await navigator.share({ title: language?.name, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      toast({ title: "Link copied", description: "Anyone with this link can view and copy the language." });
+    } catch {
+      toast({ title: "Could not copy the link", description: url, variant: "destructive" });
+    }
+  };
 
   const deleteQuestion = useDeleteQuestion();
   const toggleStar = useToggleStar();
@@ -238,6 +260,14 @@ export default function LanguageDetailPage() {
                 ) : (
                   <Badge variant="outline">Public language · read-only, copy it to practice</Badge>
                 )}
+                {author && (
+                  <p className="text-sm text-muted-foreground">
+                    By{" "}
+                    <Link href={`/u/${author.id}`} className="font-medium text-foreground hover:text-primary hover:underline">
+                      {author.displayName}
+                    </Link>
+                  </p>
+                )}
                 {language.description ? (
                   <p className="text-muted-foreground text-lg max-w-2xl">{language.description}</p>
                 ) : (
@@ -266,6 +296,12 @@ export default function LanguageDetailPage() {
                       Add Question
                     </Button>
                   </Link>
+                )}
+                {language.isPublic && (
+                  <Button size="lg" variant="outline" className="w-full sm:w-auto bg-background" onClick={handleShare}>
+                    <Share2 className="mr-2 h-5 w-5" />
+                    Copy link
+                  </Button>
                 )}
                 <Button size="lg" variant="outline" className="w-full sm:w-auto bg-background" onClick={handleExport}>
                   <Download className="mr-2 h-5 w-5" />
