@@ -81,7 +81,7 @@ export default function ProfilePage() {
                     )}
                     <div className="mt-4 flex items-center gap-1.5 border-t border-border/50 pt-3 text-xs text-muted-foreground">
                       <MessageSquare className="h-3.5 w-3.5" />
-                      <span className="font-medium text-foreground">{language.questionCount ?? 0}</span> questions
+                      <span className="font-medium text-foreground">{language.questionCount ?? 0}</span> {language.questionCount === 1 ? "question" : "questions"}
                     </div>
                   </Card>
                 </Link>

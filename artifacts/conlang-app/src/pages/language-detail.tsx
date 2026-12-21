@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { VisibilityChip } from "@/components/visibility-chip";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Plus,
@@ -248,18 +249,29 @@ export default function LanguageDetailPage() {
             <Globe className="w-48 h-48" />
           </div>
           <div className="p-6 md:p-8 relative z-10">
-            <div className="flex flex-col md:flex-row md:items-start justify-between gap-6">
+            <div className="flex flex-col gap-6">
               <div className="space-y-3 flex-1">
                 <h1 className="text-4xl font-serif font-bold tracking-tight text-foreground">
                   {language.name}
                 </h1>
-                {language.ownerId === null ? (
-                  <Badge variant="outline">Shared collection · read-only source</Badge>
-                ) : language.ownerId === user?.id ? (
-                  <Badge variant="outline">{language.isPublic ? "Public · anyone can view and copy" : "Private · only you"}</Badge>
-                ) : (
-                  <Badge variant="outline">Public language · read-only, copy it to practice</Badge>
-                )}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  {language.ownerId === null ? (
+                    <VisibilityChip kind="shared" />
+                  ) : language.ownerId === user?.id ? (
+                    <VisibilityChip kind={language.isPublic ? "public" : "private"} />
+                  ) : (
+                    <VisibilityChip kind="public" />
+                  )}
+                  <span className="text-xs text-muted-foreground">
+                    {language.ownerId === null
+                      ? "Read-only source"
+                      : language.ownerId === user?.id
+                        ? language.isPublic
+                          ? "Anyone can view and copy"
+                          : "Only you can see this"
+                        : "Read-only · copy it to practice"}
+                  </span>
+                </div>
                 {author && (
                   <p className="text-sm text-muted-foreground">
                     By{" "}
@@ -270,52 +282,50 @@ export default function LanguageDetailPage() {
                 )}
                 {language.description ? (
                   <p className="text-muted-foreground text-lg max-w-2xl">{language.description}</p>
-                ) : (
-                  <p className="text-muted-foreground text-lg italic">No description provided.</p>
-                )}
+                ) : null}
                 <div className="flex items-center gap-4 pt-2">
                   <div className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground bg-secondary/50 px-3 py-1 rounded-md">
                     <MessageSquare className="h-4 w-4" />
-                    <span>{language.questionCount || 0} questions</span>
+                    <span>{language.questionCount || 0} {language.questionCount === 1 ? "question" : "questions"}</span>
                   </div>
                 </div>
               </div>
-              <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
+              <div className="flex flex-wrap gap-2">
                 {(language.ownerId === null || language.ownerId === user?.id) && (
                   <Link href={`/practice?languageId=${language.id}`}>
-                    <Button size="lg" className="w-full sm:w-auto shadow-sm" disabled={!questions || questions.length === 0}>
-                      <Play className="mr-2 h-5 w-5" />
+                    <Button size="default" className="w-full sm:w-auto shadow-sm" disabled={!questions || questions.length === 0}>
+                      <Play className="mr-2 h-4 w-4" />
                       Practice
                     </Button>
                   </Link>
                 )}
                 {(language.ownerId === null || language.ownerId === user?.id) && (
                   <Link href={`/questions/new?languageId=${language.id}`}>
-                    <Button size="lg" variant="outline" className="w-full sm:w-auto bg-background">
-                      <Plus className="mr-2 h-5 w-5" />
+                    <Button size="default" variant="outline" className="w-full sm:w-auto bg-background">
+                      <Plus className="mr-2 h-4 w-4" />
                       Add Question
                     </Button>
                   </Link>
                 )}
                 {language.isPublic && (
-                  <Button size="lg" variant="outline" className="w-full sm:w-auto bg-background" onClick={handleShare}>
-                    <Share2 className="mr-2 h-5 w-5" />
+                  <Button size="default" variant="outline" className="w-full sm:w-auto bg-background" onClick={handleShare}>
+                    <Share2 className="mr-2 h-4 w-4" />
                     Copy link
                   </Button>
                 )}
-                <Button size="lg" variant="outline" className="w-full sm:w-auto bg-background" onClick={handleExport}>
-                  <Download className="mr-2 h-5 w-5" />
+                <Button size="default" variant="outline" className="w-full sm:w-auto bg-background" onClick={handleExport}>
+                  <Download className="mr-2 h-4 w-4" />
                   Export
                 </Button>
                 {language.ownerId !== user?.id && (
                   <Button
-                    size="lg"
+                    size="default"
                     variant="outline"
                     className="w-full sm:w-auto bg-background"
                     onClick={handleCopyLanguage}
                     disabled={copyLanguage.isPending}
                   >
-                    <Copy className="mr-2 h-5 w-5" />
+                    <Copy className="mr-2 h-4 w-4" />
                     Copy to workspace
                   </Button>
                 )}

@@ -60,6 +60,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { VisibilityChip } from "@/components/visibility-chip";
 
 export default function LanguagesPage() {
   const [, setLocation] = useLocation();
@@ -277,9 +278,15 @@ export default function LanguagesPage() {
                 <h3 className="font-serif text-xl font-semibold text-foreground group-hover:text-primary transition-colors">
                   {lang.name}
                 </h3>
-                <p className="mt-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  {lang.ownerId === null ? "Shared collection" : isMine(lang) ? (lang.isPublic ? "Public" : "Private") : "Public language"}
-                </p>
+                <div className="mt-1.5">
+                  {lang.ownerId === null ? (
+                    <VisibilityChip kind="shared" />
+                  ) : isMine(lang) ? (
+                    <VisibilityChip kind={lang.isPublic ? "public" : "private"} />
+                  ) : (
+                    <VisibilityChip kind="public" />
+                  )}
+                </div>
               </div>
               {isMine(lang) ? (
                 <DropdownMenu>
@@ -327,7 +334,7 @@ export default function LanguagesPage() {
             <div className="mt-auto pt-4 flex items-center gap-4 text-xs text-muted-foreground border-t border-border/50">
               <div className="flex items-center gap-1.5">
                 <MessageSquare className="h-3.5 w-3.5" />
-                <span className="font-medium text-foreground">{lang.questionCount || 0}</span> questions
+                <span className="font-medium text-foreground">{lang.questionCount || 0}</span> {lang.questionCount === 1 ? "question" : "questions"}
               </div>
             </div>
           </div>

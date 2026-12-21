@@ -68,6 +68,7 @@
   --card: 0 0% 100%;
   --card-foreground: 215 47% 11%;
   --card-border: 215 20% 90%;
+  --badge-outline: hsl(215 20% 85%);
   --sidebar: 40 33% 96%;
   --sidebar-foreground: 215 47% 11%;
   --sidebar-border: 215 20% 88%;
@@ -120,6 +121,7 @@
   --card: 0 0% 100%;
   --card-foreground: 215 47% 11%;
   --card-border: 215 20% 90%;
+  --badge-outline: hsl(215 20% 85%);
   --sidebar: 40 33% 96%;
   --sidebar-foreground: 215 47% 11%;
   --sidebar-border: 215 20% 88%;
@@ -148,5 +150,7 @@
 @layer base {
   * { @apply border-border; }
   body { @apply font-sans antialiased bg-background text-foreground; }
-  h1, h2, h3, h4, h5, h6 { @apply font-serif tracking-tight text-foreground; }
+  /* Serif for page titles only; section and card titles stay sans. */
+  h1 { @apply font-serif tracking-tight text-foreground; }
+  h2, h3, h4, h5, h6 { @apply tracking-tight text-foreground; }
 }

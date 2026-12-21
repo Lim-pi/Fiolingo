@@ -48,7 +48,7 @@ export function DailyGoalCard({ userId }: { userId: string }) {
     );
 
   return (
-    <Card className={cn("border-l-4 shadow-sm", done ? "border-l-emerald-500" : "border-l-primary")}>
+    <Card className={cn("group relative border-l-4 shadow-sm", done ? "border-l-emerald-500" : "border-l-primary")}>
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <CardTitle className="text-sm font-medium text-muted-foreground">Daily goal</CardTitle>
         <Target className={cn("h-4 w-4", done ? "text-emerald-500" : "text-primary")} />
@@ -79,10 +79,11 @@ export function DailyGoalCard({ userId }: { userId: string }) {
             <PopoverTrigger asChild>
               <button
                 type="button"
-                className="mt-1.5 inline-flex cursor-pointer whitespace-nowrap items-center gap-1 rounded-full border border-primary/30 px-2.5 py-0.5 text-xs font-medium text-primary transition hover:border-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label="Change daily goal"
+                title="Change daily goal"
+                className="absolute bottom-2 right-2 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition hover:bg-primary/10 hover:text-primary focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:opacity-0 sm:group-hover:opacity-100 data-[state=open]:opacity-100"
               >
-                <Pencil className="h-3 w-3" />
-                Change goal
+                <Pencil className="h-3.5 w-3.5" />
               </button>
             </PopoverTrigger>
             <PopoverContent align="start" className="w-64 space-y-3 p-3">
