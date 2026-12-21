@@ -18,6 +18,11 @@ export interface Language {
   description?: string | null;
   /** Public languages can be viewed and copied by anyone. Private ones are visible only to the owner. */
   isPublic?: boolean;
+  /**
+     * Space-separated letters offered as buttons under answer inputs.
+     * @nullable
+     */
+  specialChars?: string | null;
   /** Number of questions in this language */
   questionCount?: number;
   createdAt: Date;

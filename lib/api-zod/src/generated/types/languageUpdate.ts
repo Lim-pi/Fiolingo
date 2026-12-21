@@ -11,4 +11,5 @@ export interface LanguageUpdate {
   name?: string;
   description?: string;
   isPublic?: boolean;
+  specialChars?: string;
 }

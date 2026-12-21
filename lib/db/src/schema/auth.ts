@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, customType, index, pgTable, text, timestamp, varchar } from "drizzle-orm/pg-core";
+import { boolean, integer, customType, index, pgTable, text, timestamp, varchar } from "drizzle-orm/pg-core";
 
 /**
  * Authentication tables, managed through Better Auth (https://better-auth.com).
@@ -15,6 +15,7 @@ export const usersTable = pgTable("users", {
   firstName: varchar("first_name"),
   lastName: varchar("last_name"),
   profileImageUrl: varchar("profile_image_url"),
+  dailyGoal: integer("daily_goal").notNull().default(20),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()

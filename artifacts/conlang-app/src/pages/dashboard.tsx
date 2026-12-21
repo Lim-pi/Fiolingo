@@ -10,7 +10,8 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Flame, BrainCircuit, Library, CheckCircle2, Target, Star, Tag, Zap } from "lucide-react";
+import { Flame, BrainCircuit, Library, CheckCircle2, Target, Star, Tag, Zap, RotateCcw } from "lucide-react";
+import { DailyGoalCard } from "@/components/daily-goal";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -47,6 +48,14 @@ export default function Dashboard() {
             <p className="text-muted-foreground mt-2 text-lg">Your linguistic command center.</p>
           </div>
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+            {user && (
+              <Link href="/practice?mistakes=true">
+                <Button size="lg" variant="outline" className="w-full sm:w-auto bg-background">
+                  <RotateCcw className="mr-2 h-5 w-5" />
+                  Practice mistakes
+                </Button>
+              </Link>
+            )}
             <Link href="/practice">
               <Button size="lg" className="w-full sm:w-auto font-semibold shadow-sm hover:shadow-md transition-all duration-200">
                 <BrainCircuit className="mr-2 h-5 w-5" />
@@ -95,6 +104,8 @@ export default function Dashboard() {
                 <p className="text-xs text-muted-foreground mt-1">cards waiting for review</p>
               </CardContent>
             </Card>
+
+            {user && <DailyGoalCard userId={user.id} />}
 
             {(() => {
               const today = new Date().toISOString().split("T")[0];

@@ -7,6 +7,7 @@ import statsRouter from "./stats";
 import authRouter from "./auth";
 import storageRouter from "./storage";
 import usersRouter from "./users";
+import meRouter from "./me";
 
 const router: IRouter = Router();
 
@@ -18,5 +19,6 @@ router.use(questionsRouter);
 router.use(practiceRouter);
 router.use(statsRouter);
 router.use(usersRouter);
+router.use(meRouter);
 
 export default router;

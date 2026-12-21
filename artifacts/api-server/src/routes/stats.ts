@@ -9,6 +9,7 @@ import {
   reviewLogsTable,
 } from "@workspace/db";
 import { visibleQuestionsCondition } from "../lib/content-access";
+import { lastLocalDates, parseTimeZone } from "../lib/timezone";
 import { ensureAllUserProgress } from "../lib/practice-progress";
 
 const router: IRouter = Router();
@@ -213,10 +214,13 @@ router.get("/stats/insights", async (req, res): Promise<void> => {
   }
   const userId = req.user.id;
   const DAYS = 14;
+  const HISTORY_DAYS = 182;
+  const tz = parseTimeZone(req.query.tz);
 
+  const dayExpr = sql<string>`to_char(${reviewLogsTable.reviewedAt} AT TIME ZONE ${tz}, 'YYYY-MM-DD')`;
   const rows = await db
     .select({
-      day: sql<string>`to_char(${reviewLogsTable.reviewedAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD')`,
+      day: dayExpr,
       reviews: sql<number>`COUNT(*)`,
       correct: sql<number>`COUNT(*) FILTER (WHERE ${reviewLogsTable.correct})`,
     })
@@ -224,18 +228,17 @@ router.get("/stats/insights", async (req, res): Promise<void> => {
     .where(
       and(
         eq(reviewLogsTable.ownerId, userId),
-        sql`${reviewLogsTable.reviewedAt} >= now() - interval '${sql.raw(String(DAYS))} days'`,
+        sql`${reviewLogsTable.reviewedAt} >= now() - interval '${sql.raw(String(HISTORY_DAYS + 2))} days'`,
       ),
     )
     .groupBy(sql`1`);
   const byDay = new Map(rows.map((r) => [r.day, r]));
-  const activity = Array.from({ length: DAYS }, (_, i) => {
-    const d = new Date();
-    d.setUTCDate(d.getUTCDate() - (DAYS - 1 - i));
-    const date = d.toISOString().slice(0, 10);
+  const toActivity = (date: string) => {
     const row = byDay.get(date);
     return { date, reviews: Number(row?.reviews ?? 0), correct: Number(row?.correct ?? 0) };
-  });
+  };
+  const activity = lastLocalDates(tz, DAYS).map(toActivity);
+  const history = lastLocalDates(tz, HISTORY_DAYS).map(toActivity).filter((d) => d.reviews > 0);
 
   const [totals] = await db
     .select({
@@ -271,6 +274,7 @@ router.get("/stats/insights", async (req, res): Promise<void> => {
 
   res.json({
     activity,
+    history,
     hardest: hardest.map((h) => ({
       questionId: h.questionId,
       prompt: h.prompt,

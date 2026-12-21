@@ -764,6 +764,12 @@ paths:
       tags: [stats]
       summary: Recent activity and the cards you struggle with most
       description: Requires sign-in.
+      parameters:
+        - name: tz
+          in: query
+          description: IANA time zone used to split days, e.g. Europe/Brussels. Defaults to UTC.
+          schema:
+            type: string
       responses:
         "200":
           description: Insights
@@ -771,6 +777,72 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/StatsInsights"
+        "401":
+          description: Sign-in required
+
+  /me/goal:
+    get:
+      operationId: getDailyGoal
+      tags: [users]
+      summary: Your daily answer goal and today's progress
+      parameters:
+        - name: tz
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Goal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyGoal"
+        "401":
+          description: Sign-in required
+    put:
+      operationId: setDailyGoal
+      tags: [users]
+      summary: Change your daily answer goal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DailyGoalInput"
+      responses:
+        "200":
+          description: Updated goal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyGoal"
+        "401":
+          description: Sign-in required
+
+  /practice/mistakes:
+    get:
+      operationId: getMistakeCards
+      tags: [practice]
+      summary: Cards you answered wrong in the last 14 days, most recent first
+      description: Requires sign-in.
+      parameters:
+        - name: languageId
+          in: query
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Cards to review
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CardWithProgress"
         "401":
           description: Sign-in required
 
@@ -944,6 +1016,9 @@ components:
         isPublic:
           type: boolean
           description: Public languages can be viewed and copied by anyone. Private ones are visible only to the owner.
+        specialChars:
+          type: ["string", "null"]
+          description: Space-separated letters offered as buttons under answer inputs.
         questionCount:
           type: integer
           description: Number of questions in this language
@@ -962,6 +1037,8 @@ components:
           type: string
         isPublic:
           type: boolean
+        specialChars:
+          type: string
 
     LanguageImportInput:
       type: object
@@ -984,6 +1061,8 @@ components:
           type: string
         isPublic:
           type: boolean
+        specialChars:
+          type: string
 
     Question:
       type: object
@@ -1224,8 +1303,13 @@ components:
 
     StatsInsights:
       type: object
-      required: [activity, hardest, totalReviews, activeDays]
+      required: [activity, history, hardest, totalReviews, activeDays]
       properties:
+        history:
+          type: array
+          description: Days with at least one review in the last 26 weeks, oldest first
+          items:
+            $ref: "#/components/schemas/DailyActivity"
         activity:
           type: array
           description: The last 14 days, oldest first, including days without practice
@@ -1258,3 +1342,22 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Language"
+
+    DailyGoal:
+      type: object
+      required: [dailyGoal, today]
+      properties:
+        dailyGoal:
+          type: integer
+        today:
+          type: integer
+          description: Answers given today (first attempts)
+
+    DailyGoalInput:
+      type: object
+      required: [dailyGoal]
+      properties:
+        dailyGoal:
+          type: integer
+          minimum: 1
+          maximum: 500

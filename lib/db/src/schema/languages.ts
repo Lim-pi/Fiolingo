@@ -10,6 +10,8 @@ export const languagesTable = pgTable("languages", {
   description: text("description"),
   // Public languages can be opened and copied by anyone; private ones only by the owner.
   isPublic: boolean("is_public").notNull().default(false),
+  // Letters that are hard to type, offered as buttons under answer boxes (space separated).
+  specialChars: text("special_chars"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

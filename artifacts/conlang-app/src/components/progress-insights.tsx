@@ -7,13 +7,18 @@ import {
 } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Flame, Target, TrendingUp } from "lucide-react";
+import { Flame, RotateCcw, Target, TrendingUp } from "lucide-react";
+import { ActivityHeatmap } from "@/components/activity-heatmap";
+import { browserTimeZone } from "@/components/daily-goal";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 /** Your own practice history: streak, last two weeks and the cards you miss most. */
 export function ProgressInsights({ userId }: { userId: string }) {
-  const { data: insights, isLoading } = useGetStatsInsights({
-    query: { queryKey: [...getGetStatsInsightsQueryKey(), userId], refetchOnMount: "always" },
+  const tz = browserTimeZone();
+  const params = { tz };
+  const { data: insights, isLoading } = useGetStatsInsights(params, {
+    query: { queryKey: [...getGetStatsInsightsQueryKey(params), userId], refetchOnMount: "always" },
   });
   const { data: stats } = useGetStatsSummary(undefined, {
     query: { queryKey: [...getGetStatsSummaryQueryKey(), userId] },
@@ -75,7 +80,25 @@ export function ProgressInsights({ userId }: { userId: string }) {
         </div>
 
         <div>
-          <h3 className="mb-2 text-sm font-medium">Needs more practice</h3>
+          <h3 className="mb-2 text-sm font-medium">Last 6 months</h3>
+          <ActivityHeatmap
+            history={insights.history}
+            today={insights.activity[insights.activity.length - 1]?.date ?? new Date().toISOString().slice(0, 10)}
+          />
+        </div>
+
+        <div>
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <h3 className="text-sm font-medium">Needs more practice</h3>
+            {insights.hardest.length > 0 && (
+              <Button asChild size="sm" variant="outline">
+                <Link href="/practice?mistakes=true">
+                  <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                  Practice mistakes
+                </Link>
+              </Button>
+            )}
+          </div>
           {insights.hardest.length === 0 ? (
             <p className="text-sm text-muted-foreground">Nothing yet. Words you miss show up here.</p>
           ) : (

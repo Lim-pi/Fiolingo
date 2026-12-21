@@ -87,6 +87,11 @@ export interface Language {
   description?: string | null;
   /** Public languages can be viewed and copied by anyone. Private ones are visible only to the owner. */
   isPublic?: boolean;
+  /**
+     * Space-separated letters offered as buttons under answer inputs.
+     * @nullable
+     */
+  specialChars?: string | null;
   /** Number of questions in this language */
   questionCount?: number;
   createdAt: string;
@@ -97,6 +102,7 @@ export interface LanguageInput {
   name: string;
   description?: string;
   isPublic?: boolean;
+  specialChars?: string;
 }
 
 export type QuestionInputType = typeof QuestionInputType[keyof typeof QuestionInputType];
@@ -134,6 +140,7 @@ export interface LanguageUpdate {
   name?: string;
   description?: string;
   isPublic?: boolean;
+  specialChars?: string;
 }
 
 export type QuestionType = typeof QuestionType[keyof typeof QuestionType];
@@ -284,6 +291,8 @@ export interface HardCard {
 }
 
 export interface StatsInsights {
+  /** Days with at least one review in the last 26 weeks, oldest first */
+  history: DailyActivity[];
   /** The last 14 days, oldest first, including days without practice */
   activity: DailyActivity[];
   hardest: HardCard[];
@@ -299,6 +308,20 @@ export interface UserProfile {
   profileImageUrl?: string | null;
   joinedAt?: string;
   languages: Language[];
+}
+
+export interface DailyGoal {
+  dailyGoal: number;
+  /** Answers given today (first attempts) */
+  today: number;
+}
+
+export interface DailyGoalInput {
+  /**
+     * @minimum 1
+     * @maximum 500
+     */
+  dailyGoal: number;
 }
 
 export type AuthorizationSessionHeaderParameter = string;
@@ -348,5 +371,21 @@ languageId?: number;
 
 export type GetTagBreakdownParams = {
 languageId?: number;
+};
+
+export type GetStatsInsightsParams = {
+/**
+ * IANA time zone used to split days, e.g. Europe/Brussels. Defaults to UTC.
+ */
+tz?: string;
+};
+
+export type GetDailyGoalParams = {
+tz?: string;
+};
+
+export type GetMistakeCardsParams = {
+languageId?: number;
+limit?: number;
 };
 

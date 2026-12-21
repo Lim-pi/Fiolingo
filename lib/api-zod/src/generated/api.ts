@@ -172,6 +172,7 @@ export const ListLanguagesResponseItem = zod.object({
   "name": zod.string(),
   "description": zod.string().nullish(),
   "isPublic": zod.boolean().optional().describe('Public languages can be viewed and copied by anyone. Private ones are visible only to the owner.'),
+  "specialChars": zod.string().nullish().describe('Space-separated letters offered as buttons under answer inputs.'),
   "questionCount": zod.number().optional().describe('Number of questions in this language'),
   "createdAt": zod.coerce.date()
 })
@@ -188,7 +189,8 @@ export const ListLanguagesResponse = zod.array(ListLanguagesResponseItem)
 export const CreateLanguageBody = zod.object({
   "name": zod.string().min(1),
   "description": zod.string().optional(),
-  "isPublic": zod.boolean().optional()
+  "isPublic": zod.boolean().optional(),
+  "specialChars": zod.string().optional()
 })
 
 
@@ -204,7 +206,8 @@ export const ImportLanguageBody = zod.object({
   "language": zod.object({
   "name": zod.string().min(1),
   "description": zod.string().optional(),
-  "isPublic": zod.boolean().optional()
+  "isPublic": zod.boolean().optional(),
+  "specialChars": zod.string().optional()
 }),
   "questions": zod.array(zod.object({
   "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate']),
@@ -229,6 +232,7 @@ export const GetLanguageResponse = zod.object({
   "name": zod.string(),
   "description": zod.string().nullish(),
   "isPublic": zod.boolean().optional().describe('Public languages can be viewed and copied by anyone. Private ones are visible only to the owner.'),
+  "specialChars": zod.string().nullish().describe('Space-separated letters offered as buttons under answer inputs.'),
   "questionCount": zod.number().optional().describe('Number of questions in this language'),
   "createdAt": zod.coerce.date()
 })
@@ -247,7 +251,8 @@ export const UpdateLanguageParams = zod.object({
 export const UpdateLanguageBody = zod.object({
   "name": zod.string().min(1).optional(),
   "description": zod.string().optional(),
-  "isPublic": zod.boolean().optional()
+  "isPublic": zod.boolean().optional(),
+  "specialChars": zod.string().optional()
 })
 
 export const UpdateLanguageResponse = zod.object({
@@ -256,6 +261,7 @@ export const UpdateLanguageResponse = zod.object({
   "name": zod.string(),
   "description": zod.string().nullish(),
   "isPublic": zod.boolean().optional().describe('Public languages can be viewed and copied by anyone. Private ones are visible only to the owner.'),
+  "specialChars": zod.string().nullish().describe('Space-separated letters offered as buttons under answer inputs.'),
   "questionCount": zod.number().optional().describe('Number of questions in this language'),
   "createdAt": zod.coerce.date()
 })
@@ -577,7 +583,16 @@ export const GetTagBreakdownResponse = zod.array(GetTagBreakdownResponseItem)
  * Requires sign-in.
  * @summary Recent activity and the cards you struggle with most
  */
+export const GetStatsInsightsQueryParams = zod.object({
+  "tz": zod.coerce.string().optional().describe('IANA time zone used to split days, e.g. Europe\/Brussels. Defaults to UTC.')
+})
+
 export const GetStatsInsightsResponse = zod.object({
+  "history": zod.array(zod.object({
+  "date": zod.string().describe('Calendar day (UTC) as YYYY-MM-DD'),
+  "reviews": zod.number(),
+  "correct": zod.number()
+})).describe('Days with at least one review in the last 26 weeks, oldest first'),
   "activity": zod.array(zod.object({
   "date": zod.string().describe('Calendar day (UTC) as YYYY-MM-DD'),
   "reviews": zod.number(),
@@ -594,6 +609,83 @@ export const GetStatsInsightsResponse = zod.object({
   "totalReviews": zod.number(),
   "activeDays": zod.number().describe('Number of different days with at least one review')
 })
+
+
+/**
+ * @summary Your daily answer goal and today's progress
+ */
+export const GetDailyGoalQueryParams = zod.object({
+  "tz": zod.coerce.string().optional()
+})
+
+export const GetDailyGoalResponse = zod.object({
+  "dailyGoal": zod.number(),
+  "today": zod.number().describe('Answers given today (first attempts)')
+})
+
+
+/**
+ * @summary Change your daily answer goal
+ */
+export const setDailyGoalBodyDailyGoalMax = 500;
+
+
+
+export const SetDailyGoalBody = zod.object({
+  "dailyGoal": zod.number().min(1).max(setDailyGoalBodyDailyGoalMax)
+})
+
+export const SetDailyGoalResponse = zod.object({
+  "dailyGoal": zod.number(),
+  "today": zod.number().describe('Answers given today (first attempts)')
+})
+
+
+/**
+ * Requires sign-in.
+ * @summary Cards you answered wrong in the last 14 days, most recent first
+ */
+export const GetMistakeCardsQueryParams = zod.object({
+  "languageId": zod.coerce.number().optional(),
+  "limit": zod.coerce.number().optional()
+})
+
+export const getMistakeCardsResponseQuestionStarredDefault = false;
+
+export const GetMistakeCardsResponseItem = zod.object({
+  "question": zod.object({
+  "id": zod.number(),
+  "ownerId": zod.string().nullable().describe('Null for shared collection questions; otherwise the owning user ID.'),
+  "languageId": zod.number().nullish(),
+  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate']),
+  "prompt": zod.string().describe('The question prompt shown to the user'),
+  "content": zod.record(zod.string(), zod.unknown()).describe('Type-specific question data (options, pairs, etc.)'),
+  "tags": zod.array(zod.string()),
+  "starred": zod.boolean().default(getMistakeCardsResponseQuestionStarredDefault),
+  "createdAt": zod.coerce.date(),
+  "progress": zod.union([zod.object({
+  "id": zod.number(),
+  "questionId": zod.number(),
+  "interval": zod.number().describe('Days until next review'),
+  "easeFactor": zod.number().describe('SM-2 ease factor'),
+  "reviewCount": zod.number(),
+  "correctCount": zod.number().optional(),
+  "nextReview": zod.coerce.date(),
+  "lastReviewed": zod.coerce.date().nullish()
+}),zod.null()]).optional()
+}),
+  "progress": zod.object({
+  "id": zod.number(),
+  "questionId": zod.number(),
+  "interval": zod.number().describe('Days until next review'),
+  "easeFactor": zod.number().describe('SM-2 ease factor'),
+  "reviewCount": zod.number(),
+  "correctCount": zod.number().optional(),
+  "nextReview": zod.coerce.date(),
+  "lastReviewed": zod.coerce.date().nullish()
+})
+})
+export const GetMistakeCardsResponse = zod.array(GetMistakeCardsResponseItem)
 
 
 /**
@@ -614,6 +706,7 @@ export const GetUserProfileResponse = zod.object({
   "name": zod.string(),
   "description": zod.string().nullish(),
   "isPublic": zod.boolean().optional().describe('Public languages can be viewed and copied by anyone. Private ones are visible only to the owner.'),
+  "specialChars": zod.string().nullish().describe('Space-separated letters offered as buttons under answer inputs.'),
   "questionCount": zod.number().optional().describe('Number of questions in this language'),
   "createdAt": zod.coerce.date()
 }))

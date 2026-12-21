@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, asc, eq, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import {
   db,
   questionsTable,
@@ -85,6 +85,75 @@ router.get("/practice/due", async (req, res): Promise<void> => {
     .limit(limit);
 
   res.json(dueCards);
+});
+
+router.get("/practice/mistakes", async (req, res): Promise<void> => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Sign in to practice your mistakes." });
+    return;
+  }
+  const userId = req.user.id;
+  const limit = Math.min(Math.max(parseInt(String(req.query.limit ?? "20"), 10) || 20, 1), 50);
+  const languageId = req.query.languageId !== undefined ? parseInt(String(req.query.languageId), 10) : NaN;
+
+  const lastMiss = sql<Date>`MAX(${reviewLogsTable.reviewedAt})`;
+  const missed = await db
+    .select({ questionId: reviewLogsTable.questionId, lastMiss })
+    .from(reviewLogsTable)
+    .innerJoin(questionsTable, eq(questionsTable.id, reviewLogsTable.questionId))
+    .where(
+      and(
+        eq(reviewLogsTable.ownerId, userId),
+        eq(reviewLogsTable.correct, false),
+        sql`${reviewLogsTable.reviewedAt} > now() - interval '14 days'`,
+        visibleQuestionsCondition(userId),
+        ...(isNaN(languageId) ? [] : [eq(questionsTable.languageId, languageId)]),
+      ),
+    )
+    .groupBy(reviewLogsTable.questionId)
+    .orderBy(desc(lastMiss))
+    .limit(limit);
+  if (missed.length === 0) {
+    res.json([]);
+    return;
+  }
+
+  const ids = missed.map((m) => m.questionId);
+  const cards = await db
+    .select({
+      question: {
+        id: questionsTable.id,
+        ownerId: questionsTable.ownerId,
+        languageId: questionsTable.languageId,
+        type: questionsTable.type,
+        prompt: questionsTable.prompt,
+        content: questionsTable.content,
+        tags: questionsTable.tags,
+        starred: sql<boolean>`COALESCE(${questionStarsTable.isStarred}, ${questionsTable.isStarred})`,
+        createdAt: questionsTable.createdAt,
+      },
+      progress: {
+        id: cardProgressTable.id,
+        questionId: cardProgressTable.questionId,
+        interval: cardProgressTable.interval,
+        easeFactor: cardProgressTable.easeFactor,
+        reviewCount: cardProgressTable.reviewCount,
+        correctCount: cardProgressTable.correctCount,
+        nextReview: cardProgressTable.nextReview,
+        lastReviewed: cardProgressTable.lastReviewed,
+      },
+    })
+    .from(cardProgressTable)
+    .innerJoin(questionsTable, eq(cardProgressTable.questionId, questionsTable.id))
+    .leftJoin(
+      questionStarsTable,
+      and(eq(questionStarsTable.questionId, questionsTable.id), eq(questionStarsTable.userId, userId)),
+    )
+    .where(and(eq(cardProgressTable.ownerId, userId), inArray(cardProgressTable.questionId, ids)));
+
+  const order = new Map(ids.map((id, i) => [id, i]));
+  cards.sort((a, b) => (order.get(a.question.id) ?? 0) - (order.get(b.question.id) ?? 0));
+  res.json(cards);
 });
 
 router.post("/practice/review", async (req, res): Promise<void> => {

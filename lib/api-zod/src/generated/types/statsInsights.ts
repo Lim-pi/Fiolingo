@@ -9,6 +9,8 @@ import type { DailyActivity } from './dailyActivity';
 import type { HardCard } from './hardCard';
 
 export interface StatsInsights {
+  /** Days with at least one review in the last 26 weeks, oldest first */
+  history: DailyActivity[];
   /** The last 14 days, oldest first, including days without practice */
   activity: DailyActivity[];
   hardest: HardCard[];

@@ -24,9 +24,14 @@ import type {
   BeginBrowserLoginParams,
   CardProgress,
   CardWithProgress,
+  DailyGoal,
+  DailyGoalInput,
   ErrorEnvelope,
   FinalizeImageInput,
+  GetDailyGoalParams,
   GetDueCardsParams,
+  GetMistakeCardsParams,
+  GetStatsInsightsParams,
   GetStatsSummaryParams,
   GetTagBreakdownParams,
   HandleBrowserLoginCallbackParams,
@@ -2409,21 +2414,28 @@ export function useGetTagBreakdown<TData = Awaited<ReturnType<typeof getTagBreak
 
 
 
-export const getGetStatsInsightsUrl = () => {
+export const getGetStatsInsightsUrl = (params?: GetStatsInsightsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/stats/insights`
+  return stringifiedParams.length > 0 ? `/api/stats/insights?${stringifiedParams}` : `/api/stats/insights`
 }
 
 /**
  * Requires sign-in.
  * @summary Recent activity and the cards you struggle with most
  */
-export const getStatsInsights = async ( options?: RequestInit): Promise<StatsInsights> => {
+export const getStatsInsights = async (params?: GetStatsInsightsParams, options?: RequestInit): Promise<StatsInsights> => {
 
-  return customFetch<StatsInsights>(getGetStatsInsightsUrl(),
+  return customFetch<StatsInsights>(getGetStatsInsightsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -2436,23 +2448,23 @@ export const getStatsInsights = async ( options?: RequestInit): Promise<StatsIns
 
 
 
-export const getGetStatsInsightsQueryKey = () => {
+export const getGetStatsInsightsQueryKey = (params?: GetStatsInsightsParams,) => {
     return [
-    `/api/stats/insights`
+    `/api/stats/insights`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getGetStatsInsightsQueryOptions = <TData = Awaited<ReturnType<typeof getStatsInsights>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStatsInsights>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetStatsInsightsQueryOptions = <TData = Awaited<ReturnType<typeof getStatsInsights>>, TError = ErrorType<void>>(params?: GetStatsInsightsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStatsInsights>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetStatsInsightsQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getGetStatsInsightsQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStatsInsights>>> = ({ signal }) => getStatsInsights({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStatsInsights>>> = ({ signal }) => getStatsInsights(params, { signal, ...requestOptions });
 
 
 
@@ -2470,11 +2482,251 @@ export type GetStatsInsightsQueryError = ErrorType<void>
  */
 
 export function useGetStatsInsights<TData = Awaited<ReturnType<typeof getStatsInsights>>, TError = ErrorType<void>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStatsInsights>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+ params?: GetStatsInsightsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStatsInsights>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
-  const queryOptions = getGetStatsInsightsQueryOptions(options)
+  const queryOptions = getGetStatsInsightsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetDailyGoalUrl = (params?: GetDailyGoalParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/me/goal?${stringifiedParams}` : `/api/me/goal`
+}
+
+/**
+ * @summary Your daily answer goal and today's progress
+ */
+export const getDailyGoal = async (params?: GetDailyGoalParams, options?: RequestInit): Promise<DailyGoal> => {
+
+  return customFetch<DailyGoal>(getGetDailyGoalUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDailyGoalQueryKey = (params?: GetDailyGoalParams,) => {
+    return [
+    `/api/me/goal`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetDailyGoalQueryOptions = <TData = Awaited<ReturnType<typeof getDailyGoal>>, TError = ErrorType<void>>(params?: GetDailyGoalParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDailyGoal>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDailyGoalQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDailyGoal>>> = ({ signal }) => getDailyGoal(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDailyGoal>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetDailyGoalQueryResult = NonNullable<Awaited<ReturnType<typeof getDailyGoal>>>
+export type GetDailyGoalQueryError = ErrorType<void>
+
+
+/**
+ * @summary Your daily answer goal and today's progress
+ */
+
+export function useGetDailyGoal<TData = Awaited<ReturnType<typeof getDailyGoal>>, TError = ErrorType<void>>(
+ params?: GetDailyGoalParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDailyGoal>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetDailyGoalQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getSetDailyGoalUrl = () => {
+
+
+
+
+  return `/api/me/goal`
+}
+
+/**
+ * @summary Change your daily answer goal
+ */
+export const setDailyGoal = async (dailyGoalInput: DailyGoalInput, options?: RequestInit): Promise<DailyGoal> => {
+
+  return customFetch<DailyGoal>(getSetDailyGoalUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      dailyGoalInput,)
+  }
+);}
+
+
+
+
+export const getSetDailyGoalMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setDailyGoal>>, TError,{data: BodyType<DailyGoalInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setDailyGoal>>, TError,{data: BodyType<DailyGoalInput>}, TContext> => {
+
+const mutationKey = ['setDailyGoal'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setDailyGoal>>, {data: BodyType<DailyGoalInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  setDailyGoal(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetDailyGoalMutationResult = NonNullable<Awaited<ReturnType<typeof setDailyGoal>>>
+    export type SetDailyGoalMutationBody = BodyType<DailyGoalInput>
+    export type SetDailyGoalMutationError = ErrorType<void>
+
+    /**
+ * @summary Change your daily answer goal
+ */
+export const useSetDailyGoal = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setDailyGoal>>, TError,{data: BodyType<DailyGoalInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setDailyGoal>>,
+        TError,
+        {data: BodyType<DailyGoalInput>},
+        TContext
+      > => {
+      return useMutation(getSetDailyGoalMutationOptions(options));
+    }
+
+export const getGetMistakeCardsUrl = (params?: GetMistakeCardsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/practice/mistakes?${stringifiedParams}` : `/api/practice/mistakes`
+}
+
+/**
+ * Requires sign-in.
+ * @summary Cards you answered wrong in the last 14 days, most recent first
+ */
+export const getMistakeCards = async (params?: GetMistakeCardsParams, options?: RequestInit): Promise<CardWithProgress[]> => {
+
+  return customFetch<CardWithProgress[]>(getGetMistakeCardsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMistakeCardsQueryKey = (params?: GetMistakeCardsParams,) => {
+    return [
+    `/api/practice/mistakes`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetMistakeCardsQueryOptions = <TData = Awaited<ReturnType<typeof getMistakeCards>>, TError = ErrorType<void>>(params?: GetMistakeCardsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMistakeCards>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMistakeCardsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMistakeCards>>> = ({ signal }) => getMistakeCards(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMistakeCards>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMistakeCardsQueryResult = NonNullable<Awaited<ReturnType<typeof getMistakeCards>>>
+export type GetMistakeCardsQueryError = ErrorType<void>
+
+
+/**
+ * @summary Cards you answered wrong in the last 14 days, most recent first
+ */
+
+export function useGetMistakeCards<TData = Awaited<ReturnType<typeof getMistakeCards>>, TError = ErrorType<void>>(
+ params?: GetMistakeCardsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMistakeCards>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMistakeCardsQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

@@ -10,6 +10,9 @@ import {
   useListQuestions,
   getListQuestionsQueryKey,
   useSubmitReview,
+  useGetMistakeCards,
+  getGetMistakeCardsQueryKey,
+  useListLanguages,
   useUpdateQuestion,
 } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -20,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { splitAnnotationText, type AnnotationCategory } from "@/lib/annotation";
 import { ZoomableImage } from "@/components/zoomable-image";
 import { AudioClip } from "@/components/audio-clip";
+import { SpecialCharsBar } from "@/components/special-chars-bar";
 import { useAuth } from "@workspace/auth-web";
 
 // ---------------------------------------------------------------------------
@@ -88,6 +92,7 @@ function checkAnswer(
 interface CardItem {
   question: {
     id: number;
+    languageId?: number | null;
     type: string;
     prompt: string;
     content: Record<string, unknown>;
@@ -114,7 +119,7 @@ interface CardItem {
 const RETRY_GAP = 3;
 const MAX_RETRIES = 2;
 
-type PracticeMode = "srs" | "all" | "starred" | "tag" | "language";
+type PracticeMode = "srs" | "all" | "starred" | "tag" | "language" | "mistakes";
 
 // ---------------------------------------------------------------------------
 // Main Practice component
@@ -131,6 +136,7 @@ export default function Practice() {
   const languageId = langIdStr ? parseInt(langIdStr, 10) : undefined;
 
   const mode: PracticeMode =
+    urlParams.get("mistakes") === "true" ? "mistakes" :
     urlParams.get("starred") === "true" ? "starred" :
     urlParams.get("all") === "true" ? "all" :
     urlParams.get("tag") ? "tag" :
@@ -139,7 +145,8 @@ export default function Practice() {
   const tagFilter = urlParams.get("tag") ?? undefined;
 
   const isSrs = mode === "srs" || (mode === "language" && !urlParams.get("all"));
-  const isFiltered = !isSrs;
+  const isMistakes = mode === "mistakes";
+  const isFiltered = !isSrs && !isMistakes;
 
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -176,6 +183,13 @@ export default function Practice() {
     { query: { queryKey: [...getGetDueCardsQueryKey({ limit: 50, ...(languageId ? { languageId } : {}) }), userCacheScope], refetchOnWindowFocus: false, refetchOnMount: "always", enabled: isSrs } }
   );
 
+  const { data: mistakeCardsData, isLoading: mistakesLoading } = useGetMistakeCards(
+    { limit: 30, ...(languageId ? { languageId } : {}) },
+    { query: { queryKey: [...getGetMistakeCardsQueryKey({ limit: 30, ...(languageId ? { languageId } : {}) }), userCacheScope], refetchOnWindowFocus: false, refetchOnMount: "always", enabled: isMistakes && isAuthenticated } }
+  );
+  const { data: allLanguages } = useListLanguages({ query: { queryKey: ["languages-for-practice", userCacheScope], staleTime: 60_000 } });
+  const specialCharsByLanguage = new Map((allLanguages ?? []).map((l) => [l.id, l.specialChars ?? ""]));
+
   // Build listQuestions params based on mode
   const listParams = mode === "starred" ? { starred: true, languageId } :
     mode === "tag" && tagFilter ? { tag: tagFilter, languageId } :
@@ -191,11 +205,13 @@ export default function Practice() {
   useEffect(() => {
     if (cards !== null) return;
     if (isSrs && dueFetching) return; // wait for fresh SRS data before building
-    const dataReady = isSrs ? !!dueCardsData : !!listQuestionsData;
+    const dataReady = isMistakes
+      ? (isAuthenticated ? !!mistakeCardsData : !authLoading)
+      : isSrs ? !!dueCardsData : !!listQuestionsData;
     if (!dataReady) return;
 
-    const rawCards: CardItem[] = isSrs
-      ? (dueCardsData ?? []).map(c => ({
+    const rawCards: CardItem[] = (isSrs || isMistakes)
+      ? ((isMistakes ? mistakeCardsData : dueCardsData) ?? []).map(c => ({
           question: c.question as CardItem["question"],
           progress: c.progress as CardItem["progress"]
         }))
@@ -218,7 +234,7 @@ export default function Practice() {
     });
 
     setCards(isFiltered ? fisherYates(processed) : processed);
-  }, [dueCardsData, listQuestionsData, isSrs, isFiltered, cards, dueFetching]);
+  }, [dueCardsData, listQuestionsData, mistakeCardsData, isSrs, isMistakes, isAuthenticated, authLoading, isFiltered, cards, dueFetching]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -294,7 +310,7 @@ export default function Practice() {
     }
   };
 
-  const dataLoading = isSrs ? (dueLoading || dueFetching) : listLoading;
+  const dataLoading = isMistakes ? (isAuthenticated && mistakesLoading) : isSrs ? (dueLoading || dueFetching) : listLoading;
   const showSpinner = dataLoading || startSession.isPending || !sessionId || cards === null;
 
   if (showSpinner && !isFinished) {
@@ -310,7 +326,7 @@ export default function Practice() {
   if (!isFinished && (!cards || cards.length === 0)) {
     const hasTagFilter = urlParams.get("tag");
     const hasStarredFilter = urlParams.get("starred") === "true";
-    const filterLabel = hasTagFilter ? `"${hasTagFilter}"` : hasStarredFilter ? "starred" : null;
+    const filterLabel = hasTagFilter ? `"${hasTagFilter}"` : hasStarredFilter ? "starred" : isMistakes ? "mistake" : null;
 
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
@@ -457,6 +473,7 @@ export default function Practice() {
             key={`${currentCard.question.id}-${currentIndex}`}
             question={currentCard.question}
             flipped={currentCard.flipped ?? false}
+            specialChars={specialCharsByLanguage.get(currentCard.question.languageId ?? -1) ?? ""}
             feedback={feedback}
             onAnswer={handleAnswer}
           />
@@ -1085,9 +1102,10 @@ function AnnotateInput({
 // QuestionDisplay
 // ---------------------------------------------------------------------------
 
-function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
+function QuestionDisplay({ question, flipped, specialChars, feedback, onAnswer }: {
   question: CardItem["question"];
   flipped: boolean;
+  specialChars?: string;
   feedback: "correct" | "incorrect" | null;
   onAnswer: (correct: boolean, meta?: { matchedVia: "answer" | "variant" | null; canonical: string }) => void;
 }) {
@@ -1228,6 +1246,7 @@ function QuestionDisplay({ question, flipped, feedback, onAnswer }: {
           })()}
           inputValue={inputValue}
           feedback={feedback}
+          specialChars={specialChars}
           onChange={setInputValue}
           onSubmit={handleTextSubmit}
         />
@@ -1444,8 +1463,9 @@ function ClozeInput({
 // Type answer
 // ---------------------------------------------------------------------------
 
-function TypeAnswerInput({ stimulus, inputValue, feedback, onChange, onSubmit }: {
+function TypeAnswerInput({ stimulus, inputValue, feedback, specialChars, onChange, onSubmit }: {
   stimulus?: string;
+  specialChars?: string;
   inputValue: string;
   feedback: "correct" | "incorrect" | null;
   onChange: (v: string) => void;
@@ -1453,6 +1473,18 @@ function TypeAnswerInput({ stimulus, inputValue, feedback, onChange, onSubmit }:
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => { if (!feedback) inputRef.current?.focus(); }, [feedback]);
+
+  // Insert a letter where the cursor is, then put the cursor right after it.
+  const insertChar = (char: string) => {
+    const input = inputRef.current;
+    const start = input?.selectionStart ?? inputValue.length;
+    const end = input?.selectionEnd ?? inputValue.length;
+    onChange(inputValue.slice(0, start) + char + inputValue.slice(end));
+    requestAnimationFrame(() => {
+      input?.focus();
+      input?.setSelectionRange(start + char.length, start + char.length);
+    });
+  };
 
   return (
     <form onSubmit={onSubmit} className="space-y-6 mt-8 max-w-lg mx-auto w-full">
@@ -1473,6 +1505,7 @@ function TypeAnswerInput({ stimulus, inputValue, feedback, onChange, onSubmit }:
           !feedback && "border-foreground/30 focus:border-primary"
         )}
       />
+      {!feedback && <SpecialCharsBar chars={specialChars} onInsert={insertChar} />}
       {!feedback && (
         <Button type="submit" size="lg" className="w-full" disabled={!inputValue.trim()} data-practice-enter-action="">Check Answer</Button>
       )}

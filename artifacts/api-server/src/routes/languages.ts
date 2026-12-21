@@ -33,6 +33,13 @@ async function withCount(
   return { ...lang, questionCount: Number(row?.count ?? 0) };
 }
 
+/** Keep the special-character list to plain space-separated letters. */
+function cleanSpecialChars(value: string | null | undefined): string | null {
+  const chars = (value ?? "").normalize("NFC").split(/\s+/).filter(Boolean).slice(0, 60);
+  const unique = [...new Set(chars.map((c) => c.slice(0, 4)))];
+  return unique.length ? unique.join(" ") : null;
+}
+
 router.get("/languages", async (req, res): Promise<void> => {
   const langs = await db
     .select()
@@ -61,6 +68,7 @@ router.post("/languages", async (req, res): Promise<void> => {
       name: parsed.data.name,
       description: parsed.data.description ?? null,
       isPublic: parsed.data.isPublic ?? false,
+      specialChars: cleanSpecialChars(parsed.data.specialChars),
     })
     .returning();
   res.status(201).json({ ...lang, questionCount: 0 });
@@ -191,6 +199,7 @@ router.post("/languages/:id/copy", async (req, res): Promise<void> => {
         ownerId: req.user.id,
         name: `${source.name} (copy)`,
         description: source.description,
+        specialChars: source.specialChars,
       })
       .returning();
     copied = newLang;
@@ -267,6 +276,9 @@ router.patch("/languages/:id", async (req, res): Promise<void> => {
     updateData.description = parsed.data.description ?? null;
   }
   if (parsed.data.isPublic !== undefined) updateData.isPublic = parsed.data.isPublic;
+  if (parsed.data.specialChars !== undefined) {
+    updateData.specialChars = cleanSpecialChars(parsed.data.specialChars);
+  }
 
   const [updated] = await db
     .update(languagesTable)

@@ -73,7 +73,7 @@ export default function LanguagesPage() {
   const [isImporting, setIsImporting] = useState(false);
   const importInputRef = useRef<HTMLInputElement>(null);
 
-  const [formData, setFormData] = useState({ name: "", description: "", isPublic: false });
+  const [formData, setFormData] = useState({ name: "", description: "", isPublic: false, specialChars: "" });
 
   const { data: languages, isLoading } = useListLanguages({
     query: {
@@ -101,12 +101,12 @@ export default function LanguagesPage() {
       login(`${window.location.pathname}${window.location.search}`);
       return;
     }
-    setFormData({ name: "", description: "", isPublic: false });
+    setFormData({ name: "", description: "", isPublic: false, specialChars: "" });
     setIsCreateOpen(true);
   };
 
   const handleOpenEdit = (lang: Language) => {
-    setFormData({ name: lang.name, description: lang.description || "", isPublic: !!lang.isPublic });
+    setFormData({ name: lang.name, description: lang.description || "", isPublic: !!lang.isPublic, specialChars: lang.specialChars ?? "" });
     setEditingLanguage(lang);
   };
 
@@ -119,7 +119,7 @@ export default function LanguagesPage() {
 
     if (editingLanguage) {
       updateLanguage.mutate(
-        { id: editingLanguage.id, data: { name: formData.name.trim(), description: formData.description.trim(), isPublic: formData.isPublic } },
+        { id: editingLanguage.id, data: { name: formData.name.trim(), description: formData.description.trim(), isPublic: formData.isPublic, specialChars: formData.specialChars } },
         {
           onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: getListLanguagesQueryKey() });
@@ -131,7 +131,7 @@ export default function LanguagesPage() {
       );
     } else {
       createLanguage.mutate(
-        { data: { name: formData.name.trim(), description: formData.description.trim(), isPublic: formData.isPublic } },
+        { data: { name: formData.name.trim(), description: formData.description.trim(), isPublic: formData.isPublic, specialChars: formData.specialChars } },
         {
           onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: getListLanguagesQueryKey() });
@@ -426,6 +426,21 @@ export default function LanguagesPage() {
                   placeholder="Brief notes about this language's grammar or purpose..."
                   rows={3}
                 />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="specialChars">
+                  Special characters <span className="text-muted-foreground font-normal">(optional)</span>
+                </Label>
+                <Input
+                  id="specialChars"
+                  value={formData.specialChars}
+                  onChange={(e) => setFormData({ ...formData, specialChars: e.target.value })}
+                  placeholder="e.g. ā ē ī ō ū þ ð ŋ"
+                  className="text-lg"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Letters that are hard to type. They show as buttons under the answer box in practice. Separate them with spaces.
+                </p>
               </div>
               <div className="flex items-start justify-between gap-4 rounded-lg border p-3">
                 <div className="space-y-0.5">
