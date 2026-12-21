@@ -7,9 +7,11 @@ import {
   languagesTable,
   practiceSessionsTable,
   reviewLogsTable,
+  xpEventsTable,
 } from "@workspace/db";
 import { visibleQuestionsCondition } from "../lib/content-access";
 import { lastLocalDates, localDate, parseTimeZone } from "../lib/timezone";
+import { levelInfo, totalXp } from "../lib/xp";
 import { ensureAllUserProgress } from "../lib/practice-progress";
 
 const router: IRouter = Router();
@@ -295,6 +297,87 @@ router.get("/stats/insights", async (req, res): Promise<void> => {
     })),
     totalReviews: Number(totals?.totalReviews ?? 0),
     activeDays: Number(totals?.activeDays ?? 0),
+  });
+});
+
+router.get("/stats/weekly", async (req, res): Promise<void> => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Sign in to see your weekly summary." });
+    return;
+  }
+  const userId = req.user.id;
+  const tz = parseTimeZone(req.query.tz);
+  const days = lastLocalDates(tz, 14); // oldest first: first 7 = last week, last 7 = this week
+
+  const logDay = sql<string>`to_char(${reviewLogsTable.reviewedAt} AT TIME ZONE ${tz}, 'YYYY-MM-DD')`;
+  const logRows = await db
+    .select({
+      day: logDay,
+      answers: sql<number>`COUNT(*)`,
+      correct: sql<number>`COUNT(*) FILTER (WHERE ${reviewLogsTable.correct})`,
+    })
+    .from(reviewLogsTable)
+    .where(and(eq(reviewLogsTable.ownerId, userId), sql`${reviewLogsTable.reviewedAt} >= now() - interval '16 days'`))
+    .groupBy(sql`1`);
+  const xpDay = sql<string>`to_char(${xpEventsTable.createdAt} AT TIME ZONE ${tz}, 'YYYY-MM-DD')`;
+  const xpRows = await db
+    .select({ day: xpDay, xp: sql<number>`COALESCE(SUM(${xpEventsTable.amount}), 0)` })
+    .from(xpEventsTable)
+    .where(and(eq(xpEventsTable.ownerId, userId), sql`${xpEventsTable.createdAt} >= now() - interval '16 days'`))
+    .groupBy(sql`1`);
+
+  const logs = new Map(logRows.map((r) => [r.day, r]));
+  const xps = new Map(xpRows.map((r) => [r.day, Number(r.xp)]));
+  const totals = (range: string[]) => {
+    let answers = 0;
+    let correct = 0;
+    let activeDays = 0;
+    let xp = 0;
+    for (const day of range) {
+      const row = logs.get(day);
+      answers += Number(row?.answers ?? 0);
+      correct += Number(row?.correct ?? 0);
+      if (row) activeDays++;
+      xp += xps.get(day) ?? 0;
+    }
+    return { answers, correct, accuracy: answers > 0 ? Math.round((correct / answers) * 100) : 0, activeDays, xp };
+  };
+
+  const missCount = sql<number>`COUNT(*)`;
+  const hardest = await db
+    .select({
+      questionId: questionsTable.id,
+      prompt: questionsTable.prompt,
+      languageId: questionsTable.languageId,
+      languageName: languagesTable.name,
+      misses: missCount,
+    })
+    .from(reviewLogsTable)
+    .innerJoin(questionsTable, eq(reviewLogsTable.questionId, questionsTable.id))
+    .leftJoin(languagesTable, eq(questionsTable.languageId, languagesTable.id))
+    .where(
+      and(
+        eq(reviewLogsTable.ownerId, userId),
+        eq(reviewLogsTable.correct, false),
+        sql`${reviewLogsTable.reviewedAt} >= now() - interval '7 days'`,
+      ),
+    )
+    .groupBy(questionsTable.id, languagesTable.name)
+    .orderBy(desc(missCount))
+    .limit(3);
+
+  res.json({
+    thisWeek: totals(days.slice(7)),
+    lastWeek: totals(days.slice(0, 7)),
+    hardest: hardest.map((h) => ({
+      questionId: h.questionId,
+      prompt: h.prompt,
+      languageId: h.languageId,
+      languageName: h.languageName,
+      misses: Number(h.misses),
+      accuracy: 0,
+    })),
+    level: levelInfo(await totalXp(userId)),
   });
 });
 

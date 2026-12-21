@@ -521,6 +521,7 @@ export const CompleteSessionParams = zod.object({
 })
 
 export const CompleteSessionBody = zod.object({
+  "tz": zod.string().optional().describe('IANA time zone of the learner, used for daily streak bonuses'),
   "cardsReviewed": zod.number(),
   "correctCount": zod.number()
 })
@@ -530,7 +531,8 @@ export const CompleteSessionResponse = zod.object({
   "startedAt": zod.coerce.date(),
   "completedAt": zod.coerce.date().nullish(),
   "cardsReviewed": zod.number(),
-  "correctCount": zod.number()
+  "correctCount": zod.number(),
+  "xpEarned": zod.number().optional().describe('XP gained in this session, including bonuses (signed-in users only)')
 })
 
 
@@ -559,7 +561,8 @@ export const GetStatsSummaryResponse = zod.object({
   "startedAt": zod.coerce.date(),
   "completedAt": zod.coerce.date().nullish(),
   "cardsReviewed": zod.number(),
-  "correctCount": zod.number()
+  "correctCount": zod.number(),
+  "xpEarned": zod.number().optional().describe('XP gained in this session, including bonuses (signed-in users only)')
 })).optional()
 })
 
@@ -609,6 +612,46 @@ export const GetStatsInsightsResponse = zod.object({
 })),
   "totalReviews": zod.number(),
   "activeDays": zod.number().describe('Number of different days with at least one review')
+})
+
+
+/**
+ * Requires sign-in.
+ * @summary Last 7 days compared with the 7 before, plus level and XP
+ */
+export const GetWeeklySummaryQueryParams = zod.object({
+  "tz": zod.coerce.string().optional()
+})
+
+export const GetWeeklySummaryResponse = zod.object({
+  "thisWeek": zod.object({
+  "answers": zod.number(),
+  "correct": zod.number(),
+  "accuracy": zod.number(),
+  "activeDays": zod.number(),
+  "xp": zod.number()
+}),
+  "lastWeek": zod.object({
+  "answers": zod.number(),
+  "correct": zod.number(),
+  "accuracy": zod.number(),
+  "activeDays": zod.number(),
+  "xp": zod.number()
+}),
+  "hardest": zod.array(zod.object({
+  "questionId": zod.number(),
+  "prompt": zod.string(),
+  "languageId": zod.number().nullish(),
+  "languageName": zod.string().nullish(),
+  "misses": zod.number().describe('Number of wrong answers so far'),
+  "accuracy": zod.number().describe('Percentage of correct answers')
+})).describe('Cards missed most in the last 7 days'),
+  "level": zod.object({
+  "totalXp": zod.number(),
+  "level": zod.number(),
+  "xpIntoLevel": zod.number(),
+  "xpForNextLevel": zod.number().describe('XP needed to go from this level to the next')
+})
 })
 
 

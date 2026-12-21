@@ -34,6 +34,7 @@ import type {
   GetStatsInsightsParams,
   GetStatsSummaryParams,
   GetTagBreakdownParams,
+  GetWeeklySummaryParams,
   HandleBrowserLoginCallbackParams,
   HealthStatus,
   ImageUploadFinalized,
@@ -58,7 +59,8 @@ import type {
   TagStat,
   UploadUrlRequest,
   UploadUrlResponse,
-  UserProfile
+  UserProfile,
+  WeeklySummary
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -2487,6 +2489,91 @@ export function useGetStatsInsights<TData = Awaited<ReturnType<typeof getStatsIn
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetStatsInsightsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetWeeklySummaryUrl = (params?: GetWeeklySummaryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/stats/weekly?${stringifiedParams}` : `/api/stats/weekly`
+}
+
+/**
+ * Requires sign-in.
+ * @summary Last 7 days compared with the 7 before, plus level and XP
+ */
+export const getWeeklySummary = async (params?: GetWeeklySummaryParams, options?: RequestInit): Promise<WeeklySummary> => {
+
+  return customFetch<WeeklySummary>(getGetWeeklySummaryUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWeeklySummaryQueryKey = (params?: GetWeeklySummaryParams,) => {
+    return [
+    `/api/stats/weekly`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetWeeklySummaryQueryOptions = <TData = Awaited<ReturnType<typeof getWeeklySummary>>, TError = ErrorType<void>>(params?: GetWeeklySummaryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWeeklySummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWeeklySummaryQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWeeklySummary>>> = ({ signal }) => getWeeklySummary(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWeeklySummary>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetWeeklySummaryQueryResult = NonNullable<Awaited<ReturnType<typeof getWeeklySummary>>>
+export type GetWeeklySummaryQueryError = ErrorType<void>
+
+
+/**
+ * @summary Last 7 days compared with the 7 before, plus level and XP
+ */
+
+export function useGetWeeklySummary<TData = Awaited<ReturnType<typeof getWeeklySummary>>, TError = ErrorType<void>>(
+ params?: GetWeeklySummaryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWeeklySummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetWeeklySummaryQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

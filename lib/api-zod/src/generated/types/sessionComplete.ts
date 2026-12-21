@@ -7,6 +7,8 @@
  */
 
 export interface SessionComplete {
+  /** IANA time zone of the learner, used for daily streak bonuses */
+  tz?: string;
   cardsReviewed: number;
   correctCount: number;
 }

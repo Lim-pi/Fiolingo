@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Flame, BrainCircuit, Library, CheckCircle2, Target, Star, Tag, Zap, RotateCcw } from "lucide-react";
+import { WeeklySummary } from "@/components/weekly-summary";
 import { DailyGoalCard, browserTimeZone } from "@/components/daily-goal";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -179,6 +180,8 @@ export default function Dashboard() {
             </CardContent>
           </Card>
         )}
+
+        {user && <WeeklySummary userId={user.id} />}
 
         <div className="grid gap-6 md:grid-cols-2">
           <Card className="shadow-sm">

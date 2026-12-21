@@ -231,6 +231,8 @@ export interface PracticeSession {
   completedAt?: string | null;
   cardsReviewed: number;
   correctCount: number;
+  /** XP gained in this session, including bonuses (signed-in users only) */
+  xpEarned?: number;
 }
 
 export interface SessionInput {
@@ -238,6 +240,8 @@ export interface SessionInput {
 }
 
 export interface SessionComplete {
+  /** IANA time zone of the learner, used for daily streak bonuses */
+  tz?: string;
   cardsReviewed: number;
   correctCount: number;
 }
@@ -324,6 +328,30 @@ export interface DailyGoalInput {
   dailyGoal: number;
 }
 
+export interface WeekTotals {
+  answers: number;
+  correct: number;
+  accuracy: number;
+  activeDays: number;
+  xp: number;
+}
+
+export interface LevelInfo {
+  totalXp: number;
+  level: number;
+  xpIntoLevel: number;
+  /** XP needed to go from this level to the next */
+  xpForNextLevel: number;
+}
+
+export interface WeeklySummary {
+  thisWeek: WeekTotals;
+  lastWeek: WeekTotals;
+  /** Cards missed most in the last 7 days */
+  hardest: HardCard[];
+  level: LevelInfo;
+}
+
 export type AuthorizationSessionHeaderParameter = string;
 
 export type BeginBrowserLoginParams = {
@@ -381,6 +409,10 @@ export type GetStatsInsightsParams = {
 /**
  * IANA time zone used to split days, e.g. Europe/Brussels. Defaults to UTC.
  */
+tz?: string;
+};
+
+export type GetWeeklySummaryParams = {
 tz?: string;
 };
 

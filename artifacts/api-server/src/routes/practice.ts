@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import {
   db,
+  xpEventsTable,
   questionsTable,
   cardProgressTable,
   practiceSessionsTable,
@@ -18,6 +19,17 @@ import {
 import { visibleQuestionsCondition } from "../lib/content-access";
 import { ensureAllUserProgress, ensureUserProgress } from "../lib/practice-progress";
 import { sm2 } from "../lib/srs";
+import { parseTimeZone } from "../lib/timezone";
+import { getStreak } from "../lib/streak";
+import {
+  awardXp,
+  hasRecentXp,
+  MIN_ANSWERS_FOR_SESSION_BONUS,
+  STREAK_BONUS_MAX_DAYS,
+  STREAK_BONUS_PER_DAY,
+  XP_PER_CORRECT,
+  XP_SESSION_BONUS,
+} from "../lib/xp";
 
 const router: IRouter = Router();
 
@@ -244,6 +256,10 @@ router.post("/practice/review", async (req, res): Promise<void> => {
       correct: isCorrect,
       intervalAfter: newInterval,
     });
+    // XP for a correct answer, once per card per day so repeating one card can't be farmed.
+    if (isCorrect && !(await hasRecentXp(req.user.id, "answer", 20, questionId))) {
+      await awardXp(req.user.id, XP_PER_CORRECT, "answer", { questionId, sessionId: parsed.data.sessionId });
+    }
   }
 
   res.json(updated);
@@ -289,6 +305,10 @@ router.patch("/practice/session/:id/complete", async (req, res): Promise<void> =
   const ownerCondition = req.user
     ? eq(practiceSessionsTable.ownerId, req.user.id)
     : isNull(practiceSessionsTable.ownerId);
+  const [before] = await db
+    .select({ completedAt: practiceSessionsTable.completedAt })
+    .from(practiceSessionsTable)
+    .where(and(eq(practiceSessionsTable.id, params.data.id), ownerCondition));
   const [session] = await db
     .update(practiceSessionsTable)
     .set({
@@ -308,7 +328,26 @@ router.patch("/practice/session/:id/complete", async (req, res): Promise<void> =
     res.status(404).json({ error: "Session not found" });
     return;
   }
-  res.json(session);
+
+  // Bonuses only the first time a session is completed.
+  if (req.user && before && before.completedAt === null && session.cardsReviewed >= MIN_ANSWERS_FOR_SESSION_BONUS) {
+    await awardXp(req.user.id, XP_SESSION_BONUS, "session", { sessionId: session.id });
+    if (!(await hasRecentXp(req.user.id, "streak", 20))) {
+      const { streakDays } = await getStreak(req.user.id, parseTimeZone(parsed.data.tz));
+      const bonus = Math.min(streakDays, STREAK_BONUS_MAX_DAYS) * STREAK_BONUS_PER_DAY;
+      await awardXp(req.user.id, bonus, "streak", { sessionId: session.id });
+    }
+  }
+
+  let xpEarned: number | undefined;
+  if (req.user) {
+    const [row] = await db
+      .select({ total: sql<number>`COALESCE(SUM(${xpEventsTable.amount}), 0)` })
+      .from(xpEventsTable)
+      .where(and(eq(xpEventsTable.ownerId, req.user.id), eq(xpEventsTable.sessionId, session.id)));
+    xpEarned = Number(row?.total ?? 0);
+  }
+  res.json({ ...session, ...(xpEarned !== undefined ? { xpEarned } : {}) });
 });
 
 export default router;

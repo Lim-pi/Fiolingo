@@ -13,4 +13,6 @@ export interface PracticeSession {
   completedAt?: Date | null;
   cardsReviewed: number;
   correctCount: number;
+  /** XP gained in this session, including bonuses (signed-in users only) */
+  xpEarned?: number;
 }

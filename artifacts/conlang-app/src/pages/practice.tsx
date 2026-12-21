@@ -11,6 +11,7 @@ import {
   getListQuestionsQueryKey,
   useSubmitReview,
   useGetMistakeCards,
+  getGetWeeklySummaryQueryKey,
   getGetMistakeCardsQueryKey,
   useListLanguages,
   useUpdateQuestion,
@@ -18,11 +19,12 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Loader2, ArrowRight, XCircle, CheckCircle2, RotateCcw, Home, Shuffle, Star, Tag, Trophy } from "lucide-react";
+import { Loader2, ArrowRight, XCircle, CheckCircle2, RotateCcw, Home, Shuffle, Star, Tag, Trophy, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { splitAnnotationText, type AnnotationCategory } from "@/lib/annotation";
 import { ZoomableImage } from "@/components/zoomable-image";
 import { AudioClip } from "@/components/audio-clip";
+import { browserTimeZone } from "@/components/daily-goal";
 import { SpecialCharsBar } from "@/components/special-chars-bar";
 import { useAuth } from "@workspace/auth-web";
 
@@ -159,6 +161,7 @@ export default function Practice() {
 
   const startSession = useStartSession();
   const completeSession = useCompleteSession();
+  const [xpEarned, setXpEarned] = useState<number | null>(null);
   const submitReview = useSubmitReview();
   const updateQuestion = useUpdateQuestion();
 
@@ -247,7 +250,15 @@ export default function Practice() {
 
   const finishSession = useCallback(() => {
     if (sessionId) {
-      completeSession.mutate({ id: sessionId, data: { cardsReviewed, correctCount } });
+      completeSession.mutate(
+        { id: sessionId, data: { cardsReviewed, correctCount, tz: browserTimeZone() } },
+        {
+          onSuccess: (result) => {
+            setXpEarned(result.xpEarned ?? null);
+            queryClient.invalidateQueries({ queryKey: getGetWeeklySummaryQueryKey() });
+          },
+        },
+      );
     }
     queryClient.invalidateQueries({ queryKey: getGetDueCardsQueryKey() });
     setIsFinished(true);
@@ -398,6 +409,12 @@ export default function Practice() {
                 <div className="text-sm text-muted-foreground mb-1">Score</div>
                 <div className={`text-3xl font-bold ${trophy.score}`}>{score}%</div>
               </div>
+              {xpEarned !== null && xpEarned > 0 && (
+                <div className="col-span-2 flex items-center justify-center gap-2 rounded-xl bg-primary/10 p-3 animate-in zoom-in duration-500">
+                  <Sparkles className="h-5 w-5 text-primary" />
+                  <span className="text-xl font-bold text-primary">+{xpEarned} XP</span>
+                </div>
+              )}
             </div>
             <div className="space-y-3 pt-2">
               <Button size="lg" className="w-full" onClick={() => window.location.reload()}>
