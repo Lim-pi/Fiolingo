@@ -538,6 +538,7 @@ export const CompleteSessionResponse = zod.object({
  * @summary Get overall practice stats and progress summary
  */
 export const GetStatsSummaryQueryParams = zod.object({
+  "tz": zod.coerce.string().optional().describe('IANA time zone used to split days. Defaults to UTC.'),
   "languageId": zod.coerce.number().optional()
 })
 

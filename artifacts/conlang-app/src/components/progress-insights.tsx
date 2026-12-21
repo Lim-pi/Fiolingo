@@ -20,8 +20,8 @@ export function ProgressInsights({ userId }: { userId: string }) {
   const { data: insights, isLoading } = useGetStatsInsights(params, {
     query: { queryKey: [...getGetStatsInsightsQueryKey(params), userId], refetchOnMount: "always" },
   });
-  const { data: stats } = useGetStatsSummary(undefined, {
-    query: { queryKey: [...getGetStatsSummaryQueryKey(), userId] },
+  const { data: stats } = useGetStatsSummary(params, {
+    query: { queryKey: [...getGetStatsSummaryQueryKey(params), userId] },
   });
 
   if (isLoading || !insights) {

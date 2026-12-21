@@ -9,7 +9,7 @@ import {
   reviewLogsTable,
 } from "@workspace/db";
 import { visibleQuestionsCondition } from "../lib/content-access";
-import { lastLocalDates, parseTimeZone } from "../lib/timezone";
+import { lastLocalDates, localDate, parseTimeZone } from "../lib/timezone";
 import { ensureAllUserProgress } from "../lib/practice-progress";
 
 const router: IRouter = Router();
@@ -83,26 +83,36 @@ router.get("/stats/summary", async (req, res): Promise<void> => {
     sql`${practiceSessionsTable.completedAt} IS NOT NULL`,
     sessionOwnerCondition(req.user?.id),
   );
-  const recentSessionDays = await db
-    .select({
-      day: sql<string>`DATE(${practiceSessionsTable.completedAt} AT TIME ZONE 'UTC')`,
-    })
-    .from(practiceSessionsTable)
-    .where(sessionFilter)
-    .orderBy(desc(practiceSessionsTable.completedAt))
-    .limit(100);
+  const tz = parseTimeZone(req.query.tz);
+  // A day counts as practiced when any answer was given or a session was finished.
+  const dayRows: { day: string }[] = req.user
+    ? (
+        await db.execute(sql`
+          SELECT DISTINCT day FROM (
+            SELECT to_char(reviewed_at AT TIME ZONE ${tz}, 'YYYY-MM-DD') AS day
+              FROM review_logs WHERE owner_id = ${req.user.id}
+            UNION
+            SELECT to_char(completed_at AT TIME ZONE ${tz}, 'YYYY-MM-DD') AS day
+              FROM practice_sessions WHERE owner_id = ${req.user.id} AND completed_at IS NOT NULL
+          ) d ORDER BY day DESC LIMIT 400
+        `)
+      ).rows as { day: string }[]
+    : (
+        await db
+          .select({ day: sql<string>`to_char(${practiceSessionsTable.completedAt} AT TIME ZONE ${tz}, 'YYYY-MM-DD')` })
+          .from(practiceSessionsTable)
+          .where(sessionFilter)
+          .orderBy(desc(practiceSessionsTable.completedAt))
+          .limit(100)
+      );
 
-  const uniqueDays = [...new Set(recentSessionDays.map((row) => row.day))]
-    .sort()
-    .reverse();
+  const uniqueDays = [...new Set(dayRows.map((row) => row.day))].sort().reverse();
+  const todayKey = localDate(tz);
+  const practicedToday = uniqueDays[0] === todayKey;
+  const calendar = lastLocalDates(tz, 400).reverse(); // today first
   let streakDays = 0;
-  const today = new Date().toISOString().split("T")[0];
-  const practicedToday = uniqueDays.length > 0 && uniqueDays[0] === today;
-  const startOffset = practicedToday ? 0 : 1;
-  for (let i = 0; i < uniqueDays.length; i++) {
-    const expected = new Date();
-    expected.setDate(expected.getDate() - startOffset - i);
-    if (uniqueDays[i] === expected.toISOString().split("T")[0]) streakDays++;
+  for (let i = practicedToday ? 0 : 1; i < calendar.length; i++) {
+    if (uniqueDays.includes(calendar[i]!)) streakDays++;
     else break;
   }
 
@@ -128,8 +138,8 @@ router.get("/stats/summary", async (req, res): Promise<void> => {
     .where(
       and(
         sessionOwnerCondition(req.user?.id),
-        sql`DATE(${practiceSessionsTable.completedAt} AT TIME ZONE 'UTC') = CURRENT_DATE
-          AND ${practiceSessionsTable.completedAt} IS NOT NULL`,
+        sql`${practiceSessionsTable.completedAt} IS NOT NULL
+          AND (${practiceSessionsTable.completedAt} AT TIME ZONE ${tz})::date = (now() AT TIME ZONE ${tz})::date`,
       ),
     );
 

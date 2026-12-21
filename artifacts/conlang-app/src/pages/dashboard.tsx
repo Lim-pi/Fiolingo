@@ -11,7 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Flame, BrainCircuit, Library, CheckCircle2, Target, Star, Tag, Zap, RotateCcw } from "lucide-react";
-import { DailyGoalCard } from "@/components/daily-goal";
+import { DailyGoalCard, browserTimeZone } from "@/components/daily-goal";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -22,8 +22,8 @@ export default function Dashboard() {
   const { user } = useAuth();
   const userCacheScope = user?.id ?? "anonymous";
   const { data: stats, isLoading: statsLoading } = useGetStatsSummary(
-    {},
-    { query: { queryKey: [...getGetStatsSummaryQueryKey(), userCacheScope], refetchOnMount: "always" } }
+    { tz: browserTimeZone() },
+    { query: { queryKey: [...getGetStatsSummaryQueryKey({ tz: browserTimeZone() }), userCacheScope], refetchOnMount: "always" } }
   );
   
   const { data: tags, isLoading: tagsLoading } = useGetTagBreakdown(

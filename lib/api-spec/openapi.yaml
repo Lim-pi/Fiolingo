@@ -726,6 +726,11 @@ paths:
       tags: [stats]
       summary: Get overall practice stats and progress summary
       parameters:
+        - name: tz
+          in: query
+          description: IANA time zone used to split days. Defaults to UTC.
+          schema:
+            type: string
         - name: languageId
           in: query
           schema:

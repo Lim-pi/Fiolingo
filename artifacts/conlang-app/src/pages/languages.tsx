@@ -10,6 +10,7 @@ import {
   getListQuestionsQueryKey,
   getGetDueCardsQueryKey,
   Language,
+  listQuestions,
 } from "@workspace/api-client-react";
 import { useAuth } from "@workspace/auth-web";
 import { Button } from "@/components/ui/button";
@@ -219,6 +220,46 @@ export default function LanguagesPage() {
         },
       },
     );
+  };
+
+  const [isSuggesting, setIsSuggesting] = useState(false);
+
+  // Find letters outside plain A-Z in the language's questions, most frequent first.
+  const suggestSpecialChars = async () => {
+    if (!editingLanguage) return;
+    setIsSuggesting(true);
+    try {
+      const questions = await listQuestions({ languageId: editingLanguage.id });
+      const skip = new Set(["imagePath", "imageUrl", "imageAlt", "audioPath"]);
+      const counts = new Map<string, number>();
+      const walk = (value: unknown, key = ""): void => {
+        if (skip.has(key)) return;
+        if (typeof value === "string") {
+          for (const ch of value.normalize("NFC")) {
+            if (/\p{L}/u.test(ch) && !/[A-Za-z]/.test(ch)) {
+              const lower = ch.toLowerCase();
+              counts.set(lower, (counts.get(lower) ?? 0) + 1);
+            }
+          }
+        } else if (Array.isArray(value)) value.forEach((v) => walk(v));
+        else if (value && typeof value === "object") {
+          Object.entries(value).forEach(([k, v]) => walk(v, k));
+        }
+      };
+      questions.forEach((q) => walk(q.content));
+      const found = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 24).map(([ch]) => ch);
+      if (found.length === 0) {
+        toast({ title: "No special letters found", description: "All answers use plain A-Z so far." });
+        return;
+      }
+      const existing = formData.specialChars.split(/\s+/).filter(Boolean);
+      setFormData({ ...formData, specialChars: [...new Set([...existing, ...found])].join(" ") });
+      toast({ title: `Added ${found.length} letters from your questions` });
+    } catch {
+      toast({ title: "Could not read your questions", variant: "destructive" });
+    } finally {
+      setIsSuggesting(false);
+    }
   };
 
   const isSubmitting = createLanguage.isPending || updateLanguage.isPending;
@@ -441,6 +482,11 @@ export default function LanguagesPage() {
                 <p className="text-xs text-muted-foreground">
                   Letters that are hard to type. They show as buttons under the answer box in practice. Separate them with spaces.
                 </p>
+                {editingLanguage && (
+                  <Button type="button" variant="outline" size="sm" onClick={suggestSpecialChars} disabled={isSuggesting}>
+                    {isSuggesting ? "Looking…" : "Add letters from my questions"}
+                  </Button>
+                )}
               </div>
               <div className="flex items-start justify-between gap-4 rounded-lg border p-3">
                 <div className="space-y-0.5">

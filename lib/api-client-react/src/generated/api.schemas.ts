@@ -366,6 +366,10 @@ languageId?: number;
 };
 
 export type GetStatsSummaryParams = {
+/**
+ * IANA time zone used to split days. Defaults to UTC.
+ */
+tz?: string;
 languageId?: number;
 };
 

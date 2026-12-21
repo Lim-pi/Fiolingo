@@ -1235,6 +1235,9 @@ function QuestionDisplay({ question, flipped, specialChars, feedback, onAnswer }
           onAnswer={onAnswer}
         />
       )}
+      {question.type === "cloze" && !feedback && ((content.clozeOptions as string[] | undefined)?.length ?? 0) < 2 && (
+        <SpecialCharsBar chars={specialChars} />
+      )}
 
       {question.type === "type_answer" && (
         <TypeAnswerInput
@@ -1279,6 +1282,9 @@ function QuestionDisplay({ question, flipped, specialChars, feedback, onAnswer }
           feedback={feedback}
           onAnswer={onAnswer}
         />
+      )}
+      {question.type === "paradigm" && !feedback && !shuffledParadigmOptions && (
+        <SpecialCharsBar chars={specialChars} />
       )}
 
       {question.type === "annotate" && (
