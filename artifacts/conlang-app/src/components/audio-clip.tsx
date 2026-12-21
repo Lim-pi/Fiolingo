@@ -108,7 +108,7 @@ export function AudioClip({ src, label = "Question audio", className, autoPlay =
         type="button"
         onClick={toggle}
         aria-label={playing ? `Pause ${label}` : ended ? `Replay ${label}` : `Play ${label}`}
-        className="group relative h-14 w-14 shrink-0 rounded-full bg-primary text-primary-foreground shadow-md transition hover:scale-105 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-95"
+        className="group relative cursor-pointer h-14 w-14 shrink-0 rounded-full bg-primary text-primary-foreground shadow-md transition hover:scale-105 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-95"
       >
         <svg viewBox="0 0 60 60" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden="true">
           <circle cx="30" cy="30" r={R} fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
@@ -142,7 +142,7 @@ export function AudioClip({ src, label = "Question audio", className, autoPlay =
             type="button"
             onClick={() => setSpeedIndex((i) => (i + 1) % SPEEDS.length)}
             aria-label={`Playback speed ${speed}×. Click to change.`}
-            className="min-w-[3.25rem] rounded-full border border-border bg-background px-2.5 py-1 text-xs font-medium tabular-nums text-muted-foreground transition hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="cursor-pointer min-w-[3.25rem] rounded-full border border-border bg-background px-2.5 py-1 text-xs font-medium text-muted-foreground transition hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {speed}×
           </button>
@@ -151,7 +151,7 @@ export function AudioClip({ src, label = "Question audio", className, autoPlay =
               <button
                 type="button"
                 aria-label="Volume"
-                className="flex h-7 w-7 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="cursor-pointer flex h-7 w-7 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <VolumeIcon className="h-3.5 w-3.5" />
               </button>
@@ -162,7 +162,7 @@ export function AudioClip({ src, label = "Question audio", className, autoPlay =
                   type="button"
                   aria-label={volume === 0 ? "Unmute" : "Mute"}
                   onClick={() => changeVolume(volume === 0 ? 1 : 0)}
-                  className="text-muted-foreground hover:text-foreground"
+                  className="cursor-pointer text-muted-foreground hover:text-foreground"
                 >
                   <VolumeIcon className="h-4 w-4" />
                 </button>

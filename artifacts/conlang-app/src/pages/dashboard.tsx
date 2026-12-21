@@ -60,6 +60,11 @@ export default function Dashboard() {
               <Button size="lg" className="w-full sm:w-auto font-semibold shadow-sm hover:shadow-md transition-all duration-200">
                 <BrainCircuit className="mr-2 h-5 w-5" />
                 Start Practice
+                {stats && stats.dueToday > 0 && (
+                  <span className="ml-2 rounded-full bg-primary-foreground/20 px-2 py-0.5 text-xs font-medium">
+                    {stats.dueToday} due
+                  </span>
+                )}
               </Button>
             </Link>
           </div>
@@ -94,17 +99,6 @@ export default function Dashboard() {
           </div>
         ) : stats ? (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <Card className="border-l-4 border-l-primary shadow-sm">
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">Due Today</CardTitle>
-                <Target className="h-4 w-4 text-primary" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-3xl font-bold text-foreground">{stats.dueToday}</div>
-                <p className="text-xs text-muted-foreground mt-1">cards waiting for review</p>
-              </CardContent>
-            </Card>
-
             {user && <DailyGoalCard userId={user.id} />}
 
             {(() => {

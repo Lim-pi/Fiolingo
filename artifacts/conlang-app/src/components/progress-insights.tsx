@@ -42,17 +42,17 @@ export function ProgressInsights({ userId }: { userId: string }) {
         <div className="grid grid-cols-3 gap-3 text-center">
           <div className="rounded-lg bg-secondary/50 p-3">
             <Flame className="mx-auto mb-1 h-4 w-4 text-orange-500" />
-            <div className="text-2xl font-bold tabular-nums">{stats?.streakDays ?? 0}</div>
+            <div className="text-2xl font-bold">{stats?.streakDays ?? 0}</div>
             <div className="text-xs text-muted-foreground">day streak</div>
           </div>
           <div className="rounded-lg bg-secondary/50 p-3">
             <TrendingUp className="mx-auto mb-1 h-4 w-4 text-primary" />
-            <div className="text-2xl font-bold tabular-nums">{weekReviews}</div>
+            <div className="text-2xl font-bold">{weekReviews}</div>
             <div className="text-xs text-muted-foreground">answers this week</div>
           </div>
           <div className="rounded-lg bg-secondary/50 p-3">
             <Target className="mx-auto mb-1 h-4 w-4 text-emerald-500" />
-            <div className="text-2xl font-bold tabular-nums">{insights.activeDays}</div>
+            <div className="text-2xl font-bold">{insights.activeDays}</div>
             <div className="text-xs text-muted-foreground">days practiced</div>
           </div>
         </div>

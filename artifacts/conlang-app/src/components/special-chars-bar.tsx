@@ -1,4 +1,14 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
+
+const HIDDEN_KEY = "fiolingo-special-chars-hidden";
+const readHidden = () => {
+  try {
+    return localStorage.getItem(HIDDEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
 
 type SpecialCharsBarProps = {
   chars: string | null | undefined;
@@ -16,6 +26,17 @@ const isTextField = (el: unknown): el is TextField =>
 /** Buttons for letters that are awkward to type; the language owner picks the set. */
 export function SpecialCharsBar({ chars, onInsert, disabled }: SpecialCharsBarProps) {
   const lastField = useRef<TextField | null>(null);
+  const [hidden, setHidden] = useState(readHidden);
+
+  const toggleHidden = () => {
+    const next = !hidden;
+    setHidden(next);
+    try {
+      localStorage.setItem(HIDDEN_KEY, next ? "1" : "0");
+    } catch {
+      // The choice just will not be remembered.
+    }
+  };
 
   useEffect(() => {
     const remember = (event: FocusEvent) => {
@@ -43,8 +64,22 @@ export function SpecialCharsBar({ chars, onInsert, disabled }: SpecialCharsBarPr
     });
   };
 
+  const toggle = (
+    <button
+      type="button"
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={toggleHidden}
+      className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-xs text-muted-foreground transition hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+      {hidden ? "Show special letters" : "Hide"}
+    </button>
+  );
+
+  if (hidden) return <div className="flex justify-center">{toggle}</div>;
+
   return (
-    <div className="flex flex-wrap justify-center gap-1.5" role="group" aria-label="Special characters">
+    <div className="flex flex-wrap items-center justify-center gap-1.5" role="group" aria-label="Special characters">
       {list.map((char) => (
         <button
           key={char}
@@ -53,11 +88,12 @@ export function SpecialCharsBar({ chars, onInsert, disabled }: SpecialCharsBarPr
           // Keep focus (and the cursor position) in the answer box.
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => (onInsert ?? insertIntoField)(char)}
-          className="min-w-9 rounded-md border border-border bg-background px-2 py-1 text-lg leading-none text-foreground shadow-sm transition hover:border-primary/60 hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+          className="cursor-pointer min-w-9 rounded-md border border-border bg-background px-2 py-1 text-lg leading-none text-foreground shadow-sm transition hover:border-primary/60 hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
         >
           {char}
         </button>
       ))}
+      {toggle}
     </div>
   );
 }
