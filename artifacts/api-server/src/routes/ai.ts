@@ -117,7 +117,9 @@ router.post("/ai/explain", async (req, res): Promise<void> => {
         `Question prompt: ${q.prompt}`,
         `Question data (JSON): ${JSON.stringify(q.content).slice(0, 4000)}`,
         parsed.data.userAnswer ? `The learner answered: ${parsed.data.userAnswer}` : "",
-        "Explain in at most 120 words why the correct answer is correct, pointing to the relevant rule or word from the reference. If the learner's answer is given and wrong, say what went wrong. If the reference does not cover this, say so instead of guessing.",
+        parsed.data.userAnswer
+          ? 'Start with one line, exactly "Verdict: Close" if the learner\'s answer differs only slightly from the correct one (accent, typo, spelling variant, or a form the reference allows), otherwise "Verdict: Not close". Then explain in at most 100 words what differs, pointing to the relevant rule or word from the reference. If the reference does not cover it, say so instead of guessing.'
+          : "Explain in at most 120 words why the correct answer is correct, pointing to the relevant rule or word from the reference. If the reference does not cover this, say so instead of guessing.",
       ]
         .filter(Boolean)
         .join("\n\n"),

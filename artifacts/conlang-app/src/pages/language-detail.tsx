@@ -10,6 +10,7 @@ import {
   useDeleteQuestion,
   useCopyLanguage,
   useCopyQuestion,
+  useCreateQuestion,
   useGetUserProfile,
   getGetUserProfileQueryKey,
 } from "@workspace/api-client-react";
@@ -20,6 +21,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { VisibilityChip } from "@/components/visibility-chip";
 import { LanguageReference } from "@/components/language-reference";
+import { BulkAdd } from "@/components/bulk-add";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Plus,
@@ -138,6 +140,21 @@ export default function LanguageDetailPage() {
           setLocation(`/languages/${copy.id}`);
         },
         onError: () => toast({ title: "Could not copy this language", variant: "destructive" }),
+      },
+    );
+  };
+
+  const createQuestion = useCreateQuestion();
+  const handleDuplicate = (q: { type: string; prompt: string; content: Record<string, unknown>; tags: string[] }) => {
+    createQuestion.mutate(
+      { data: { type: q.type as never, prompt: q.prompt, content: q.content, tags: q.tags, languageId } },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getListQuestionsQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getGetLanguageQueryKey(languageId) });
+          toast({ title: "Question duplicated" });
+        },
+        onError: () => toast({ title: "Could not duplicate", variant: "destructive" }),
       },
     );
   };
@@ -308,6 +325,7 @@ export default function LanguageDetailPage() {
                     </Button>
                   </Link>
                 )}
+                {language.ownerId === user?.id && <BulkAdd languageId={language.id} />}
                 {language.isPublic && (
                   <Button size="default" variant="outline" className="w-full sm:w-auto bg-background" onClick={handleShare}>
                     <Share2 className="mr-2 h-4 w-4" />
@@ -446,6 +464,9 @@ export default function LanguageDetailPage() {
                           <DropdownMenuContent align="end">
                             <DropdownMenuItem onClick={() => setLocation(`/questions/${q.id}/edit`)}>
                               <Pencil className="mr-2 h-4 w-4" /> Edit
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleDuplicate(q)}>
+                              <Copy className="mr-2 h-4 w-4" /> Duplicate
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
