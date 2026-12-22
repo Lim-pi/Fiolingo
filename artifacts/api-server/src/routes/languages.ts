@@ -102,7 +102,11 @@ router.get("/languages/:id/export", async (req, res): Promise<void> => {
         browsableQuestionsCondition(req.user?.id),
       ),
     );
-  res.json({ language: lang, questions });
+  const [ref] = await db
+    .select({ content: languageReferencesTable.content })
+    .from(languageReferencesTable)
+    .where(eq(languageReferencesTable.languageId, id));
+  res.json({ language: lang, questions, reference: ref?.content ?? "" });
 });
 
 router.post("/languages/import", async (req, res): Promise<void> => {
@@ -111,7 +115,7 @@ router.post("/languages/import", async (req, res): Promise<void> => {
     return;
   }
 
-  const { language, questions } = req.body ?? {};
+  const { language, questions, reference } = req.body ?? {};
   if (!language?.name || !Array.isArray(questions)) {
     res.status(400).json({ error: "Invalid import data: expected { language: { name }, questions: [] }" });
     return;
@@ -125,9 +129,15 @@ router.post("/languages/import", async (req, res): Promise<void> => {
         ownerId: req.user.id,
         name: language.name,
         description: language.description ?? null,
+        specialChars: cleanSpecialChars(typeof language.specialChars === "string" ? language.specialChars : null),
       })
       .returning();
     created = newLang;
+    if (typeof reference === "string" && reference.trim()) {
+      await tx
+        .insert(languageReferencesTable)
+        .values({ languageId: newLang.id, content: reference.slice(0, 150000) });
+    }
 
     for (const q of questions) {
       const [newQuestion] = await tx

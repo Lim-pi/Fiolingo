@@ -176,21 +176,34 @@ export default function LanguagesPage() {
     try {
       const text = await file.text();
       const data = JSON.parse(text);
-      if (!data?.language?.name || !Array.isArray(data?.questions)) {
+      // A single-language export, or a backup holding several languages.
+      const items: { language?: { name?: string }; questions?: unknown[] }[] = Array.isArray(data?.languages) ? data.languages : [data];
+      if (!items.length || items.some(i => !i?.language?.name || !Array.isArray(i?.questions))) {
         toast({ title: "Invalid file", description: "This doesn't look like a Fiolingo export.", variant: "destructive" });
         return;
       }
       const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
-      const res = await fetch(`${base}/api/languages/import`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) { toast({ title: "Import failed", variant: "destructive" }); return; }
-      const created = await res.json();
+      let firstId: number | null = null;
+      let questionTotal = 0;
+      for (const item of items) {
+        const res = await fetch(`${base}/api/languages/import`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(item),
+        });
+        if (!res.ok) { toast({ title: "Import failed", description: `Stopped at "${item.language?.name}".`, variant: "destructive" }); break; }
+        const created = await res.json();
+        firstId ??= created.id;
+        questionTotal += item.questions!.length;
+      }
       await queryClient.invalidateQueries({ queryKey: getListLanguagesQueryKey() });
-      toast({ title: `Imported "${created.name}"`, description: `${data.questions.length} questions added.` });
-      setLocation(`/languages/${created.id}`);
+      if (firstId !== null) {
+        toast({
+          title: items.length === 1 ? `Imported "${items[0].language!.name}"` : `Imported ${items.length} languages`,
+          description: `${questionTotal} questions added.`,
+        });
+        if (items.length === 1) setLocation(`/languages/${firstId}`);
+      }
     } catch {
       toast({ title: "Import failed", description: "Could not parse the file.", variant: "destructive" });
     } finally {

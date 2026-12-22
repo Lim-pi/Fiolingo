@@ -40,5 +40,4 @@ Free Render services sleep after about 15 minutes without traffic, so the first 
 
 ## Notes
 
-- `artifacts/mockup-sandbox` is a leftover Replit design sandbox and is not part of the product; it can be deleted.
 - Language export (a button on each language page) and import let you move your content between installs.
