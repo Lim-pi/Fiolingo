@@ -27,6 +27,9 @@ import { AudioClip } from "@/components/audio-clip";
 import { browserTimeZone } from "@/components/daily-goal";
 import { SpecialCharsBar } from "@/components/special-chars-bar";
 import { AiExplain } from "@/components/ai-explain";
+
+/** What the answer check tells the page; `typed` is the learner's own text for typed answers. */
+type AnswerMeta = { matchedVia: "answer" | "variant" | null; canonical: string; typed?: string };
 import { useAuth } from "@workspace/auth-web";
 
 // ---------------------------------------------------------------------------
@@ -96,6 +99,7 @@ interface CardItem {
   question: {
     id: number;
     languageId?: number | null;
+    ownerId?: string | null;
     type: string;
     prompt: string;
     content: Record<string, unknown>;
@@ -157,7 +161,7 @@ export default function Practice() {
   const [correctCount, setCorrectCount] = useState(0);
   const [isFinished, setIsFinished] = useState(false);
   const [feedback, setFeedback] = useState<"correct" | "incorrect" | null>(null);
-  const [feedbackMeta, setFeedbackMeta] = useState<{ matchedVia: "answer" | "variant" | null; canonical: string } | null>(null);
+  const [feedbackMeta, setFeedbackMeta] = useState<AnswerMeta | null>(null);
   const [cards, setCards] = useState<CardItem[] | null>(null);
 
   const startSession = useStartSession();
@@ -297,7 +301,7 @@ export default function Practice() {
     return () => window.removeEventListener("keydown", handler);
   }, [feedback, handleNext]);
 
-  const handleAnswer = (isCorrect: boolean, meta?: { matchedVia: "answer" | "variant" | null; canonical: string }) => {
+  const handleAnswer = (isCorrect: boolean, meta?: AnswerMeta) => {
     setFeedback(isCorrect ? "correct" : "incorrect");
     setFeedbackMeta(meta ?? null);
     const current = cards?.[currentIndex];
@@ -321,6 +325,13 @@ export default function Practice() {
         return next;
       });
     }
+  };
+
+  const acceptTypedAnswer = (question: CardItem["question"], typed: string) => {
+    const content = question.content as Record<string, unknown>;
+    const existing = Array.isArray(content.acceptedVariants) ? (content.acceptedVariants as string[]) : [];
+    if (existing.some(v => v.trim().toLowerCase() === typed.toLowerCase())) return;
+    updateQuestion.mutate({ id: question.id, data: { content: { ...content, acceptedVariants: [...existing, typed] } } });
   };
 
   const dataLoading = isMistakes ? (isAuthenticated && mistakesLoading) : isSrs ? (dueLoading || dueFetching) : listLoading;
@@ -526,7 +537,20 @@ export default function Practice() {
               )}
               {feedback === "incorrect" && isAuthenticated && aiLanguages.has(currentCard.question.languageId ?? -1) && (
                 <div className="pl-9 pt-2">
-                  <AiExplain key={`${currentCard.question.id}-${currentIndex}`} questionId={currentCard.question.id} />
+                  <AiExplain
+                    key={`${currentCard.question.id}-${currentIndex}`}
+                    questionId={currentCard.question.id}
+                    userAnswer={feedbackMeta?.typed}
+                    onAccept={
+                      feedbackMeta?.typed &&
+                      currentCard.question.type === "type_answer" &&
+                      !currentCard.flipped &&
+                      user?.id &&
+                      currentCard.question.ownerId === user.id
+                        ? () => acceptTypedAnswer(currentCard.question, feedbackMeta.typed!)
+                        : undefined
+                    }
+                  />
                 </div>
               )}
             </div>
@@ -558,7 +582,7 @@ function ArrangeInput({ answer, distractors, alternatives = [], feedback, onAnsw
   distractors: string[];
   alternatives?: string[][];
   feedback: "correct" | "incorrect" | null;
-  onAnswer: (correct: boolean, meta?: { matchedVia: "answer" | "variant" | null; canonical: string }) => void;
+  onAnswer: (correct: boolean, meta?: AnswerMeta) => void;
 }) {
   const [allTiles] = useState<string[]>(() => fisherYates([...answer, ...distractors]));
   const [usedIndices, setUsedIndices] = useState<number[]>([]);
@@ -726,7 +750,7 @@ function ParadigmInput({ title, columns: colHeaders, rows: rawRows, mcOptions, f
   rows: { label: string; answer?: string; answers?: string[] }[];
   mcOptions?: string[];
   feedback: "correct" | "incorrect" | null;
-  onAnswer: (correct: boolean, meta?: { matchedVia: "answer" | "variant" | null; canonical: string }) => void;
+  onAnswer: (correct: boolean, meta?: AnswerMeta) => void;
 }) {
   // Normalize rows: handle old { answer } and new { answers } format
   const rows = rawRows.map(r => ({
@@ -952,7 +976,7 @@ function AnnotateInput({
   categories: AnnotationCategory[];
   annotations: { tokenIndex: number; categoryId: string }[];
   feedback: "correct" | "incorrect" | null;
-  onAnswer: (correct: boolean, meta?: { matchedVia: "answer" | "variant" | null; canonical: string }) => void;
+  onAnswer: (correct: boolean, meta?: AnswerMeta) => void;
 }) {
   const [assignments, setAssignments] = useState<Record<number, string>>({});
   const [selectedCategoryId, setSelectedCategoryId] = useState(categories[0]?.id ?? "");
@@ -1131,7 +1155,7 @@ function QuestionDisplay({ question, flipped, specialChars, feedback, onAnswer }
   flipped: boolean;
   specialChars?: string;
   feedback: "correct" | "incorrect" | null;
-  onAnswer: (correct: boolean, meta?: { matchedVia: "answer" | "variant" | null; canonical: string }) => void;
+  onAnswer: (correct: boolean, meta?: AnswerMeta) => void;
 }) {
   const [inputValue, setInputValue] = useState("");
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
@@ -1203,7 +1227,7 @@ function QuestionDisplay({ question, flipped, specialChars, feedback, onAnswer }
     e.preventDefault();
     if (feedback || !inputValue.trim()) return;
     const result = checkAnswer(inputValue, effectiveAnswer ?? "", effectiveVariants);
-    onAnswer(result.correct, result);
+    onAnswer(result.correct, { ...result, typed: inputValue.trim() });
   };
 
   const handleMultipleChoice = (index: number) => {
@@ -1392,7 +1416,7 @@ function ClozeInput({
   feedback: "correct" | "incorrect" | null;
   onChange: (v: string) => void;
   onSubmit: (e: React.FormEvent) => void;
-  onAnswer: (correct: boolean, meta?: { matchedVia: "answer" | "variant" | null; canonical: string }) => void;
+  onAnswer: (correct: boolean, meta?: AnswerMeta) => void;
 }) {
   const parts = sentence.split("___");
   const isMcMode = clozeOptions && clozeOptions.length >= 2;
@@ -1550,7 +1574,7 @@ function TypeAnswerInput({ stimulus, inputValue, feedback, specialChars, onChang
 function ConnectInput({ pairs, feedback, onAnswer }: {
   pairs: { left: string; right: string }[];
   feedback: "correct" | "incorrect" | null;
-  onAnswer: (correct: boolean, meta?: { matchedVia: "answer" | "variant" | null; canonical: string }) => void;
+  onAnswer: (correct: boolean, meta?: AnswerMeta) => void;
 }) {
   const safePairs = pairs ?? [];
 

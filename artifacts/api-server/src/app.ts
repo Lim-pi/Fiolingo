@@ -4,6 +4,8 @@ import express, { type Express } from "express";
 import cors from "cors";
 import pinoHttp from "pino-http";
 import { toNodeHandler } from "better-auth/node";
+import { and, eq } from "drizzle-orm";
+import { db, languagesTable } from "@workspace/db";
 import router from "./routes";
 import { logger } from "./lib/logger";
 import { auth, AUTH_BASE_PATH } from "./lib/auth";
@@ -55,6 +57,41 @@ const staticDir = path.resolve(
 if (fs.existsSync(path.join(staticDir, "index.html"))) {
   app.use(express.static(staticDir, { index: false, maxAge: "1h" }));
   // Single-page app: any non-API GET falls back to index.html.
+  const indexHtml = fs.readFileSync(path.join(staticDir, "index.html"), "utf8");
+  const esc = (v: string) =>
+    v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  // Link previews (chat apps, social sites) don't run JavaScript, so a public language's
+  // page gets its own title and description written into the HTML.
+  app.get("/languages/:id", async (req, res, next) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      next();
+      return;
+    }
+    try {
+      const [lang] = await db
+        .select({ name: languagesTable.name, description: languagesTable.description })
+        .from(languagesTable)
+        .where(and(eq(languagesTable.id, id), eq(languagesTable.isPublic, true)));
+      if (!lang) {
+        next();
+        return;
+      }
+      const title = `${lang.name} · Fiolingo`;
+      const desc = (lang.description?.trim() || `Practice ${lang.name} on Fiolingo, with spaced repetition.`).slice(0, 200);
+      const html = indexHtml
+        .replace(/<title>.*?<\/title>/, () => `<title>${esc(title)}</title>`)
+        .replace(/(<meta (?:name="description"|property="og:title"|property="og:description"|name="twitter:title"|name="twitter:description") content=")[^"]*(")/g, (_m, a, b) => a + "@@" + b);
+      // Fill the placeholders in order: description, og:title, og:description, twitter:title, twitter:description.
+      const values = [desc, title, desc, title, desc];
+      let i = 0;
+      res.type("html").send(html.replace(/@@/g, () => esc(values[i++] ?? "")));
+    } catch {
+      next();
+    }
+  });
+
   app.get("/{*splat}", (req, res, next) => {
     if (req.path.startsWith("/api/")) {
       next();
