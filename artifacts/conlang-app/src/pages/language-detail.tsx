@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { VisibilityChip } from "@/components/visibility-chip";
+import { LanguageReference } from "@/components/language-reference";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Plus,
@@ -333,6 +334,13 @@ export default function LanguageDetailPage() {
             </div>
           </div>
         </Card>
+
+        <LanguageReference
+          languageId={language.id}
+          isOwner={!!user && language.ownerId === user.id}
+          aiEnabled={!!language.aiEnabled}
+          hasQuestions={(questions?.length ?? 0) > 0}
+        />
 
         <div className="pt-4 flex items-center justify-between gap-4">
           <h2 className="text-xl font-bold tracking-tight text-foreground">Questions</h2>

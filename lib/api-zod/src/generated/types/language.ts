@@ -23,6 +23,8 @@ export interface Language {
      * @nullable
      */
   specialChars?: string | null;
+  /** Owner allows sending this language's reference and questions to the AI provider. */
+  aiEnabled?: boolean;
   /** Number of questions in this language */
   questionCount?: number;
   createdAt: Date;

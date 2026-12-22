@@ -20,6 +20,11 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AiDraftInput,
+  AiDraftResult,
+  AiExplainInput,
+  AiExplanation,
+  AiStatus,
   AuthUserEnvelope,
   BeginBrowserLoginParams,
   CardProgress,
@@ -41,6 +46,8 @@ import type {
   Language,
   LanguageImportInput,
   LanguageInput,
+  LanguageReference,
+  LanguageReferenceInput,
   LanguageUpdate,
   ListQuestionsParams,
   LogoutBrowserSessionParams,
@@ -2739,6 +2746,374 @@ export const useSetDailyGoal = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getSetDailyGoalMutationOptions(options));
+    }
+
+export const getGetLanguageReferenceUrl = (id: number,) => {
+
+
+
+
+  return `/api/languages/${id}/reference`
+}
+
+/**
+ * @summary Grammar and dictionary notes for a language
+ */
+export const getLanguageReference = async (id: number, options?: RequestInit): Promise<LanguageReference> => {
+
+  return customFetch<LanguageReference>(getGetLanguageReferenceUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLanguageReferenceQueryKey = (id: number,) => {
+    return [
+    `/api/languages/${id}/reference`
+    ] as const;
+    }
+
+
+export const getGetLanguageReferenceQueryOptions = <TData = Awaited<ReturnType<typeof getLanguageReference>>, TError = ErrorType<void>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLanguageReference>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLanguageReferenceQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLanguageReference>>> = ({ signal }) => getLanguageReference(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLanguageReference>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetLanguageReferenceQueryResult = NonNullable<Awaited<ReturnType<typeof getLanguageReference>>>
+export type GetLanguageReferenceQueryError = ErrorType<void>
+
+
+/**
+ * @summary Grammar and dictionary notes for a language
+ */
+
+export function useGetLanguageReference<TData = Awaited<ReturnType<typeof getLanguageReference>>, TError = ErrorType<void>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLanguageReference>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetLanguageReferenceQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getSetLanguageReferenceUrl = (id: number,) => {
+
+
+
+
+  return `/api/languages/${id}/reference`
+}
+
+/**
+ * @summary Replace the reference text of one of your languages
+ */
+export const setLanguageReference = async (id: number,
+    languageReferenceInput: LanguageReferenceInput, options?: RequestInit): Promise<LanguageReference> => {
+
+  return customFetch<LanguageReference>(getSetLanguageReferenceUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      languageReferenceInput,)
+  }
+);}
+
+
+
+
+export const getSetLanguageReferenceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setLanguageReference>>, TError,{id: number;data: BodyType<LanguageReferenceInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setLanguageReference>>, TError,{id: number;data: BodyType<LanguageReferenceInput>}, TContext> => {
+
+const mutationKey = ['setLanguageReference'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setLanguageReference>>, {id: number;data: BodyType<LanguageReferenceInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  setLanguageReference(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetLanguageReferenceMutationResult = NonNullable<Awaited<ReturnType<typeof setLanguageReference>>>
+    export type SetLanguageReferenceMutationBody = BodyType<LanguageReferenceInput>
+    export type SetLanguageReferenceMutationError = ErrorType<void>
+
+    /**
+ * @summary Replace the reference text of one of your languages
+ */
+export const useSetLanguageReference = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setLanguageReference>>, TError,{id: number;data: BodyType<LanguageReferenceInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setLanguageReference>>,
+        TError,
+        {id: number;data: BodyType<LanguageReferenceInput>},
+        TContext
+      > => {
+      return useMutation(getSetLanguageReferenceMutationOptions(options));
+    }
+
+export const getGetAiStatusUrl = () => {
+
+
+
+
+  return `/api/ai/status`
+}
+
+/**
+ * @summary Whether AI features are available and how much of today's allowance is left
+ */
+export const getAiStatus = async ( options?: RequestInit): Promise<AiStatus> => {
+
+  return customFetch<AiStatus>(getGetAiStatusUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAiStatusQueryKey = () => {
+    return [
+    `/api/ai/status`
+    ] as const;
+    }
+
+
+export const getGetAiStatusQueryOptions = <TData = Awaited<ReturnType<typeof getAiStatus>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAiStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAiStatusQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAiStatus>>> = ({ signal }) => getAiStatus({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAiStatus>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAiStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getAiStatus>>>
+export type GetAiStatusQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Whether AI features are available and how much of today's allowance is left
+ */
+
+export function useGetAiStatus<TData = Awaited<ReturnType<typeof getAiStatus>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAiStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAiStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getExplainQuestionUrl = () => {
+
+
+
+
+  return `/api/ai/explain`
+}
+
+/**
+ * @summary Ask the AI to explain why a question's answer is what it is
+ */
+export const explainQuestion = async (aiExplainInput: AiExplainInput, options?: RequestInit): Promise<AiExplanation> => {
+
+  return customFetch<AiExplanation>(getExplainQuestionUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      aiExplainInput,)
+  }
+);}
+
+
+
+
+export const getExplainQuestionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof explainQuestion>>, TError,{data: BodyType<AiExplainInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof explainQuestion>>, TError,{data: BodyType<AiExplainInput>}, TContext> => {
+
+const mutationKey = ['explainQuestion'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof explainQuestion>>, {data: BodyType<AiExplainInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  explainQuestion(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ExplainQuestionMutationResult = NonNullable<Awaited<ReturnType<typeof explainQuestion>>>
+    export type ExplainQuestionMutationBody = BodyType<AiExplainInput>
+    export type ExplainQuestionMutationError = ErrorType<void>
+
+    /**
+ * @summary Ask the AI to explain why a question's answer is what it is
+ */
+export const useExplainQuestion = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof explainQuestion>>, TError,{data: BodyType<AiExplainInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof explainQuestion>>,
+        TError,
+        {data: BodyType<AiExplainInput>},
+        TContext
+      > => {
+      return useMutation(getExplainQuestionMutationOptions(options));
+    }
+
+export const getDraftQuestionsUrl = () => {
+
+
+
+
+  return `/api/ai/draft`
+}
+
+/**
+ * @summary Ask the AI to draft questions from a language's reference (nothing is saved)
+ */
+export const draftQuestions = async (aiDraftInput: AiDraftInput, options?: RequestInit): Promise<AiDraftResult> => {
+
+  return customFetch<AiDraftResult>(getDraftQuestionsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      aiDraftInput,)
+  }
+);}
+
+
+
+
+export const getDraftQuestionsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof draftQuestions>>, TError,{data: BodyType<AiDraftInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof draftQuestions>>, TError,{data: BodyType<AiDraftInput>}, TContext> => {
+
+const mutationKey = ['draftQuestions'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof draftQuestions>>, {data: BodyType<AiDraftInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  draftQuestions(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DraftQuestionsMutationResult = NonNullable<Awaited<ReturnType<typeof draftQuestions>>>
+    export type DraftQuestionsMutationBody = BodyType<AiDraftInput>
+    export type DraftQuestionsMutationError = ErrorType<void>
+
+    /**
+ * @summary Ask the AI to draft questions from a language's reference (nothing is saved)
+ */
+export const useDraftQuestions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof draftQuestions>>, TError,{data: BodyType<AiDraftInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof draftQuestions>>,
+        TError,
+        {data: BodyType<AiDraftInput>},
+        TContext
+      > => {
+      return useMutation(getDraftQuestionsMutationOptions(options));
     }
 
 export const getGetMistakeCardsUrl = (params?: GetMistakeCardsParams,) => {

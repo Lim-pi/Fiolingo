@@ -75,7 +75,7 @@ export default function LanguagesPage() {
   const [isImporting, setIsImporting] = useState(false);
   const importInputRef = useRef<HTMLInputElement>(null);
 
-  const [formData, setFormData] = useState({ name: "", description: "", isPublic: false, specialChars: "" });
+  const [formData, setFormData] = useState({ name: "", description: "", isPublic: false, specialChars: "", aiEnabled: false });
 
   const { data: languages, isLoading } = useListLanguages({
     query: {
@@ -103,12 +103,12 @@ export default function LanguagesPage() {
       login(`${window.location.pathname}${window.location.search}`);
       return;
     }
-    setFormData({ name: "", description: "", isPublic: false, specialChars: "" });
+    setFormData({ name: "", description: "", isPublic: false, specialChars: "", aiEnabled: false });
     setIsCreateOpen(true);
   };
 
   const handleOpenEdit = (lang: Language) => {
-    setFormData({ name: lang.name, description: lang.description || "", isPublic: !!lang.isPublic, specialChars: lang.specialChars ?? "" });
+    setFormData({ name: lang.name, description: lang.description || "", isPublic: !!lang.isPublic, specialChars: lang.specialChars ?? "", aiEnabled: !!lang.aiEnabled });
     setEditingLanguage(lang);
   };
 
@@ -121,7 +121,7 @@ export default function LanguagesPage() {
 
     if (editingLanguage) {
       updateLanguage.mutate(
-        { id: editingLanguage.id, data: { name: formData.name.trim(), description: formData.description.trim(), isPublic: formData.isPublic, specialChars: formData.specialChars } },
+        { id: editingLanguage.id, data: { name: formData.name.trim(), description: formData.description.trim(), isPublic: formData.isPublic, specialChars: formData.specialChars, aiEnabled: formData.aiEnabled } },
         {
           onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: getListLanguagesQueryKey() });
@@ -133,7 +133,7 @@ export default function LanguagesPage() {
       );
     } else {
       createLanguage.mutate(
-        { data: { name: formData.name.trim(), description: formData.description.trim(), isPublic: formData.isPublic, specialChars: formData.specialChars } },
+        { data: { name: formData.name.trim(), description: formData.description.trim(), isPublic: formData.isPublic, specialChars: formData.specialChars, aiEnabled: formData.aiEnabled } },
         {
           onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: getListLanguagesQueryKey() });
@@ -508,6 +508,21 @@ export default function LanguagesPage() {
                   id="isPublic"
                   checked={formData.isPublic}
                   onCheckedChange={(checked) => setFormData({ ...formData, isPublic: checked })}
+                />
+              </div>
+              <div className="flex items-start justify-between gap-4 rounded-lg border p-3">
+                <div className="space-y-0.5">
+                  <Label htmlFor="aiEnabled">Allow AI help</Label>
+                  <p className="text-xs text-muted-foreground">
+                    {formData.aiEnabled
+                      ? "On: when you or a visitor uses AI features here, this language's reference text and the question being asked about are sent to Google's Gemini. On the free tier Google may use them to improve its products, so don't put anything personal in them."
+                      : "Off: nothing from this language is ever sent to an AI service. Turn it on to get explanations and question drafts."}
+                  </p>
+                </div>
+                <Switch
+                  id="aiEnabled"
+                  checked={formData.aiEnabled}
+                  onCheckedChange={(checked) => setFormData({ ...formData, aiEnabled: checked })}
                 />
               </div>
             </div>

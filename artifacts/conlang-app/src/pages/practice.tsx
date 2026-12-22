@@ -26,6 +26,7 @@ import { ZoomableImage } from "@/components/zoomable-image";
 import { AudioClip } from "@/components/audio-clip";
 import { browserTimeZone } from "@/components/daily-goal";
 import { SpecialCharsBar } from "@/components/special-chars-bar";
+import { AiExplain } from "@/components/ai-explain";
 import { useAuth } from "@workspace/auth-web";
 
 // ---------------------------------------------------------------------------
@@ -191,6 +192,7 @@ export default function Practice() {
     { query: { queryKey: [...getGetMistakeCardsQueryKey({ limit: 30, ...(languageId ? { languageId } : {}) }), userCacheScope], refetchOnWindowFocus: false, refetchOnMount: "always", enabled: isMistakes && isAuthenticated } }
   );
   const { data: allLanguages } = useListLanguages({ query: { queryKey: ["languages-for-practice", userCacheScope], staleTime: 60_000 } });
+  const aiLanguages = new Set((allLanguages ?? []).filter((l) => l.aiEnabled).map((l) => l.id));
   const specialCharsByLanguage = new Map((allLanguages ?? []).map((l) => [l.id, l.specialChars ?? ""]));
 
   // Build listQuestions params based on mode
@@ -521,6 +523,11 @@ export default function Practice() {
                 <p className="text-sm text-muted-foreground pl-9">
                   Answer: <span className="font-medium text-foreground">{feedbackMeta.canonical}</span>
                 </p>
+              )}
+              {feedback === "incorrect" && isAuthenticated && aiLanguages.has(currentCard.question.languageId ?? -1) && (
+                <div className="pl-9 pt-2">
+                  <AiExplain key={`${currentCard.question.id}-${currentIndex}`} questionId={currentCard.question.id} />
+                </div>
               )}
             </div>
             <Button

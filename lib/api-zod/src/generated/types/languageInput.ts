@@ -12,4 +12,5 @@ export interface LanguageInput {
   description?: string;
   isPublic?: boolean;
   specialChars?: string;
+  aiEnabled?: boolean;
 }

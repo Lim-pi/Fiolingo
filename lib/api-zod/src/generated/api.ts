@@ -173,6 +173,7 @@ export const ListLanguagesResponseItem = zod.object({
   "description": zod.string().nullish(),
   "isPublic": zod.boolean().optional().describe('Public languages can be viewed and copied by anyone. Private ones are visible only to the owner.'),
   "specialChars": zod.string().nullish().describe('Space-separated letters offered as buttons under answer inputs.'),
+  "aiEnabled": zod.boolean().optional().describe('Owner allows sending this language\'s reference and questions to the AI provider.'),
   "questionCount": zod.number().optional().describe('Number of questions in this language'),
   "createdAt": zod.coerce.date()
 })
@@ -190,7 +191,8 @@ export const CreateLanguageBody = zod.object({
   "name": zod.string().min(1),
   "description": zod.string().optional(),
   "isPublic": zod.boolean().optional(),
-  "specialChars": zod.string().optional()
+  "specialChars": zod.string().optional(),
+  "aiEnabled": zod.boolean().optional()
 })
 
 
@@ -207,7 +209,8 @@ export const ImportLanguageBody = zod.object({
   "name": zod.string().min(1),
   "description": zod.string().optional(),
   "isPublic": zod.boolean().optional(),
-  "specialChars": zod.string().optional()
+  "specialChars": zod.string().optional(),
+  "aiEnabled": zod.boolean().optional()
 }),
   "questions": zod.array(zod.object({
   "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate']),
@@ -233,6 +236,7 @@ export const GetLanguageResponse = zod.object({
   "description": zod.string().nullish(),
   "isPublic": zod.boolean().optional().describe('Public languages can be viewed and copied by anyone. Private ones are visible only to the owner.'),
   "specialChars": zod.string().nullish().describe('Space-separated letters offered as buttons under answer inputs.'),
+  "aiEnabled": zod.boolean().optional().describe('Owner allows sending this language\'s reference and questions to the AI provider.'),
   "questionCount": zod.number().optional().describe('Number of questions in this language'),
   "createdAt": zod.coerce.date()
 })
@@ -252,7 +256,8 @@ export const UpdateLanguageBody = zod.object({
   "name": zod.string().min(1).optional(),
   "description": zod.string().optional(),
   "isPublic": zod.boolean().optional(),
-  "specialChars": zod.string().optional()
+  "specialChars": zod.string().optional(),
+  "aiEnabled": zod.boolean().optional()
 })
 
 export const UpdateLanguageResponse = zod.object({
@@ -262,6 +267,7 @@ export const UpdateLanguageResponse = zod.object({
   "description": zod.string().nullish(),
   "isPublic": zod.boolean().optional().describe('Public languages can be viewed and copied by anyone. Private ones are visible only to the owner.'),
   "specialChars": zod.string().nullish().describe('Space-separated letters offered as buttons under answer inputs.'),
+  "aiEnabled": zod.boolean().optional().describe('Owner allows sending this language\'s reference and questions to the AI provider.'),
   "questionCount": zod.number().optional().describe('Number of questions in this language'),
   "createdAt": zod.coerce.date()
 })
@@ -686,6 +692,100 @@ export const SetDailyGoalResponse = zod.object({
 
 
 /**
+ * @summary Grammar and dictionary notes for a language
+ */
+export const GetLanguageReferenceParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const GetLanguageReferenceResponse = zod.object({
+  "content": zod.string(),
+  "canEdit": zod.boolean(),
+  "updatedAt": zod.coerce.date().nullish()
+})
+
+
+/**
+ * @summary Replace the reference text of one of your languages
+ */
+export const SetLanguageReferenceParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const setLanguageReferenceBodyContentMax = 150000;
+
+
+
+export const SetLanguageReferenceBody = zod.object({
+  "content": zod.string().max(setLanguageReferenceBodyContentMax)
+})
+
+export const SetLanguageReferenceResponse = zod.object({
+  "content": zod.string(),
+  "canEdit": zod.boolean(),
+  "updatedAt": zod.coerce.date().nullish()
+})
+
+
+/**
+ * @summary Whether AI features are available and how much of today's allowance is left
+ */
+export const GetAiStatusResponse = zod.object({
+  "available": zod.boolean().describe('False when the server has no AI key configured.'),
+  "dailyLimit": zod.number(),
+  "usedToday": zod.number()
+})
+
+
+/**
+ * @summary Ask the AI to explain why a question's answer is what it is
+ */
+export const explainQuestionBodyUserAnswerMax = 500;
+
+
+
+export const ExplainQuestionBody = zod.object({
+  "questionId": zod.number(),
+  "userAnswer": zod.string().max(explainQuestionBodyUserAnswerMax).optional()
+})
+
+export const ExplainQuestionResponse = zod.object({
+  "explanation": zod.string(),
+  "remaining": zod.number()
+})
+
+
+/**
+ * @summary Ask the AI to draft questions from a language's reference (nothing is saved)
+ */
+export const draftQuestionsBodyTopicMax = 300;
+
+export const draftQuestionsBodyCountMax = 10;
+
+
+
+export const DraftQuestionsBody = zod.object({
+  "languageId": zod.number(),
+  "topic": zod.string().max(draftQuestionsBodyTopicMax).optional(),
+  "count": zod.number().min(1).max(draftQuestionsBodyCountMax).optional()
+})
+
+
+export const draftQuestionsResponseQuestionsItemTagsDefault = [];
+
+export const DraftQuestionsResponse = zod.object({
+  "questions": zod.array(zod.object({
+  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate']),
+  "prompt": zod.string().min(1),
+  "content": zod.record(zod.string(), zod.unknown()),
+  "tags": zod.array(zod.string()).default(draftQuestionsResponseQuestionsItemTagsDefault),
+  "languageId": zod.number().nullish()
+})),
+  "remaining": zod.number()
+})
+
+
+/**
  * Requires sign-in.
  * @summary Cards you answered wrong in the last 14 days, most recent first
  */
@@ -751,6 +851,7 @@ export const GetUserProfileResponse = zod.object({
   "description": zod.string().nullish(),
   "isPublic": zod.boolean().optional().describe('Public languages can be viewed and copied by anyone. Private ones are visible only to the owner.'),
   "specialChars": zod.string().nullish().describe('Space-separated letters offered as buttons under answer inputs.'),
+  "aiEnabled": zod.boolean().optional().describe('Owner allows sending this language\'s reference and questions to the AI provider.'),
   "questionCount": zod.number().optional().describe('Number of questions in this language'),
   "createdAt": zod.coerce.date()
 }))

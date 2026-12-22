@@ -845,6 +845,121 @@ paths:
         "401":
           description: Sign-in required
 
+  /languages/{id}/reference:
+    get:
+      operationId: getLanguageReference
+      tags: [languages]
+      summary: Grammar and dictionary notes for a language
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Reference text
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LanguageReference"
+        "404":
+          description: Not found
+    put:
+      operationId: setLanguageReference
+      tags: [languages]
+      summary: Replace the reference text of one of your languages
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LanguageReferenceInput"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LanguageReference"
+        "401":
+          description: Sign-in required
+        "404":
+          description: Not found
+
+  /ai/status:
+    get:
+      operationId: getAiStatus
+      tags: [ai]
+      summary: Whether AI features are available and how much of today's allowance is left
+      responses:
+        "200":
+          description: Status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiStatus"
+
+  /ai/explain:
+    post:
+      operationId: explainQuestion
+      tags: [ai]
+      summary: Ask the AI to explain why a question's answer is what it is
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiExplainInput"
+      responses:
+        "200":
+          description: Explanation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiExplanation"
+        "401":
+          description: Sign-in required
+        "403":
+          description: AI is not enabled for this language
+        "429":
+          description: Daily allowance used up
+        "503":
+          description: AI is not configured or failed
+
+  /ai/draft:
+    post:
+      operationId: draftQuestions
+      tags: [ai]
+      summary: Ask the AI to draft questions from a language's reference (nothing is saved)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiDraftInput"
+      responses:
+        "200":
+          description: Draft questions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiDraftResult"
+        "401":
+          description: Sign-in required
+        "403":
+          description: AI is not enabled for this language
+        "429":
+          description: Daily allowance used up
+        "503":
+          description: AI is not configured or failed
+
   /practice/mistakes:
     get:
       operationId: getMistakeCards
@@ -1045,12 +1160,91 @@ components:
         specialChars:
           type: ["string", "null"]
           description: Space-separated letters offered as buttons under answer inputs.
+        aiEnabled:
+          type: boolean
+          description: Owner allows sending this language's reference and questions to the AI provider.
         questionCount:
           type: integer
           description: Number of questions in this language
         createdAt:
           type: string
           format: date-time
+
+    LanguageReference:
+      type: object
+      required: [content, canEdit]
+      properties:
+        content:
+          type: string
+        canEdit:
+          type: boolean
+        updatedAt:
+          type: ["string", "null"]
+          format: date-time
+
+    LanguageReferenceInput:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: string
+          maxLength: 150000
+
+    AiStatus:
+      type: object
+      required: [available, dailyLimit, usedToday]
+      properties:
+        available:
+          type: boolean
+          description: False when the server has no AI key configured.
+        dailyLimit:
+          type: integer
+        usedToday:
+          type: integer
+
+    AiExplainInput:
+      type: object
+      required: [questionId]
+      properties:
+        questionId:
+          type: integer
+        userAnswer:
+          type: string
+          maxLength: 500
+
+    AiExplanation:
+      type: object
+      required: [explanation, remaining]
+      properties:
+        explanation:
+          type: string
+        remaining:
+          type: integer
+
+    AiDraftInput:
+      type: object
+      required: [languageId]
+      properties:
+        languageId:
+          type: integer
+        topic:
+          type: string
+          maxLength: 300
+        count:
+          type: integer
+          minimum: 1
+          maximum: 10
+
+    AiDraftResult:
+      type: object
+      required: [questions, remaining]
+      properties:
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuestionInput"
+        remaining:
+          type: integer
 
     LanguageInput:
       type: object
@@ -1065,6 +1259,8 @@ components:
           type: boolean
         specialChars:
           type: string
+        aiEnabled:
+          type: boolean
 
     LanguageImportInput:
       type: object
@@ -1089,6 +1285,8 @@ components:
           type: boolean
         specialChars:
           type: string
+        aiEnabled:
+          type: boolean
 
     Question:
       type: object

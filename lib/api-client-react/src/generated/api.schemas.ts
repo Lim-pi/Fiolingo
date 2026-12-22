@@ -92,17 +92,52 @@ export interface Language {
      * @nullable
      */
   specialChars?: string | null;
+  /** Owner allows sending this language's reference and questions to the AI provider. */
+  aiEnabled?: boolean;
   /** Number of questions in this language */
   questionCount?: number;
   createdAt: string;
 }
 
-export interface LanguageInput {
-  /** @minLength 1 */
-  name: string;
-  description?: string;
-  isPublic?: boolean;
-  specialChars?: string;
+export interface LanguageReference {
+  content: string;
+  canEdit: boolean;
+  /** @nullable */
+  updatedAt?: string | null;
+}
+
+export interface LanguageReferenceInput {
+  /** @maxLength 150000 */
+  content: string;
+}
+
+export interface AiStatus {
+  /** False when the server has no AI key configured. */
+  available: boolean;
+  dailyLimit: number;
+  usedToday: number;
+}
+
+export interface AiExplainInput {
+  questionId: number;
+  /** @maxLength 500 */
+  userAnswer?: string;
+}
+
+export interface AiExplanation {
+  explanation: string;
+  remaining: number;
+}
+
+export interface AiDraftInput {
+  languageId: number;
+  /** @maxLength 300 */
+  topic?: string;
+  /**
+     * @minimum 1
+     * @maximum 10
+     */
+  count?: number;
 }
 
 export type QuestionInputType = typeof QuestionInputType[keyof typeof QuestionInputType];
@@ -130,6 +165,20 @@ export interface QuestionInput {
   languageId?: number | null;
 }
 
+export interface AiDraftResult {
+  questions: QuestionInput[];
+  remaining: number;
+}
+
+export interface LanguageInput {
+  /** @minLength 1 */
+  name: string;
+  description?: string;
+  isPublic?: boolean;
+  specialChars?: string;
+  aiEnabled?: boolean;
+}
+
 export interface LanguageImportInput {
   language: LanguageInput;
   questions: QuestionInput[];
@@ -141,6 +190,7 @@ export interface LanguageUpdate {
   description?: string;
   isPublic?: boolean;
   specialChars?: string;
+  aiEnabled?: boolean;
 }
 
 export type QuestionType = typeof QuestionType[keyof typeof QuestionType];

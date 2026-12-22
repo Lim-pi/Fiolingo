@@ -1,11 +1,14 @@
 import { Router, type IRouter } from "express";
 import { and, count, eq, isNull, ne, or } from "drizzle-orm";
-import { db, languagesTable, questionsTable, cardProgressTable } from "@workspace/db";
+import { db, languagesTable, languageReferencesTable, questionsTable, cardProgressTable } from "@workspace/db";
 import {
   CopyLanguageParams,
   CreateLanguageBody,
   DeleteLanguageParams,
   GetLanguageParams,
+  GetLanguageReferenceParams,
+  SetLanguageReferenceBody,
+  SetLanguageReferenceParams,
   UpdateLanguageBody,
   UpdateLanguageParams,
 } from "@workspace/api-zod";
@@ -69,6 +72,7 @@ router.post("/languages", async (req, res): Promise<void> => {
       description: parsed.data.description ?? null,
       isPublic: parsed.data.isPublic ?? false,
       specialChars: cleanSpecialChars(parsed.data.specialChars),
+      aiEnabled: parsed.data.aiEnabled ?? false,
     })
     .returning();
   res.status(201).json({ ...lang, questionCount: 0 });
@@ -204,6 +208,14 @@ router.post("/languages/:id/copy", async (req, res): Promise<void> => {
       .returning();
     copied = newLang;
 
+    const [sourceRef] = await tx
+      .select()
+      .from(languageReferencesTable)
+      .where(eq(languageReferencesTable.languageId, source.id));
+    if (sourceRef?.content) {
+      await tx.insert(languageReferencesTable).values({ languageId: newLang.id, content: sourceRef.content });
+    }
+
     for (const question of sharedQuestions) {
       const [newQuestion] = await tx
         .insert(questionsTable)
@@ -276,6 +288,7 @@ router.patch("/languages/:id", async (req, res): Promise<void> => {
     updateData.description = parsed.data.description ?? null;
   }
   if (parsed.data.isPublic !== undefined) updateData.isPublic = parsed.data.isPublic;
+  if (parsed.data.aiEnabled !== undefined) updateData.aiEnabled = parsed.data.aiEnabled;
   if (parsed.data.specialChars !== undefined) {
     updateData.specialChars = cleanSpecialChars(parsed.data.specialChars);
   }
@@ -324,4 +337,62 @@ router.delete("/languages/:id", async (req, res): Promise<void> => {
   res.sendStatus(204);
 });
 
+
+// ---- Reference text (grammar, dictionary, notes) ----
+
+router.get("/languages/:id/reference", async (req, res): Promise<void> => {
+  const params = GetLanguageReferenceParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const [lang] = await db
+    .select()
+    .from(languagesTable)
+    .where(and(eq(languagesTable.id, params.data.id), visibleLanguagesCondition(req.user?.id)));
+  if (!lang) {
+    res.status(404).json({ error: "Language not found" });
+    return;
+  }
+  const [ref] = await db
+    .select()
+    .from(languageReferencesTable)
+    .where(eq(languageReferencesTable.languageId, lang.id));
+  res.setHeader("Cache-Control", "no-store, private");
+  res.json({
+    content: ref?.content ?? "",
+    canEdit: !!req.user && lang.ownerId === req.user.id,
+    updatedAt: ref?.updatedAt ?? null,
+  });
+});
+
+router.put("/languages/:id/reference", async (req, res): Promise<void> => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Sign in to edit a language." });
+    return;
+  }
+  const params = SetLanguageReferenceParams.safeParse(req.params);
+  const body = SetLanguageReferenceBody.safeParse(req.body);
+  if (!params.success || !body.success) {
+    res.status(400).json({ error: "Invalid request (reference text is limited to 150,000 characters)." });
+    return;
+  }
+  const [lang] = await db
+    .select()
+    .from(languagesTable)
+    .where(and(eq(languagesTable.id, params.data.id), eq(languagesTable.ownerId, req.user.id)));
+  if (!lang) {
+    res.status(404).json({ error: "Language not found" });
+    return;
+  }
+  const [saved] = await db
+    .insert(languageReferencesTable)
+    .values({ languageId: lang.id, content: body.data.content })
+    .onConflictDoUpdate({
+      target: languageReferencesTable.languageId,
+      set: { content: body.data.content, updatedAt: new Date() },
+    })
+    .returning();
+  res.json({ content: saved.content, canEdit: true, updatedAt: saved.updatedAt });
+});
 export default router;

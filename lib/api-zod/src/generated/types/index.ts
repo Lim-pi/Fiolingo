@@ -6,6 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './aiDraftInput';
+export * from './aiDraftResult';
+export * from './aiExplainInput';
+export * from './aiExplanation';
+export * from './aiStatus';
 export * from './authorizationSessionHeaderParameter';
 export * from './authUser';
 export * from './authUserEnvelope';
@@ -31,6 +36,8 @@ export * from './imageUploadFinalized';
 export * from './language';
 export * from './languageImportInput';
 export * from './languageInput';
+export * from './languageReference';
+export * from './languageReferenceInput';
 export * from './languageUpdate';
 export * from './levelInfo';
 export * from './listQuestionsParams';
