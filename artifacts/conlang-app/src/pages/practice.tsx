@@ -27,6 +27,7 @@ import { AudioClip } from "@/components/audio-clip";
 import { browserTimeZone } from "@/components/daily-goal";
 import { SpecialCharsBar } from "@/components/special-chars-bar";
 import { AiExplain } from "@/components/ai-explain";
+import { ReferenceHint } from "@/components/reference-hint";
 
 /** What the answer check tells the page; `typed` is the learner's own text for typed answers. */
 type AnswerMeta = { matchedVia: "answer" | "variant" | null; canonical: string; typed?: string };
@@ -534,6 +535,11 @@ export default function Practice() {
                 <p className="text-sm text-muted-foreground pl-9">
                   Answer: <span className="font-medium text-foreground">{feedbackMeta.canonical}</span>
                 </p>
+              )}
+              {feedback === "incorrect" && feedbackMeta?.canonical && currentCard.question.languageId != null && (
+                <div className="pl-9 pt-2">
+                  <ReferenceHint languageId={currentCard.question.languageId} answer={feedbackMeta.canonical} />
+                </div>
               )}
               {feedback === "incorrect" && isAuthenticated && aiLanguages.has(currentCard.question.languageId ?? -1) && (
                 <div className="pl-9 pt-2">
