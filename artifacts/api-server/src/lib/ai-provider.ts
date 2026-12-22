@@ -75,11 +75,25 @@ export async function generate(opts: GenOpts, own?: UserKey | null): Promise<str
   const provider = own?.provider ?? serverProvider();
   const key = own?.key ?? (provider ? serverKey(provider) : undefined);
   if (!provider || !key) throw new AiError("AI is not configured on this server.");
-  return provider === "mistral" ? mistral(opts, key) : gemini(opts, key);
+  const run = (p: Provider, k: string) => (p === "mistral" ? mistral(opts, k) : gemini(opts, k));
+  try {
+    return await run(provider, key);
+  } catch (err) {
+    // The server's own key failed (billing, quota, bad key): try the other provider if it is configured.
+    const other: Provider = provider === "mistral" ? "gemini" : "mistral";
+    const otherKey = serverKey(other);
+    if (!own && otherKey && err instanceof AiError) {
+      console.error(`[ai] ${provider} failed, falling back to ${other}`);
+      return run(other, otherKey);
+    }
+    throw err;
+  }
 }
 
 function failure(provider: string, status: number, own: boolean): AiError {
   if (status === 429) return new AiError(own ? "Your AI key has hit its limit. Try again later." : "The shared AI quota is used up for now. Try again later.");
+  if (status === 402)
+    return new AiError(own ? "Your AI account needs a plan or credit before it can be used." : `${provider} needs an active plan on the server's account.`);
   if (status === 401 || status === 403 || status === 400)
     return new AiError(own ? "The provider rejected your API key." : `${provider} rejected the request. The server's API key may be invalid.`);
   if (status === 404) return new AiError("The configured AI model is not available.");
