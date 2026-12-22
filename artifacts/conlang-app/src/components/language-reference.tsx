@@ -22,6 +22,24 @@ import { useToast } from "@/hooks/use-toast";
 
 const MAX = 150000;
 
+/** Read a text file whatever its encoding: UTF-8/16 (with or without BOM), else Windows-1252. */
+async function readTextFile(file: File): Promise<string> {
+  const buf = await file.arrayBuffer();
+  const b = new Uint8Array(buf);
+  let text: string;
+  if (b[0] === 0xff && b[1] === 0xfe) text = new TextDecoder("utf-16le").decode(buf);
+  else if (b[0] === 0xfe && b[1] === 0xff) text = new TextDecoder("utf-16be").decode(buf);
+  else {
+    try {
+      text = new TextDecoder("utf-8", { fatal: true }).decode(buf);
+    } catch {
+      text = new TextDecoder("windows-1252").decode(buf);
+    }
+  }
+  // Drop a BOM, unify line endings, and compose letters with their accents.
+  return text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").normalize("NFC");
+}
+
 function describe(q: QuestionInput): string {
   const c = q.content as Record<string, unknown>;
   if (q.type === "type_answer") return `Answer: ${c.answer}`;
@@ -67,7 +85,7 @@ export function LanguageReference({
       toast({ title: "That file is too large", description: "Use a text file under about 150,000 characters.", variant: "destructive" });
       return;
     }
-    const content = await file.text();
+    const content = await readTextFile(file);
     setText(prev => (prev.trim() ? `${prev.trimEnd()}\n\n${content}` : content));
     setEditing(true);
   };

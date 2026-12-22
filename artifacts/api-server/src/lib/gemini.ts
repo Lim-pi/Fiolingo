@@ -54,28 +54,43 @@ export async function generate(opts: {
 }): Promise<string> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new AiError("AI is not configured on this server.");
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
   const base = process.env.GEMINI_API_BASE || "https://generativelanguage.googleapis.com";
-  let res: Response;
-  try {
-    res = await fetch(`${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": key },
-      signal: AbortSignal.timeout(45_000),
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: opts.system }] },
-        contents: [{ role: "user", parts: [{ text: opts.prompt }] }],
-        generationConfig: {
-          temperature: 0.4,
-          maxOutputTokens: opts.maxTokens ?? 1500,
-          ...(opts.json ? { responseMimeType: "application/json" } : {}),
-        },
-      }),
-    });
-  } catch {
-    throw new AiError("The AI service did not respond. Try again in a moment.");
+  // Try the configured model first, then current fallbacks if Google says it is unavailable.
+  const models = [
+    ...new Set([process.env.GEMINI_MODEL, "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash"].filter(Boolean) as string[]),
+  ];
+  let res: Response | null = null;
+  for (const model of models) {
+    try {
+      res = await fetch(`${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": key },
+        signal: AbortSignal.timeout(45_000),
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: opts.system }] },
+          contents: [{ role: "user", parts: [{ text: opts.prompt }] }],
+          generationConfig: {
+            temperature: 0.4,
+            maxOutputTokens: opts.maxTokens ?? 1500,
+            ...(opts.json ? { responseMimeType: "application/json" } : {}),
+          },
+        }),
+      });
+    } catch (err) {
+      console.error(`[ai] request to ${model} failed:`, err instanceof Error ? err.message : err);
+      throw new AiError("The AI service did not respond. Try again in a moment.");
+    }
+    if (res.ok) break;
+    const body = (await res.text().catch(() => "")).slice(0, 500);
+    console.error(`[ai] ${model} -> HTTP ${res.status}: ${body}`);
+    // Model missing or not allowed for this key: try the next one. Anything else stops here.
+    if (![400, 403, 404].includes(res.status)) break;
   }
+  if (!res) throw new AiError("The AI service did not respond.");
   if (res.status === 429) throw new AiError("The shared AI quota is used up for now. Try again later.");
+  if (res.status === 400 || res.status === 403)
+    throw new AiError("Google rejected the request. The API key may be invalid, restricted or not allowed in your region.");
+  if (res.status === 404) throw new AiError("The configured AI model is not available. Remove or change GEMINI_MODEL.");
   if (!res.ok) throw new AiError("The AI service returned an error. Try again later.");
   const data = (await res.json()) as {
     candidates?: { content?: { parts?: { text?: string }[] } }[];
