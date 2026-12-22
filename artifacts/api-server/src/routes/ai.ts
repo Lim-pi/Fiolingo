@@ -23,7 +23,10 @@ import {
   refundAllowance,
   takeAllowance,
   usedToday,
-} from "../lib/gemini";
+  serverProvider,
+  userKeyFrom,
+  type UserKey,
+} from "../lib/ai-provider";
 
 const router: IRouter = Router();
 
@@ -50,6 +53,7 @@ router.get("/ai/status", async (req, res): Promise<void> => {
   res.setHeader("Cache-Control", "no-store, private");
   res.json({
     available: aiAvailable(),
+    provider: serverProvider(),
     dailyLimit: dailyLimit(),
     usedToday: req.user ? await usedToday(req.user.id) : 0,
   });
@@ -59,8 +63,18 @@ router.get("/ai/status", async (req, res): Promise<void> => {
 async function withAllowance<T>(
   userId: string,
   res: import("express").Response,
+  own: UserKey | null,
   work: () => Promise<T>,
 ): Promise<{ value: T; remaining: number } | null> {
+  // A personal key runs on the user's own account and quota, so it skips the shared allowance.
+  if (own) {
+    try {
+      return { value: await work(), remaining: -1 };
+    } catch (err) {
+      res.status(503).json({ error: err instanceof AiError ? err.message : "AI request failed." });
+      return null;
+    }
+  }
   if (!aiAvailable()) {
     res.status(503).json({ error: "AI features are not set up on this server yet." });
     return null;
@@ -106,7 +120,8 @@ router.post("/ai/explain", async (req, res): Promise<void> => {
   }
   const reference = await loadReference(row.language.id);
   const q = row.question;
-  const result = await withAllowance(req.user.id, res, () =>
+  const own = userKeyFrom(req.headers);
+  const result = await withAllowance(req.user.id, res, own, () =>
     generate({
       system: SYSTEM,
       maxTokens: 700,
@@ -123,7 +138,7 @@ router.post("/ai/explain", async (req, res): Promise<void> => {
       ]
         .filter(Boolean)
         .join("\n\n"),
-    }),
+    }, own),
   );
   if (result) res.json({ explanation: result.value, remaining: result.remaining });
 });
@@ -202,7 +217,8 @@ router.post("/ai/draft", async (req, res): Promise<void> => {
     .where(and(eq(questionsTable.languageId, lang.id), eq(questionsTable.ownerId, req.user.id)))
     .limit(40);
   const count = parsed.data.count ?? 5;
-  const result = await withAllowance(req.user.id, res, async () => {
+  const own = userKeyFrom(req.headers);
+  const result = await withAllowance(req.user.id, res, own, async () => {
     const text = await generate({
       system: SYSTEM,
       json: true,
@@ -213,20 +229,21 @@ router.post("/ai/draft", async (req, res): Promise<void> => {
         parsed.data.topic ? `Focus on: ${parsed.data.topic}` : "",
         existing.length ? `Questions that already exist (avoid duplicates):\n${existing.map(e => `- ${e.prompt}`).join("\n")}` : "",
         `Write ${count} varied practice questions using only words and rules found in the reference.`,
-        `Return a JSON array. Each item: {"type": "type_answer"|"multiple_choice"|"cloze", "prompt": string, "content": ...}.`,
+        `Return a JSON object {"questions": [...]}. Each item: {"type": "type_answer"|"multiple_choice"|"cloze", "prompt": string, "content": ...}.`,
         `type_answer content: {"answer": string, "acceptedVariants": string[]}. multiple_choice content: {"options": string[], "correctIndex": number}. cloze content: {"sentence": string containing ___ once for the blank, "answer": string, "translation": string}.`,
         "Prompts are shown to the learner in English, for example: Translate: \"water\".",
       ]
         .filter(Boolean)
         .join("\n\n"),
-    });
+    }, own);
     let arr: unknown;
     try {
       arr = JSON.parse(text);
     } catch {
       throw new AiError("The AI answer could not be read. Try again.");
     }
-    const list = Array.isArray(arr) ? arr : [];
+    const inner = (arr as { questions?: unknown } | null)?.questions;
+    const list = Array.isArray(arr) ? arr : Array.isArray(inner) ? inner : [];
     const drafts = list.map(cleanDraft).filter((d): d is Draft => d !== null).slice(0, count);
     if (!drafts.length) throw new AiError("The AI did not produce usable questions. Try again.");
     return drafts;

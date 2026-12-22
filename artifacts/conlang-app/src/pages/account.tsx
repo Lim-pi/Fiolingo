@@ -5,6 +5,7 @@ import { useAuth } from "@workspace/auth-web";
 import { Link } from "wouter";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { AiKeyCard } from "@/components/ai-key-card";
 import { ProgressInsights } from "@/components/progress-insights";
 import { Download, Loader2, LogIn, LogOut, ShieldCheck, UserRound } from "lucide-react";
 
@@ -111,6 +112,8 @@ export default function AccountPage() {
             </Card>
 
             <ProgressInsights userId={user.id} />
+
+            <AiKeyCard />
 
             <Card>
               <CardContent className="p-5 sm:p-6">

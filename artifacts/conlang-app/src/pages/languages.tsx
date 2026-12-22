@@ -528,7 +528,7 @@ export default function LanguagesPage() {
                   <Label htmlFor="aiEnabled">Allow AI help</Label>
                   <p className="text-xs text-muted-foreground">
                     {formData.aiEnabled
-                      ? "On: when you or a visitor uses AI features here, this language's reference text and the question being asked about are sent to Google's Gemini. On the free tier Google may use them to improve its products, so don't put anything personal in them."
+                      ? "On: when you or a visitor uses AI features here, this language's reference text and the question being asked about are sent to an AI provider (Mistral or Google, depending on the setup). On free plans they may use it to improve their products, so don't put anything personal in them."
                       : "Off: nothing from this language is ever sent to an AI service. Turn it on to get explanations and question drafts."}
                   </p>
                 </div>

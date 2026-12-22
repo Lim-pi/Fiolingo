@@ -732,6 +732,7 @@ export const SetLanguageReferenceResponse = zod.object({
  */
 export const GetAiStatusResponse = zod.object({
   "available": zod.boolean().describe('False when the server has no AI key configured.'),
+  "provider": zod.string().nullish().describe('Which provider the server\'s own key uses (mistral or gemini), if any.'),
   "dailyLimit": zod.number(),
   "usedToday": zod.number()
 })

@@ -9,6 +9,11 @@
 export interface AiStatus {
   /** False when the server has no AI key configured. */
   available: boolean;
+  /**
+     * Which provider the server's own key uses (mistral or gemini), if any.
+     * @nullable
+     */
+  provider?: string | null;
   dailyLimit: number;
   usedToday: number;
 }

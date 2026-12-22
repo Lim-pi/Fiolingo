@@ -19,6 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
+import { aiRequest, providerName, useAiKey } from "@/lib/ai-key";
 
 const MAX = 150000;
 
@@ -66,6 +67,7 @@ export function LanguageReference({
   const { data, isLoading } = useGetLanguageReference(languageId);
   const save = useSetLanguageReference();
   const { data: status } = useGetAiStatus();
+  const [ownKey] = useAiKey();
   const [editing, setEditing] = useState(false);
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -114,7 +116,7 @@ export function LanguageReference({
         {isOwner && !editing && (
           <div className="flex gap-2">
             {aiEnabled && (
-              <Button size="sm" variant="outline" onClick={() => setOpen(true)} disabled={empty || status?.available === false}>
+              <Button size="sm" variant="outline" onClick={() => setOpen(true)} disabled={empty || (status?.available === false && !ownKey)}>
                 <Sparkles className="mr-2 h-4 w-4" /> Draft questions with AI
               </Button>
             )}
@@ -185,7 +187,9 @@ export function LanguageReference({
       {open && (
         <DraftDialog
           languageId={languageId}
-          dailyLeft={status ? status.dailyLimit - status.usedToday : undefined}
+          dailyLeft={status && !ownKey ? status.dailyLimit - status.usedToday : undefined}
+          providerLabel={providerName(ownKey?.provider ?? status?.provider)}
+          ownKey={!!ownKey}
           hasQuestions={hasQuestions}
           onClose={() => setOpen(false)}
         />
@@ -197,17 +201,22 @@ export function LanguageReference({
 function DraftDialog({
   languageId,
   dailyLeft,
+  providerLabel,
+  ownKey,
   hasQuestions,
   onClose,
 }: {
   languageId: number;
   dailyLeft?: number;
+  providerLabel: string;
+  ownKey: boolean;
   hasQuestions: boolean;
   onClose: () => void;
 }) {
   const { toast } = useToast();
   const qc = useQueryClient();
-  const draft = useDraftQuestions();
+  const [personalKey] = useAiKey();
+  const draft = useDraftQuestions({ request: aiRequest(personalKey) });
   const create = useCreateQuestion();
   const [topic, setTopic] = useState("");
   const [count, setCount] = useState(5);
@@ -257,9 +266,9 @@ function DraftDialog({
         <DialogHeader>
           <DialogTitle>Draft questions with AI</DialogTitle>
           <DialogDescription>
-            Your language's reference text{hasQuestions ? " and the titles of your existing questions" : ""} are sent to Google's Gemini AI to write suggestions.
-            Nothing is saved until you add it. Free-tier requests may be used by Google to improve its products, so avoid anything personal.
-            {remaining !== undefined && ` You have ${Math.max(remaining, 0)} AI requests left today.`}
+            Your language's reference text{hasQuestions ? " and the titles of your existing questions" : ""} are sent to {providerLabel} to write suggestions.
+            Nothing is saved until you add it. Free plans may let the provider use submitted text to improve its products, so avoid anything personal.
+            {ownKey ? " This uses your own API key." : remaining !== undefined && ` You have ${Math.max(remaining, 0)} AI requests left today.`}
           </DialogDescription>
         </DialogHeader>
 

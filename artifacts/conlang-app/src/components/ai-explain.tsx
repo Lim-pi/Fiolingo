@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Loader2, Sparkles } from "lucide-react";
 import { useExplainQuestion } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
+import { aiRequest, useAiKey } from "@/lib/ai-key";
 
 /** "Why?" button shown after a wrong answer when the language has AI enabled. */
 export function AiExplain({
@@ -14,7 +15,8 @@ export function AiExplain({
   /** Lets the owner add the learner's answer as an accepted variant. Only offered for typed answers. */
   onAccept?: () => void;
 }) {
-  const explain = useExplainQuestion();
+  const [ownKey] = useAiKey();
+  const explain = useExplainQuestion({ request: aiRequest(ownKey) });
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [accepted, setAccepted] = useState(false);
