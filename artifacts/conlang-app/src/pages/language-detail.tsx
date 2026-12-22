@@ -291,7 +291,7 @@ export default function LanguageDetailPage() {
                   </div>
                 </div>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap [&_button]:h-10 [&_button]:w-full sm:[&_button]:w-auto">
                 {(language.ownerId === null || language.ownerId === user?.id) && (
                   <Link href={`/practice?languageId=${language.id}`}>
                     <Button size="default" className="w-full sm:w-auto shadow-sm" disabled={!questions || questions.length === 0}>
