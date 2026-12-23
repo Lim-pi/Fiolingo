@@ -148,6 +148,7 @@ router.post("/languages/import", async (req, res): Promise<void> => {
           prompt: q.prompt,
           content: q.content ?? {},
           tags: q.tags ?? [],
+          unit: typeof q.unit === "string" ? q.unit.slice(0, 60) : null,
           isStarred: q.starred ?? q.isStarred ?? false,
           languageId: newLang.id,
         })
@@ -236,6 +237,7 @@ router.post("/languages/:id/copy", async (req, res): Promise<void> => {
           prompt: question.prompt,
           content: question.content,
           tags: question.tags,
+          unit: question.unit,
           isStarred: false,
         })
         .returning();

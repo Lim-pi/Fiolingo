@@ -19,6 +19,12 @@ import { ensureUserProgress } from "../lib/practice-progress";
 
 const router: IRouter = Router();
 
+/** Units are short free-text labels; empty means "no unit". */
+function cleanUnit(v: string | null | undefined): string | null {
+  const t = (v ?? "").trim().slice(0, 60);
+  return t || null;
+}
+
 function questionSelect() {
   return {
     id: questionsTable.id,
@@ -28,6 +34,7 @@ function questionSelect() {
     prompt: questionsTable.prompt,
     content: questionsTable.content,
     tags: questionsTable.tags,
+    unit: questionsTable.unit,
     starred: sql<boolean>`COALESCE(${questionStarsTable.isStarred}, ${questionsTable.isStarred})`,
     createdAt: questionsTable.createdAt,
     progress: {
@@ -106,6 +113,7 @@ router.get("/questions", async (req, res): Promise<void> => {
   if (query.data.tag) {
     conditions.push(sql`${query.data.tag} = ANY(${questionsTable.tags})`);
   }
+  if (query.data.unit) conditions.push(eq(questionsTable.unit, query.data.unit));
   if (query.data.starred !== undefined) {
     conditions.push(
       eq(
@@ -166,6 +174,7 @@ router.post("/questions", async (req, res): Promise<void> => {
       prompt: parsed.data.prompt,
       content: parsed.data.content,
       tags: parsed.data.tags ?? [],
+      unit: cleanUnit(parsed.data.unit),
       isStarred: false,
     })
     .returning();
@@ -240,6 +249,7 @@ router.post("/questions/:id/copy", async (req, res): Promise<void> => {
       prompt: source.prompt,
       content: source.content,
       tags: source.tags,
+      unit: source.unit,
       isStarred: false,
     })
     .returning();
@@ -308,6 +318,7 @@ router.patch("/questions/:id", async (req, res): Promise<void> => {
     parsed.data.prompt !== undefined ||
     parsed.data.content !== undefined ||
     parsed.data.tags !== undefined ||
+    parsed.data.unit !== undefined ||
     "languageId" in parsed.data;
   if (hasContentChanges && visibleQuestion.ownerId !== req.user.id) {
     res.status(404).json({ error: "Question not found" });
@@ -350,6 +361,7 @@ router.patch("/questions/:id", async (req, res): Promise<void> => {
     if (parsed.data.prompt !== undefined) updateData.prompt = parsed.data.prompt;
     if (parsed.data.content !== undefined) updateData.content = parsed.data.content;
     if (parsed.data.tags !== undefined) updateData.tags = parsed.data.tags;
+    if (parsed.data.unit !== undefined) updateData.unit = cleanUnit(parsed.data.unit);
     if ("languageId" in parsed.data) updateData.languageId = languageId;
 
     await db

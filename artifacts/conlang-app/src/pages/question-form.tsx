@@ -19,7 +19,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, Plus, X, Loader2, CheckSquare, Minus, Upload, Copy } from "lucide-react";
-import { getListQuestionsQueryKey, getGetDueCardsQueryKey } from "@workspace/api-client-react";
+import { getListQuestionsQueryKey, getGetDueCardsQueryKey, useListQuestions } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
 import { splitAnnotationText, type AnnotationCategory } from "@/lib/annotation";
 import { useAuth } from "@workspace/auth-web";
@@ -68,6 +68,7 @@ interface FormState {
   prompt: string;
   promptOverridden: boolean;
   tags: string;
+  unit: string;
   // multiple_choice
   options: string[];
   correctIndex: number;
@@ -116,6 +117,7 @@ function defaultState(): FormState {
     prompt: "",
     promptOverridden: false,
     tags: "",
+    unit: "",
     options: ["", "", "", ""],
     correctIndex: 0,
     sentence: "",
@@ -170,6 +172,7 @@ function stateFromQuestion(q: Question): FormState {
     prompt: q.prompt ?? "",
     promptOverridden: true, // when editing, always treat prompt as custom
     tags: q.tags.join(", "),
+    unit: q.unit ?? "",
     options: rawOptions.length > 0 ? rawOptions : ["", "", "", ""],
     correctIndex: (c.correctIndex as number) ?? 0,
     sentence: (c.sentence as string) ?? "",
@@ -381,6 +384,13 @@ function QuestionForm({
   }, [draftKey, isEditing, state]);
 
   const set = (patch: Partial<FormState>) => setState(prev => ({ ...prev, ...patch }));
+  const unitParams = state.languageId ? { languageId: state.languageId } : undefined;
+  const { data: sameLanguage } = useListQuestions(unitParams, {
+    query: { queryKey: getListQuestionsQueryKey(unitParams), enabled: !!state.languageId },
+  });
+  const unitSuggestions = [...new Set((sameLanguage ?? []).map(q => q.unit).filter((u): u is string => !!u))].sort((a, b) =>
+    a.localeCompare(b, undefined, { numeric: true }),
+  );
 
   const createQuestion = useCreateQuestion();
   const updateQuestion = useUpdateQuestion();
@@ -728,6 +738,7 @@ function QuestionForm({
       type: state.type as "multiple_choice" | "cloze" | "type_answer" | "connect" | "arrange" | "paradigm" | "annotate",
       prompt: finalPrompt,
       languageId: state.languageId,
+      unit: state.unit.trim() || null,
       tags: state.tags
         .split(",")
         .map(t => t.trim())
@@ -895,6 +906,26 @@ function QuestionForm({
                     Generated from source. Edit to override.
                   </p>
                 )}
+              </div>
+
+              <div className="grid gap-2">
+                <Label htmlFor="unit">
+                  Unit{" "}
+                  <span className="text-muted-foreground font-normal text-xs">
+                    (optional, groups questions into a course; units sort by name, so number them)
+                  </span>
+                </Label>
+                <Input
+                  id="unit"
+                  list="unit-options"
+                  value={state.unit}
+                  onChange={e => set({ unit: e.target.value })}
+                  placeholder="e.g. 1. Greetings"
+                  maxLength={60}
+                />
+                <datalist id="unit-options">
+                  {unitSuggestions.map(u => <option key={u} value={u} />)}
+                </datalist>
               </div>
 
               <div className="grid gap-2">

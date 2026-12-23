@@ -56,6 +56,7 @@ router.get("/practice/due", async (req, res): Promise<void> => {
   if (query.data.languageId !== undefined) {
     conditions.push(eq(questionsTable.languageId, query.data.languageId));
   }
+  if (query.data.unit) conditions.push(eq(questionsTable.unit, query.data.unit));
 
   const dueCards = await db
     .select({
@@ -67,6 +68,7 @@ router.get("/practice/due", async (req, res): Promise<void> => {
         prompt: questionsTable.prompt,
         content: questionsTable.content,
         tags: questionsTable.tags,
+        unit: questionsTable.unit,
         starred: sql<boolean>`COALESCE(${questionStarsTable.isStarred}, ${questionsTable.isStarred})`,
         createdAt: questionsTable.createdAt,
       },
@@ -141,6 +143,7 @@ router.get("/practice/mistakes", async (req, res): Promise<void> => {
         prompt: questionsTable.prompt,
         content: questionsTable.content,
         tags: questionsTable.tags,
+        unit: questionsTable.unit,
         starred: sql<boolean>`COALESCE(${questionStarsTable.isStarred}, ${questionsTable.isStarred})`,
         createdAt: questionsTable.createdAt,
       },

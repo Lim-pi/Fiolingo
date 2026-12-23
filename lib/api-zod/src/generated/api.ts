@@ -216,6 +216,7 @@ export const ImportLanguageBody = zod.object({
   "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate']),
   "prompt": zod.string().min(1),
   "content": zod.record(zod.string(), zod.unknown()),
+  "unit": zod.string().nullish().describe('Optional course unit label, e.g. \"2. Food\".'),
   "tags": zod.array(zod.string()).default(importLanguageBodyQuestionsItemTagsDefault),
   "languageId": zod.number().nullish()
 }))
@@ -297,7 +298,8 @@ export const ListQuestionsQueryParams = zod.object({
   "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate']).optional(),
   "tag": zod.coerce.string().optional(),
   "starred": zod.coerce.boolean().optional(),
-  "languageId": zod.coerce.number().optional()
+  "languageId": zod.coerce.number().optional(),
+  "unit": zod.coerce.string().optional()
 })
 
 export const listQuestionsResponseStarredDefault = false;
@@ -309,6 +311,7 @@ export const ListQuestionsResponseItem = zod.object({
   "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate']),
   "prompt": zod.string().describe('The question prompt shown to the user'),
   "content": zod.record(zod.string(), zod.unknown()).describe('Type-specific question data (options, pairs, etc.)'),
+  "unit": zod.string().nullish().describe('Optional course unit label, e.g. \"2. Food\".'),
   "tags": zod.array(zod.string()),
   "starred": zod.boolean().default(listQuestionsResponseStarredDefault),
   "createdAt": zod.coerce.date(),
@@ -337,6 +340,7 @@ export const CreateQuestionBody = zod.object({
   "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate']),
   "prompt": zod.string().min(1),
   "content": zod.record(zod.string(), zod.unknown()),
+  "unit": zod.string().nullish().describe('Optional course unit label, e.g. \"2. Food\".'),
   "tags": zod.array(zod.string()).default(createQuestionBodyTagsDefault),
   "languageId": zod.number().nullish()
 })
@@ -358,6 +362,7 @@ export const GetQuestionResponse = zod.object({
   "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate']),
   "prompt": zod.string().describe('The question prompt shown to the user'),
   "content": zod.record(zod.string(), zod.unknown()).describe('Type-specific question data (options, pairs, etc.)'),
+  "unit": zod.string().nullish().describe('Optional course unit label, e.g. \"2. Food\".'),
   "tags": zod.array(zod.string()),
   "starred": zod.boolean().default(getQuestionResponseStarredDefault),
   "createdAt": zod.coerce.date(),
@@ -388,6 +393,7 @@ export const UpdateQuestionParams = zod.object({
 export const UpdateQuestionBody = zod.object({
   "prompt": zod.string().min(1).optional(),
   "content": zod.record(zod.string(), zod.unknown()).optional(),
+  "unit": zod.string().nullish().describe('Optional course unit label, e.g. \"2. Food\".'),
   "tags": zod.array(zod.string()).optional(),
   "starred": zod.boolean().optional(),
   "languageId": zod.number().nullish()
@@ -402,6 +408,7 @@ export const UpdateQuestionResponse = zod.object({
   "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate']),
   "prompt": zod.string().describe('The question prompt shown to the user'),
   "content": zod.record(zod.string(), zod.unknown()).describe('Type-specific question data (options, pairs, etc.)'),
+  "unit": zod.string().nullish().describe('Optional course unit label, e.g. \"2. Food\".'),
   "tags": zod.array(zod.string()),
   "starred": zod.boolean().default(updateQuestionResponseStarredDefault),
   "createdAt": zod.coerce.date(),
@@ -442,6 +449,7 @@ export const getDueCardsQueryLimitDefault = 20;
 
 export const GetDueCardsQueryParams = zod.object({
   "limit": zod.coerce.number().default(getDueCardsQueryLimitDefault),
+  "unit": zod.coerce.string().optional(),
   "languageId": zod.coerce.number().optional()
 })
 
@@ -455,6 +463,7 @@ export const GetDueCardsResponseItem = zod.object({
   "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate']),
   "prompt": zod.string().describe('The question prompt shown to the user'),
   "content": zod.record(zod.string(), zod.unknown()).describe('Type-specific question data (options, pairs, etc.)'),
+  "unit": zod.string().nullish().describe('Optional course unit label, e.g. \"2. Food\".'),
   "tags": zod.array(zod.string()),
   "starred": zod.boolean().default(getDueCardsResponseQuestionStarredDefault),
   "createdAt": zod.coerce.date(),
@@ -779,6 +788,7 @@ export const DraftQuestionsResponse = zod.object({
   "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate']),
   "prompt": zod.string().min(1),
   "content": zod.record(zod.string(), zod.unknown()),
+  "unit": zod.string().nullish().describe('Optional course unit label, e.g. \"2. Food\".'),
   "tags": zod.array(zod.string()).default(draftQuestionsResponseQuestionsItemTagsDefault),
   "languageId": zod.number().nullish()
 })),
@@ -805,6 +815,7 @@ export const GetMistakeCardsResponseItem = zod.object({
   "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate']),
   "prompt": zod.string().describe('The question prompt shown to the user'),
   "content": zod.record(zod.string(), zod.unknown()).describe('Type-specific question data (options, pairs, etc.)'),
+  "unit": zod.string().nullish().describe('Optional course unit label, e.g. \"2. Food\".'),
   "tags": zod.array(zod.string()),
   "starred": zod.boolean().default(getMistakeCardsResponseQuestionStarredDefault),
   "createdAt": zod.coerce.date(),

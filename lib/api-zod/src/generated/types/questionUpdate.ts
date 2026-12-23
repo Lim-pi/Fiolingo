@@ -11,6 +11,11 @@ export interface QuestionUpdate {
   /** @minLength 1 */
   prompt?: string;
   content?: QuestionUpdateContent;
+  /**
+     * Optional course unit label, e.g. "2. Food".
+     * @nullable
+     */
+  unit?: string | null;
   tags?: string[];
   starred?: boolean;
   /** @nullable */

@@ -9,6 +9,7 @@ import QuestionsList from "@/pages/questions";
 import QuestionForm from "@/pages/question-form";
 import LanguagesPage from "@/pages/languages";
 import LanguageDetailPage from "@/pages/language-detail";
+import VocabularyPage from "@/pages/vocabulary";
 import SearchPage from "@/pages/search";
 import AccountPage from "@/pages/account";
 import ProfilePage from "@/pages/profile";
@@ -27,6 +28,7 @@ function Router() {
     <Switch>
       <Route path="/" component={Dashboard} />
       <Route path="/languages" component={LanguagesPage} />
+      <Route path="/languages/:id/vocabulary" component={VocabularyPage} />
       <Route path="/languages/:id" component={LanguageDetailPage} />
       <Route path="/practice" component={PracticeRoute} />
       <Route path="/questions" component={QuestionsList} />

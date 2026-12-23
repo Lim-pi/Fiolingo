@@ -165,6 +165,11 @@ export interface QuestionInput {
   /** @minLength 1 */
   prompt: string;
   content: QuestionInputContent;
+  /**
+     * Optional course unit label, e.g. "2. Food".
+     * @nullable
+     */
+  unit?: string | null;
   tags?: string[];
   /** @nullable */
   languageId?: number | null;
@@ -244,6 +249,11 @@ export interface Question {
   prompt: string;
   /** Type-specific question data (options, pairs, etc.) */
   content: QuestionContent;
+  /**
+     * Optional course unit label, e.g. "2. Food".
+     * @nullable
+     */
+  unit?: string | null;
   tags: string[];
   starred: boolean;
   createdAt: string;
@@ -256,6 +266,11 @@ export interface QuestionUpdate {
   /** @minLength 1 */
   prompt?: string;
   content?: QuestionUpdateContent;
+  /**
+     * Optional course unit label, e.g. "2. Food".
+     * @nullable
+     */
+  unit?: string | null;
   tags?: string[];
   starred?: boolean;
   /** @nullable */
@@ -428,6 +443,7 @@ type?: ListQuestionsType;
 tag?: string;
 starred?: boolean;
 languageId?: number;
+unit?: string;
 };
 
 export type ListQuestionsType = typeof ListQuestionsType[keyof typeof ListQuestionsType];
@@ -445,6 +461,7 @@ export const ListQuestionsType = {
 
 export type GetDueCardsParams = {
 limit?: number;
+unit?: string;
 languageId?: number;
 };
 

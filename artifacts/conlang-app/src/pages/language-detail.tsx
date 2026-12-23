@@ -1,3 +1,4 @@
+import { BookText } from "lucide-react";
 import { Layout } from "@/components/layout";
 import { Link, useLocation, useParams } from "wouter";
 import {
@@ -218,11 +219,21 @@ export default function LanguageDetailPage() {
     );
   };
 
-  const filteredQuestions = questions?.filter(
-    (q) =>
-      q.prompt.toLowerCase().includes(search.toLowerCase()) ||
-      q.tags.some((t) => t.toLowerCase().includes(search.toLowerCase()))
-  );
+  const filteredQuestions = questions
+    ?.filter(
+      (q) =>
+        q.prompt.toLowerCase().includes(search.toLowerCase()) ||
+        q.tags.some((t) => t.toLowerCase().includes(search.toLowerCase()))
+    )
+    // Units first (in natural order, so "2." comes before "10."), questions without a unit last.
+    .sort((a, b) => {
+      if (!a.unit && !b.unit) return 0;
+      if (!a.unit) return 1;
+      if (!b.unit) return -1;
+      return a.unit.localeCompare(b.unit, undefined, { numeric: true });
+    });
+  const hasUnits = !!filteredQuestions?.some((q) => q.unit);
+  const canPractice = !!user && (language?.ownerId === user.id || language?.ownerId === null);
 
   if (languageLoading) {
     return (
@@ -326,6 +337,12 @@ export default function LanguageDetailPage() {
                   </Link>
                 )}
                 {language.ownerId === user?.id && <BulkAdd languageId={language.id} />}
+                <Link href={`/languages/${language.id}/vocabulary`}>
+                  <Button size="default" variant="outline" className="bg-background">
+                    <BookText className="mr-2 h-4 w-4" />
+                    Vocabulary
+                  </Button>
+                </Link>
                 {language.isPublic && (
                   <Button size="default" variant="outline" className="w-full sm:w-auto bg-background" onClick={handleShare}>
                     <Share2 className="mr-2 h-4 w-4" />
@@ -396,11 +413,25 @@ export default function LanguageDetailPage() {
               )}
             </div>
           ) : (
-            filteredQuestions?.map((q) => {
+            filteredQuestions?.map((q, idx) => {
               const isStarred = !!(q as { starred?: boolean }).starred;
+              const prevUnit = idx > 0 ? filteredQuestions[idx - 1].unit ?? null : undefined;
+              const showHeader = hasUnits && (idx === 0 || (q.unit ?? null) !== prevUnit);
               return (
+                <div key={q.id} className="space-y-3">
+                  {showHeader && (
+                    <div className="flex items-center justify-between gap-3 pt-3">
+                      <h2 className="text-lg font-semibold tracking-tight">{q.unit ?? "No unit"}</h2>
+                      {q.unit && canPractice && (
+                        <Link href={`/practice?languageId=${language.id}&unit=${encodeURIComponent(q.unit)}`}>
+                          <Button size="sm" variant="outline" className="bg-background">
+                            <Play className="mr-1.5 h-3.5 w-3.5" /> Practice unit
+                          </Button>
+                        </Link>
+                      )}
+                    </div>
+                  )}
                 <Card
-                  key={q.id}
                   className="group hover:border-primary/50 transition-colors shadow-sm overflow-hidden flex flex-col sm:flex-row"
                 >
                   <div className="p-4 sm:p-5 flex-1 flex flex-col justify-center">
@@ -490,6 +521,7 @@ export default function LanguageDetailPage() {
                     </div>
                   </div>
                 </Card>
+                </div>
               );
             })
           )}

@@ -23,6 +23,11 @@ export interface Question {
   prompt: string;
   /** Type-specific question data (options, pairs, etc.) */
   content: QuestionContent;
+  /**
+     * Optional course unit label, e.g. "2. Food".
+     * @nullable
+     */
+  unit?: string | null;
   tags: string[];
   starred: boolean;
   createdAt: Date;

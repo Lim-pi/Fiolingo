@@ -13,6 +13,11 @@ export interface QuestionInput {
   /** @minLength 1 */
   prompt: string;
   content: QuestionInputContent;
+  /**
+     * Optional course unit label, e.g. "2. Food".
+     * @nullable
+     */
+  unit?: string | null;
   tags?: string[];
   /** @nullable */
   languageId?: number | null;

@@ -481,6 +481,10 @@ paths:
           in: query
           schema:
             type: integer
+        - name: unit
+          in: query
+          schema:
+            type: string
       responses:
         "200":
           description: List of questions
@@ -643,6 +647,10 @@ paths:
           schema:
             type: integer
             default: 20
+        - name: unit
+          in: query
+          schema:
+            type: string
         - name: languageId
           in: query
           schema:
@@ -1312,6 +1320,9 @@ components:
           description: Type-specific question data (options, pairs, etc.)
           type: object
           additionalProperties: true
+        unit:
+          type: ["string", "null"]
+          description: Optional course unit label, e.g. "2. Food".
         tags:
           type: array
           items:
@@ -1340,6 +1351,9 @@ components:
         content:
           type: object
           additionalProperties: true
+        unit:
+          type: ["string", "null"]
+          description: Optional course unit label, e.g. "2. Food".
         tags:
           type: array
           items:
@@ -1357,6 +1371,9 @@ components:
         content:
           type: object
           additionalProperties: true
+        unit:
+          type: ["string", "null"]
+          description: Optional course unit label, e.g. "2. Food".
         tags:
           type: array
           items:

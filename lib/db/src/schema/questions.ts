@@ -12,6 +12,8 @@ export const questionsTable = pgTable("questions", {
   prompt: text("prompt").notNull(),
   content: jsonb("content").notNull(),
   tags: text("tags").array().notNull().default([]),
+  // Optional course unit, e.g. "2. Food". Units sort by name, so number them to set the order.
+  unit: text("unit"),
   isStarred: boolean("is_starred").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

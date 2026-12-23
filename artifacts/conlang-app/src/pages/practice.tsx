@@ -142,6 +142,7 @@ export default function Practice() {
 
   const langIdStr = urlParams.get("languageId");
   const languageId = langIdStr ? parseInt(langIdStr, 10) : undefined;
+  const unit = urlParams.get("unit") || undefined;
 
   const mode: PracticeMode =
     urlParams.get("mistakes") === "true" ? "mistakes" :
@@ -188,8 +189,8 @@ export default function Practice() {
 
   const queryClient = useQueryClient();
   const { data: dueCardsData, isLoading: dueLoading, isFetching: dueFetching } = useGetDueCards(
-    { limit: 50, ...(languageId ? { languageId } : {}) },
-    { query: { queryKey: [...getGetDueCardsQueryKey({ limit: 50, ...(languageId ? { languageId } : {}) }), userCacheScope], refetchOnWindowFocus: false, refetchOnMount: "always", enabled: isSrs } }
+    { limit: 50, ...(languageId ? { languageId } : {}), ...(unit ? { unit } : {}) },
+    { query: { queryKey: [...getGetDueCardsQueryKey({ limit: 50, ...(languageId ? { languageId } : {}), ...(unit ? { unit } : {}) }), userCacheScope], refetchOnWindowFocus: false, refetchOnMount: "always", enabled: isSrs } }
   );
 
   const { data: mistakeCardsData, isLoading: mistakesLoading } = useGetMistakeCards(
@@ -203,7 +204,7 @@ export default function Practice() {
   // Build listQuestions params based on mode
   const listParams = mode === "starred" ? { starred: true, languageId } :
     mode === "tag" && tagFilter ? { tag: tagFilter, languageId } :
-    { languageId }; // includes 'all' and 'language' modes (when 'all=true')
+    { languageId, ...(unit ? { unit } : {}) }; // includes 'all' and 'language' modes (when 'all=true')
 
   const listQueryKey = [...getListQuestionsQueryKey(listParams), userCacheScope];
   const { data: listQuestionsData, isLoading: listLoading } = useListQuestions(
