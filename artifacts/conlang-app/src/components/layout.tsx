@@ -1,8 +1,9 @@
 import { Link, useLocation } from "wouter";
-import { Home, List, Play, BookOpen, Globe, Menu, Search, X, LogIn, LogOut, UserRound } from "lucide-react";
+import { Home, List, Play, BookOpen, Globe, Menu, Search, Trophy, Users, X, LogIn, LogOut, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { useAuth } from "@workspace/auth-web";
+import { BadgeToaster } from "@/components/badge-toaster";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
@@ -17,6 +18,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { href: "/practice", label: "Practice", icon: Play },
     { href: "/questions", label: "Questions", icon: List },
     { href: "/search", label: "Search", icon: Search },
+    { href: "/badges", label: "Badges", icon: Trophy },
+    { href: "/friends", label: "Friends", icon: Users },
   ];
 
   const NavLinks = () => (
@@ -45,6 +48,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen w-full bg-background text-foreground">
+      <BadgeToaster />
       {/* Desktop sidebar */}
       <aside className="hidden md:sticky md:top-0 md:flex md:h-screen w-64 border-r border-border bg-sidebar flex-col shrink-0">
         <div className="p-6 flex items-center gap-3 text-sidebar-foreground">

@@ -7,3 +7,4 @@ export * from "./image_uploads";
 export * from "./review_logs";
 export * from "./xp_events";
 export * from "./language_references";
+export * from "./social";

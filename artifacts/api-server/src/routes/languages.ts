@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { and, count, eq, isNull, ne, or } from "drizzle-orm";
-import { db, languagesTable, languageReferencesTable, questionsTable, cardProgressTable } from "@workspace/db";
+import { cleanScript } from "./script";
+import { db, languagesTable, languageReferencesTable, scriptCharactersTable, questionsTable, cardProgressTable } from "@workspace/db";
 import {
   CopyLanguageParams,
   CreateLanguageBody,
@@ -111,7 +112,12 @@ router.get("/languages/:id/export", async (req, res): Promise<void> => {
     .select({ content: languageReferencesTable.content })
     .from(languageReferencesTable)
     .where(eq(languageReferencesTable.languageId, id));
-  res.json({ language: lang, questions, reference: ref?.content ?? "" });
+  const script = await db
+    .select({ glyph: scriptCharactersTable.glyph, reading: scriptCharactersTable.reading, note: scriptCharactersTable.note })
+    .from(scriptCharactersTable)
+    .where(eq(scriptCharactersTable.languageId, id))
+    .orderBy(scriptCharactersTable.position, scriptCharactersTable.id);
+  res.json({ language: lang, questions, reference: ref?.content ?? "", script });
 });
 
 router.post("/languages/import", async (req, res): Promise<void> => {
@@ -120,7 +126,7 @@ router.post("/languages/import", async (req, res): Promise<void> => {
     return;
   }
 
-  const { language, questions, reference } = req.body ?? {};
+  const { language, questions, reference, script } = req.body ?? {};
   if (!language?.name || !Array.isArray(questions)) {
     res.status(400).json({ error: "Invalid import data: expected { language: { name }, questions: [] }" });
     return;
@@ -143,6 +149,13 @@ router.post("/languages/import", async (req, res): Promise<void> => {
       await tx
         .insert(languageReferencesTable)
         .values({ languageId: newLang.id, content: reference.slice(0, 150000) });
+    }
+
+    const importedScript = cleanScript(script) ?? [];
+    if (importedScript.length) {
+      await tx
+        .insert(scriptCharactersTable)
+        .values(importedScript.map((c, i) => ({ languageId: newLang.id, glyph: c.glyph, reading: c.reading, note: c.note, position: i })));
     }
 
     for (const q of questions) {
@@ -232,6 +245,15 @@ router.post("/languages/:id/copy", async (req, res): Promise<void> => {
       .where(eq(languageReferencesTable.languageId, source.id));
     if (sourceRef?.content) {
       await tx.insert(languageReferencesTable).values({ languageId: newLang.id, content: sourceRef.content });
+    }
+    const sourceScript = await tx
+      .select()
+      .from(scriptCharactersTable)
+      .where(eq(scriptCharactersTable.languageId, source.id));
+    if (sourceScript.length) {
+      await tx.insert(scriptCharactersTable).values(
+        sourceScript.map((c) => ({ languageId: newLang.id, glyph: c.glyph, reading: c.reading, note: c.note, position: c.position })),
+      );
     }
 
     for (const question of sharedQuestions) {

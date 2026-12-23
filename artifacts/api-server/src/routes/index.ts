@@ -9,6 +9,9 @@ import storageRouter from "./storage";
 import usersRouter from "./users";
 import meRouter from "./me";
 import aiRouter from "./ai";
+import badgesRouter from "./badges";
+import friendsRouter from "./friends";
+import scriptRouter from "./script";
 
 const router: IRouter = Router();
 
@@ -22,5 +25,8 @@ router.use(statsRouter);
 router.use(usersRouter);
 router.use(meRouter);
 router.use(aiRouter);
+router.use(badgesRouter);
+router.use(friendsRouter);
+router.use(scriptRouter);
 
 export default router;

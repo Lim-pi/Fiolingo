@@ -1,4 +1,4 @@
-import { BookText } from "lucide-react";
+import { BookText, PenLine } from "lucide-react";
 import { Layout } from "@/components/layout";
 import { Link, useLocation, useParams } from "wouter";
 import {
@@ -337,6 +337,12 @@ export default function LanguageDetailPage() {
                   </Link>
                 )}
                 {language.ownerId === user?.id && <BulkAdd languageId={language.id} />}
+                <Link href={`/languages/${language.id}/script`}>
+                  <Button size="default" variant="outline" className="bg-background">
+                    <PenLine className="mr-2 h-4 w-4" />
+                    Writing system
+                  </Button>
+                </Link>
                 <Link href={`/languages/${language.id}/vocabulary`}>
                   <Button size="default" variant="outline" className="bg-background">
                     <BookText className="mr-2 h-4 w-4" />

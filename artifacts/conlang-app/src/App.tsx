@@ -14,6 +14,9 @@ import SearchPage from "@/pages/search";
 import AccountPage from "@/pages/account";
 import ProfilePage from "@/pages/profile";
 import LoginPage from "@/pages/login";
+import BadgesPage from "@/pages/badges";
+import FriendsPage from "@/pages/friends";
+import ScriptPage from "@/pages/script";
 
 const queryClient = new QueryClient();
 
@@ -29,12 +32,15 @@ function Router() {
       <Route path="/" component={Dashboard} />
       <Route path="/languages" component={LanguagesPage} />
       <Route path="/languages/:id/vocabulary" component={VocabularyPage} />
+      <Route path="/languages/:id/script" component={ScriptPage} />
       <Route path="/languages/:id" component={LanguageDetailPage} />
       <Route path="/practice" component={PracticeRoute} />
       <Route path="/questions" component={QuestionsList} />
       <Route path="/search" component={SearchPage} />
       <Route path="/questions/new" component={QuestionForm} />
       <Route path="/questions/:id/edit" component={QuestionForm} />
+      <Route path="/badges" component={BadgesPage} />
+      <Route path="/friends" component={FriendsPage} />
       <Route path="/account" component={AccountPage} />
       <Route path="/u/:id" component={ProfilePage} />
       <Route path="/login" component={LoginPage} />

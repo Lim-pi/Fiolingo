@@ -1,23 +1,12 @@
 import { Router, type IRouter } from "express";
 import { and, count, eq } from "drizzle-orm";
+import { displayNameFor } from "../lib/display-name";
 import { db, languagesTable, questionsTable, usersTable } from "@workspace/db";
 
 const router: IRouter = Router();
 
 // A public profile only ever shows what the person chose to publish: a short display
 // name (first name and last initial), their photo and their public languages.
-function displayNameFor(user: typeof usersTable.$inferSelect): string {
-  const first = user.firstName?.trim();
-  const last = user.lastName?.trim();
-  if (first) return last ? `${first} ${last[0]!.toUpperCase()}.` : first;
-  const name = user.name?.trim();
-  if (name) {
-    const [firstWord, ...rest] = name.split(/\s+/);
-    const lastWord = rest[rest.length - 1];
-    return lastWord ? `${firstWord} ${lastWord[0]!.toUpperCase()}.` : firstWord!;
-  }
-  return "Fiolingo learner";
-}
 
 router.get("/users/:id/profile", async (req, res): Promise<void> => {
   const id = String(req.params.id);
