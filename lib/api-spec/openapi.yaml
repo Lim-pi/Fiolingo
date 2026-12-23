@@ -1168,6 +1168,9 @@ components:
         specialChars:
           type: ["string", "null"]
           description: Space-separated letters offered as buttons under answer inputs.
+        nativeLanguage:
+          type: string
+          description: Language that meanings and translations are written in, e.g. English.
         aiEnabled:
           type: boolean
           description: Owner allows sending this language's reference and questions to the AI provider.
@@ -1270,6 +1273,9 @@ components:
           type: boolean
         specialChars:
           type: string
+        nativeLanguage:
+          type: string
+          maxLength: 40
         aiEnabled:
           type: boolean
 
@@ -1296,6 +1302,9 @@ components:
           type: boolean
         specialChars:
           type: string
+        nativeLanguage:
+          type: string
+          maxLength: 40
         aiEnabled:
           type: boolean
 

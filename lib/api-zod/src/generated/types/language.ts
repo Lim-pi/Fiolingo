@@ -23,6 +23,8 @@ export interface Language {
      * @nullable
      */
   specialChars?: string | null;
+  /** Language that meanings and translations are written in, e.g. English. */
+  nativeLanguage?: string;
   /** Owner allows sending this language's reference and questions to the AI provider. */
   aiEnabled?: boolean;
   /** Number of questions in this language */

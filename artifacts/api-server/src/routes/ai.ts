@@ -147,6 +147,13 @@ const DRAFT_TYPES = ["type_answer", "multiple_choice", "cloze"] as const;
 
 type Draft = { type: (typeof DRAFT_TYPES)[number]; prompt: string; content: Record<string, unknown>; tags: string[] };
 
+/** `source` (the text shown) and `sourceLang` (which language it is in) feed the vocabulary list. */
+function sourceFields(c: Record<string, unknown>): Record<string, unknown> {
+  const source = typeof c.source === "string" ? c.source.trim().slice(0, 300) : "";
+  if (!source || (c.sourceLang !== "conlang" && c.sourceLang !== "native")) return {};
+  return { source, sourceLang: c.sourceLang };
+}
+
 /** Accept only well-formed drafts of the three supported question types. */
 export function cleanDraft(raw: unknown): Draft | null {
   if (!raw || typeof raw !== "object") return null;
@@ -162,13 +169,13 @@ export function cleanDraft(raw: unknown): Draft | null {
     const variants = Array.isArray(c.acceptedVariants)
       ? c.acceptedVariants.map(str).filter(Boolean).slice(0, 5)
       : [];
-    return { type, prompt, content: { answer, acceptedVariants: variants }, tags: ["ai-draft"] };
+    return { type, prompt, content: { answer, acceptedVariants: variants, ...sourceFields(c) }, tags: ["ai-draft"] };
   }
   if (type === "multiple_choice") {
     const options = Array.isArray(c.options) ? c.options.map(str).filter(Boolean).slice(0, 6) : [];
     const idx = Number(c.correctIndex);
     if (options.length < 2 || !Number.isInteger(idx) || idx < 0 || idx >= options.length) return null;
-    return { type, prompt, content: { options, correctIndex: idx }, tags: ["ai-draft"] };
+    return { type, prompt, content: { options, correctIndex: idx, ...sourceFields(c) }, tags: ["ai-draft"] };
   }
   const sentence = str(c.sentence);
   const answer = str(c.answer);
@@ -230,7 +237,7 @@ router.post("/ai/draft", async (req, res): Promise<void> => {
         existing.length ? `Questions that already exist (avoid duplicates):\n${existing.map(e => `- ${e.prompt}`).join("\n")}` : "",
         `Write ${count} varied practice questions using only words and rules found in the reference.`,
         `Return a JSON object {"questions": [...]}. Each item: {"type": "type_answer"|"multiple_choice"|"cloze", "prompt": string, "content": ...}.`,
-        `type_answer content: {"answer": string, "acceptedVariants": string[]}. multiple_choice content: {"options": string[], "correctIndex": number}. cloze content: {"sentence": string containing ___ once for the blank, "answer": string, "translation": string}.`,
+        `type_answer content: {"answer": string, "acceptedVariants": string[], "source": string, "sourceLang": "conlang"|"native"}. multiple_choice content: {"options": string[], "correctIndex": number, "source": string, "sourceLang": "conlang"|"native"}. For these two, "source" is the bare word or phrase the learner is shown (without "Translate:"), and "sourceLang" says whether it is written in ${lang.name} ("conlang") or in the learner's own language ("native"); the answer is in the other language. cloze content: {"sentence": string containing ___ once for the blank, "answer": string, "translation": string}.`,
         "Prompts are shown to the learner in English, for example: Translate: \"water\".",
       ]
         .filter(Boolean)

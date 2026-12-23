@@ -12,6 +12,8 @@ export const languagesTable = pgTable("languages", {
   isPublic: boolean("is_public").notNull().default(false),
   // Letters that are hard to type, offered as buttons under answer boxes (space separated).
   specialChars: text("special_chars"),
+  // Name of the language meanings are given in (shown as a hint in the question form and vocabulary list).
+  nativeLanguage: text("native_language").notNull().default("English"),
   // Owner opted in to sending this language's reference and questions to an AI provider.
   aiEnabled: boolean("ai_enabled").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

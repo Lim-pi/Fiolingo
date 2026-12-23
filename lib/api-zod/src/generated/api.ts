@@ -173,6 +173,7 @@ export const ListLanguagesResponseItem = zod.object({
   "description": zod.string().nullish(),
   "isPublic": zod.boolean().optional().describe('Public languages can be viewed and copied by anyone. Private ones are visible only to the owner.'),
   "specialChars": zod.string().nullish().describe('Space-separated letters offered as buttons under answer inputs.'),
+  "nativeLanguage": zod.string().optional().describe('Language that meanings and translations are written in, e.g. English.'),
   "aiEnabled": zod.boolean().optional().describe('Owner allows sending this language\'s reference and questions to the AI provider.'),
   "questionCount": zod.number().optional().describe('Number of questions in this language'),
   "createdAt": zod.coerce.date()
@@ -185,6 +186,8 @@ export const ListLanguagesResponse = zod.array(ListLanguagesResponseItem)
  * @summary Create a new language
  */
 
+export const createLanguageBodyNativeLanguageMax = 40;
+
 
 
 export const CreateLanguageBody = zod.object({
@@ -192,6 +195,7 @@ export const CreateLanguageBody = zod.object({
   "description": zod.string().optional(),
   "isPublic": zod.boolean().optional(),
   "specialChars": zod.string().optional(),
+  "nativeLanguage": zod.string().max(createLanguageBodyNativeLanguageMax).optional(),
   "aiEnabled": zod.boolean().optional()
 })
 
@@ -200,6 +204,8 @@ export const CreateLanguageBody = zod.object({
  * Requires sign-in. Imported language and questions become private to the authenticated user.
  * @summary Import a language into the user's workspace
  */
+
+export const importLanguageBodyLanguageNativeLanguageMax = 40;
 
 
 export const importLanguageBodyQuestionsItemTagsDefault = [];
@@ -210,6 +216,7 @@ export const ImportLanguageBody = zod.object({
   "description": zod.string().optional(),
   "isPublic": zod.boolean().optional(),
   "specialChars": zod.string().optional(),
+  "nativeLanguage": zod.string().max(importLanguageBodyLanguageNativeLanguageMax).optional(),
   "aiEnabled": zod.boolean().optional()
 }),
   "questions": zod.array(zod.object({
@@ -237,6 +244,7 @@ export const GetLanguageResponse = zod.object({
   "description": zod.string().nullish(),
   "isPublic": zod.boolean().optional().describe('Public languages can be viewed and copied by anyone. Private ones are visible only to the owner.'),
   "specialChars": zod.string().nullish().describe('Space-separated letters offered as buttons under answer inputs.'),
+  "nativeLanguage": zod.string().optional().describe('Language that meanings and translations are written in, e.g. English.'),
   "aiEnabled": zod.boolean().optional().describe('Owner allows sending this language\'s reference and questions to the AI provider.'),
   "questionCount": zod.number().optional().describe('Number of questions in this language'),
   "createdAt": zod.coerce.date()
@@ -251,6 +259,8 @@ export const UpdateLanguageParams = zod.object({
 })
 
 
+export const updateLanguageBodyNativeLanguageMax = 40;
+
 
 
 export const UpdateLanguageBody = zod.object({
@@ -258,6 +268,7 @@ export const UpdateLanguageBody = zod.object({
   "description": zod.string().optional(),
   "isPublic": zod.boolean().optional(),
   "specialChars": zod.string().optional(),
+  "nativeLanguage": zod.string().max(updateLanguageBodyNativeLanguageMax).optional(),
   "aiEnabled": zod.boolean().optional()
 })
 
@@ -268,6 +279,7 @@ export const UpdateLanguageResponse = zod.object({
   "description": zod.string().nullish(),
   "isPublic": zod.boolean().optional().describe('Public languages can be viewed and copied by anyone. Private ones are visible only to the owner.'),
   "specialChars": zod.string().nullish().describe('Space-separated letters offered as buttons under answer inputs.'),
+  "nativeLanguage": zod.string().optional().describe('Language that meanings and translations are written in, e.g. English.'),
   "aiEnabled": zod.boolean().optional().describe('Owner allows sending this language\'s reference and questions to the AI provider.'),
   "questionCount": zod.number().optional().describe('Number of questions in this language'),
   "createdAt": zod.coerce.date()
@@ -863,6 +875,7 @@ export const GetUserProfileResponse = zod.object({
   "description": zod.string().nullish(),
   "isPublic": zod.boolean().optional().describe('Public languages can be viewed and copied by anyone. Private ones are visible only to the owner.'),
   "specialChars": zod.string().nullish().describe('Space-separated letters offered as buttons under answer inputs.'),
+  "nativeLanguage": zod.string().optional().describe('Language that meanings and translations are written in, e.g. English.'),
   "aiEnabled": zod.boolean().optional().describe('Owner allows sending this language\'s reference and questions to the AI provider.'),
   "questionCount": zod.number().optional().describe('Number of questions in this language'),
   "createdAt": zod.coerce.date()

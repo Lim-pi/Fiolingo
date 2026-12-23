@@ -75,7 +75,7 @@ export default function LanguagesPage() {
   const [isImporting, setIsImporting] = useState(false);
   const importInputRef = useRef<HTMLInputElement>(null);
 
-  const [formData, setFormData] = useState({ name: "", description: "", isPublic: false, specialChars: "", aiEnabled: false });
+  const [formData, setFormData] = useState({ name: "", description: "", isPublic: false, specialChars: "", aiEnabled: false, nativeLanguage: "English" });
 
   const { data: languages, isLoading } = useListLanguages({
     query: {
@@ -103,12 +103,12 @@ export default function LanguagesPage() {
       login(`${window.location.pathname}${window.location.search}`);
       return;
     }
-    setFormData({ name: "", description: "", isPublic: false, specialChars: "", aiEnabled: false });
+    setFormData({ name: "", description: "", isPublic: false, specialChars: "", aiEnabled: false, nativeLanguage: "English" });
     setIsCreateOpen(true);
   };
 
   const handleOpenEdit = (lang: Language) => {
-    setFormData({ name: lang.name, description: lang.description || "", isPublic: !!lang.isPublic, specialChars: lang.specialChars ?? "", aiEnabled: !!lang.aiEnabled });
+    setFormData({ name: lang.name, description: lang.description || "", isPublic: !!lang.isPublic, specialChars: lang.specialChars ?? "", aiEnabled: !!lang.aiEnabled, nativeLanguage: lang.nativeLanguage || "English" });
     setEditingLanguage(lang);
   };
 
@@ -121,7 +121,7 @@ export default function LanguagesPage() {
 
     if (editingLanguage) {
       updateLanguage.mutate(
-        { id: editingLanguage.id, data: { name: formData.name.trim(), description: formData.description.trim(), isPublic: formData.isPublic, specialChars: formData.specialChars, aiEnabled: formData.aiEnabled } },
+        { id: editingLanguage.id, data: { name: formData.name.trim(), description: formData.description.trim(), isPublic: formData.isPublic, specialChars: formData.specialChars, aiEnabled: formData.aiEnabled, nativeLanguage: formData.nativeLanguage.trim() || "English" } },
         {
           onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: getListLanguagesQueryKey() });
@@ -133,7 +133,7 @@ export default function LanguagesPage() {
       );
     } else {
       createLanguage.mutate(
-        { data: { name: formData.name.trim(), description: formData.description.trim(), isPublic: formData.isPublic, specialChars: formData.specialChars, aiEnabled: formData.aiEnabled } },
+        { data: { name: formData.name.trim(), description: formData.description.trim(), isPublic: formData.isPublic, specialChars: formData.specialChars, aiEnabled: formData.aiEnabled, nativeLanguage: formData.nativeLanguage.trim() || "English" } },
         {
           onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: getListLanguagesQueryKey() });
@@ -487,6 +487,17 @@ export default function LanguagesPage() {
                   placeholder="Brief notes about this language's grammar or purpose..."
                   rows={3}
                 />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="nativeLanguage">Meanings are written in</Label>
+                <Input
+                  id="nativeLanguage"
+                  value={formData.nativeLanguage}
+                  maxLength={40}
+                  onChange={(e) => setFormData({ ...formData, nativeLanguage: e.target.value })}
+                  placeholder="English"
+                />
+                <p className="text-xs text-muted-foreground">The language you translate to and from. Used for hints in the question form and the vocabulary list.</p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="specialChars">

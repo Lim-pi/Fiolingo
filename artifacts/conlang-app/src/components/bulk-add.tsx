@@ -44,7 +44,7 @@ export function BulkAdd({ languageId, onDone }: { languageId: number; onDone?: (
           data: {
             type: "type_answer",
             prompt: `Translate: \u201c${ask}\u201d`,
-            content: { answer: answers[0], acceptedVariants: answers.slice(1) },
+            content: { answer: answers[0], acceptedVariants: answers.slice(1), source: ask, sourceLang: reverse ? "conlang" : "native" },
             tags: [],
             languageId,
           },

@@ -27,6 +27,7 @@ import { ZoomableImage } from "@/components/zoomable-image";
 import { Switch } from "@/components/ui/switch";
 import { AudioClip } from "@/components/audio-clip";
 import { AudioRecorder } from "@/components/audio-recorder";
+import { LangHintsProvider, LangInput, LangSwitch, useLangHints, langName, otherSide, type LangSide } from "@/components/lang-input";
 
 // ---------------------------------------------------------------------------
 // Auto-prompt generation
@@ -65,6 +66,8 @@ interface FormState {
   languageId: number | null;
   type: string;
   source: string;
+  // which language the source text is written in (the answer is the other one)
+  sourceLang: LangSide;
   prompt: string;
   promptOverridden: boolean;
   tags: string;
@@ -94,6 +97,7 @@ interface FormState {
   paradigmMcDistractors: string;
   // connect
   pairs: { left: string; right: string }[];
+  connectLeftLang: LangSide;
   // optional image shown during practice
   imageUrl: string;
   imagePath: string;
@@ -114,6 +118,7 @@ function defaultState(): FormState {
     languageId: null,
     type: "type_answer",
     source: "",
+    sourceLang: "native",
     prompt: "",
     promptOverridden: false,
     tags: "",
@@ -137,6 +142,7 @@ function defaultState(): FormState {
     paradigmMcMode: false,
     paradigmMcDistractors: "",
     pairs: [{ left: "", right: "" }, { left: "", right: "" }],
+    connectLeftLang: "conlang",
     imageUrl: "",
     imagePath: "",
     imageAlt: "",
@@ -169,6 +175,8 @@ function stateFromQuestion(q: Question): FormState {
     languageId: q.languageId ?? null,
     type: q.type,
     source: hasSource ? (c.source as string) : "",
+    sourceLang: c.sourceLang === "conlang" ? "conlang" : "native",
+    connectLeftLang: c.leftLang === "native" ? "native" : "conlang",
     prompt: q.prompt ?? "",
     promptOverridden: true, // when editing, always treat prompt as custom
     tags: q.tags.join(", "),
@@ -392,6 +400,13 @@ function QuestionForm({
     a.localeCompare(b, undefined, { numeric: true }),
   );
 
+  const selectedLang = languages?.find(l => l.id === state.languageId);
+  const hints = {
+    conlang: selectedLang?.name || "Your language",
+    native: selectedLang?.nativeLanguage || "English",
+    source: (state.type === "paradigm" ? "conlang" : state.sourceLang) as LangSide,
+  };
+
   const createQuestion = useCreateQuestion();
   const updateQuestion = useUpdateQuestion();
 
@@ -564,7 +579,7 @@ function QuestionForm({
       content = {
         options: nonEmptyOptions.map(({ o }) => o),
         correctIndex: remappedCorrect >= 0 ? remappedCorrect : 0,
-        ...(state.source.trim() ? { source: state.source.trim() } : {}),
+        ...(state.source.trim() ? { source: state.source.trim(), sourceLang: state.sourceLang } : {}),
       };
     } else if (state.type === "cloze") {
       if (!state.sentence.includes("___")) {
@@ -610,7 +625,7 @@ function QuestionForm({
       content = {
         answer: state.typeAnswer,
         acceptedVariants: state.variants.filter(v => v.trim()),
-        ...(state.source.trim() ? { source: state.source.trim() } : {}),
+        ...(state.source.trim() ? { source: state.source.trim(), sourceLang: state.sourceLang } : {}),
         ...(state.direction === "reverse" ? { direction: "reverse" } : {}),
       };
     } else if (state.type === "connect") {
@@ -619,7 +634,7 @@ function QuestionForm({
         toast({ title: "Add at least 2 complete pairs", variant: "destructive" });
         return;
       }
-      content = { pairs: validPairs };
+      content = { pairs: validPairs, leftLang: state.connectLeftLang };
     } else if (state.type === "arrange") {
       const validTiles = state.arrangeTiles.filter(t => t.trim());
       if (validTiles.length < 2) {
@@ -633,6 +648,7 @@ function QuestionForm({
         answer: validTiles,
         distractors: state.arrangeDistractors.filter(t => t.trim()),
         ...(validAlts.length > 0 ? { alternatives: validAlts } : {}),
+        ...(state.source.trim() ? { source: state.source.trim(), sourceLang: state.sourceLang } : {}),
       };
     } else if (state.type === "paradigm") {
       const numCols = state.paradigmColumns.length;
@@ -806,6 +822,7 @@ function QuestionForm({
           </p>
         </div>
 
+        <LangHintsProvider value={hints}>
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Card 1: meta */}
           <Card>
@@ -863,8 +880,9 @@ function QuestionForm({
                       — word/phrase to translate (shown as the question stimulus)
                     </span>
                   </Label>
-                  <Input
+                  <LangInput
                     id="source"
+                    lang={state.type === "connect" ? undefined : langName(hints, hints.source)}
                     value={state.source}
                     onChange={e => handleSourceChange(e.target.value)}
                     placeholder={
@@ -874,6 +892,13 @@ function QuestionForm({
                     }
                     disabled={state.type === "connect"}
                   />
+                  {state.type !== "connect" && state.type !== "paradigm" && (
+                    <LangSwitch
+                      label="The source text is written in"
+                      value={state.sourceLang}
+                      onChange={sourceLang => set({ sourceLang })}
+                    />
+                  )}
                 </div>
               )}
 
@@ -1138,7 +1163,9 @@ function QuestionForm({
               {state.type === "connect" && (
                 <ConnectFields
                   pairs={state.pairs}
+                  leftLang={state.connectLeftLang}
                   onPairsChange={pairs => set({ pairs })}
+                  onLeftLangChange={connectLeftLang => set({ connectLeftLang })}
                 />
               )}
               {state.type === "arrange" && (
@@ -1192,6 +1219,7 @@ function QuestionForm({
             </Button>
           </div>
         </form>
+        </LangHintsProvider>
       </div>
     </Layout>
   );
@@ -1212,6 +1240,7 @@ function MultipleChoiceFields({
   onOptionsChange: (opts: string[]) => void;
   onCorrectIndexChange: (i: number) => void;
 }) {
+  const h = useLangHints();
   const addOption = () => onOptionsChange([...options, ""]);
   const removeOption = (i: number) => {
     if (options.length <= 2) return;
@@ -1244,7 +1273,8 @@ function MultipleChoiceFields({
               className="w-4 h-4 text-primary cursor-pointer shrink-0"
               title="Mark as correct answer"
             />
-            <Input
+            <LangInput
+              lang={langName(h, otherSide(h.source))}
               value={opt}
               onChange={e => updateOption(i, e.target.value)}
               placeholder={`Option ${i + 1}`}
@@ -1295,6 +1325,7 @@ function ClozeFields({
   onClozeOptionsChange: (opts: string[]) => void;
   onClozeCorrectIndexChange: (i: number) => void;
 }) {
+  const h = useLangHints();
   const isMcMode = clozeOptions.length >= 1;
 
   const toggleMc = () => {
@@ -1324,7 +1355,8 @@ function ClozeFields({
     <div className="space-y-5">
       <div className="grid gap-2">
         <Label>Sentence</Label>
-        <Input
+        <LangInput
+          lang={h.conlang}
           value={sentence}
           onChange={e => onSentenceChange(e.target.value)}
           placeholder="The cat ___ on the mat."
@@ -1339,7 +1371,8 @@ function ClozeFields({
           Translation hint{" "}
           <span className="text-muted-foreground font-normal">(optional)</span>
         </Label>
-        <Input
+        <LangInput
+          lang={h.native}
           value={translation}
           onChange={e => onTranslationChange(e.target.value)}
           placeholder='e.g. "The cat is sleeping."'
@@ -1378,7 +1411,8 @@ function ClozeFields({
       {!isMcMode && (
         <div className="grid gap-2">
           <Label>Answer for the blank</Label>
-          <Input
+          <LangInput
+            lang={h.conlang}
             value={answer}
             onChange={e => onAnswerChange(e.target.value)}
             placeholder="e.g. sīl"
@@ -1410,7 +1444,8 @@ function ClozeFields({
                   className="w-4 h-4 text-primary cursor-pointer shrink-0"
                   title="Mark as correct answer"
                 />
-                <Input
+                <LangInput
+                  lang={h.conlang}
                   value={opt}
                   onChange={e => updateClozeOption(i, e.target.value)}
                   placeholder={`Choice ${i + 1}`}
@@ -1457,6 +1492,7 @@ function TypeAnswerFields({
   onVariantsChange: (v: string[]) => void;
   onDirectionChange: (d: "forward" | "reverse") => void;
 }) {
+  const h = useLangHints();
   const addVariant = () => onVariantsChange([...variants, ""]);
   const removeVariant = (i: number) =>
     onVariantsChange(variants.filter((_, idx) => idx !== i));
@@ -1470,7 +1506,8 @@ function TypeAnswerFields({
     <div className="space-y-6">
       <div className="grid gap-2">
         <Label>Correct answer</Label>
-        <Input
+        <LangInput
+          lang={langName(h, otherSide(h.source))}
           value={answer}
           onChange={e => onAnswerChange(e.target.value)}
           placeholder="e.g. i sīl druen"
@@ -1537,7 +1574,8 @@ function TypeAnswerFields({
         )}
         {variants.map((v, i) => (
           <div key={i} className="flex items-center gap-3">
-            <Input
+            <LangInput
+              lang={langName(h, otherSide(h.source))}
               value={v}
               onChange={e => updateVariant(i, e.target.value)}
               placeholder={`Alternative ${i + 1}`}
@@ -1576,6 +1614,7 @@ function ArrangeFields({
   onDistractorsChange: (t: string[]) => void;
   onAlternativesChange: (a: string[]) => void;
 }) {
+  const h = useLangHints();
   const addTile = () => onTilesChange([...tiles, ""]);
   const removeTile = (i: number) => onTilesChange(tiles.filter((_, idx) => idx !== i));
   const updateTile = (i: number, v: string) => { const n = [...tiles]; n[i] = v; onTilesChange(n); };
@@ -1598,7 +1637,7 @@ function ArrangeFields({
         {tiles.map((tile, i) => (
           <div key={i} className="flex items-center gap-3">
             <div className="flex items-center justify-center w-7 h-7 rounded-full bg-secondary text-xs font-medium shrink-0">{i + 1}</div>
-            <Input value={tile} onChange={e => updateTile(i, e.target.value)} placeholder={`Tile ${i + 1}`} />
+            <LangInput lang={langName(h, otherSide(h.source))} value={tile} onChange={e => updateTile(i, e.target.value)} placeholder={`Tile ${i + 1}`} />
             <Button type="button" variant="ghost" size="icon" onClick={() => removeTile(i)} className="h-8 w-8">
               <X className="h-4 w-4" />
             </Button>
@@ -1619,7 +1658,7 @@ function ArrangeFields({
         {distractors.length === 0 && <p className="text-xs text-muted-foreground italic">None added.</p>}
         {distractors.map((tile, i) => (
           <div key={i} className="flex items-center gap-3">
-            <Input value={tile} onChange={e => updateDistractor(i, e.target.value)} placeholder={`Distractor ${i + 1}`} />
+            <LangInput lang={langName(h, otherSide(h.source))} value={tile} onChange={e => updateDistractor(i, e.target.value)} placeholder={`Distractor ${i + 1}`} />
             <Button type="button" variant="ghost" size="icon" onClick={() => removeDistractor(i)} className="h-8 w-8">
               <X className="h-4 w-4" />
             </Button>
@@ -1657,6 +1696,7 @@ function ParadigmFields({
   onMcModeChange: (v: boolean) => void;
   onMcDistractorsChange: (v: string) => void;
 }) {
+  const h = useLangHints();
   const numCols = columns.length;
 
   const addColumn = () => {
@@ -1685,6 +1725,7 @@ function ParadigmFields({
         <Label>Table title <span className="text-muted-foreground font-normal text-xs">(optional)</span></Label>
         <Input value={title} onChange={e => onTitleChange(e.target.value)} placeholder="e.g. Present tense conjugation" />
       </div>
+      <p className="-mt-3 text-xs text-muted-foreground">The answers in the table are written in {h.conlang}.</p>
 
       {numCols > 1 && (
         <div className="space-y-2">
@@ -1764,7 +1805,8 @@ function ParadigmFields({
         {mcMode && (
           <div className="space-y-1.5 pl-0">
             <Label>Extra distractors <span className="text-muted-foreground font-normal text-xs">(optional, comma-separated)</span></Label>
-            <Input
+            <LangInput
+              lang={h.conlang}
               value={mcDistractors}
               onChange={e => onMcDistractorsChange(e.target.value)}
               placeholder="e.g. rīnam, dren — added to the answer pool as extra wrong options"
@@ -1795,6 +1837,7 @@ function AnnotationFields({
   onCategoriesChange: (categories: AnnotationCategory[]) => void;
   onAssignmentsChange: (assignments: Record<number, string>) => void;
 }) {
+  const conlangName = useLangHints().conlang;
   const [selectedCategoryId, setSelectedCategoryId] = useState("");
   const activeCategoryId = categories.some(category => category.id === selectedCategoryId)
     ? selectedCategoryId
@@ -1837,13 +1880,18 @@ function AnnotationFields({
     <div className="space-y-6">
       <div className="grid gap-2">
         <Label>Text to annotate</Label>
-        <textarea
-          value={text}
-          onChange={event => onTextChange(event.target.value)}
-          placeholder="Enter a sentence or passage..."
-          rows={5}
-          className="w-full min-h-28 rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-        />
+        <div className="relative">
+          <textarea
+            value={text}
+            onChange={event => onTextChange(event.target.value)}
+            placeholder="Enter a sentence or passage..."
+            rows={5}
+            className="w-full min-h-28 rounded-md border border-input bg-background px-3 py-2 pb-6 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          />
+          <span aria-hidden="true" className="pointer-events-none absolute bottom-2 right-2.5 max-w-[8rem] truncate text-[10px] font-medium uppercase tracking-wide text-muted-foreground/60">
+            {conlangName}
+          </span>
+        </div>
         <p className="text-xs text-muted-foreground">Words are separated by spaces. Select a category, then click each word that belongs to it.</p>
       </div>
 
@@ -1940,11 +1988,16 @@ function AnnotationFields({
 
 function ConnectFields({
   pairs,
+  leftLang,
   onPairsChange,
+  onLeftLangChange,
 }: {
   pairs: { left: string; right: string }[];
+  leftLang: LangSide;
   onPairsChange: (p: { left: string; right: string }[]) => void;
+  onLeftLangChange: (l: LangSide) => void;
 }) {
+  const h = useLangHints();
   const addPair = () => onPairsChange([...pairs, { left: "", right: "" }]);
   const removePair = (i: number) => {
     if (pairs.length <= 1) return;
@@ -1962,9 +2015,10 @@ function ConnectFields({
           <Plus className="mr-2 h-4 w-4" /> Add Pair
         </Button>
       </div>
+      <LangSwitch label="The left column is written in" value={leftLang} onChange={onLeftLangChange} />
       <div className="grid grid-cols-[1fr_1fr_2rem] gap-2 text-xs text-muted-foreground font-medium px-1">
-        <span>Left column</span>
-        <span>Right column</span>
+        <span>Left column · {langName(h, leftLang)}</span>
+        <span>Right column · {langName(h, otherSide(leftLang))}</span>
         <span />
       </div>
       <div className="space-y-3">

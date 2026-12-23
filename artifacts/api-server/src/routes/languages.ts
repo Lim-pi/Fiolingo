@@ -20,6 +20,10 @@ import {
 
 const router: IRouter = Router();
 
+function cleanNative(v: string | undefined): string {
+  return (v ?? "").trim().slice(0, 40) || "English";
+}
+
 async function withCount(
   lang: typeof languagesTable.$inferSelect,
   userId?: string,
@@ -73,6 +77,7 @@ router.post("/languages", async (req, res): Promise<void> => {
       isPublic: parsed.data.isPublic ?? false,
       specialChars: cleanSpecialChars(parsed.data.specialChars),
       aiEnabled: parsed.data.aiEnabled ?? false,
+      nativeLanguage: cleanNative(parsed.data.nativeLanguage),
     })
     .returning();
   res.status(201).json({ ...lang, questionCount: 0 });
@@ -130,6 +135,7 @@ router.post("/languages/import", async (req, res): Promise<void> => {
         name: language.name,
         description: language.description ?? null,
         specialChars: cleanSpecialChars(typeof language.specialChars === "string" ? language.specialChars : null),
+        nativeLanguage: cleanNative(typeof language.nativeLanguage === "string" ? language.nativeLanguage : undefined),
       })
       .returning();
     created = newLang;
@@ -215,6 +221,7 @@ router.post("/languages/:id/copy", async (req, res): Promise<void> => {
         name: `${source.name} (copy)`,
         description: source.description,
         specialChars: source.specialChars,
+        nativeLanguage: source.nativeLanguage,
       })
       .returning();
     copied = newLang;
@@ -300,6 +307,7 @@ router.patch("/languages/:id", async (req, res): Promise<void> => {
     updateData.description = parsed.data.description ?? null;
   }
   if (parsed.data.isPublic !== undefined) updateData.isPublic = parsed.data.isPublic;
+  if (parsed.data.nativeLanguage !== undefined) updateData.nativeLanguage = cleanNative(parsed.data.nativeLanguage);
   if (parsed.data.aiEnabled !== undefined) updateData.aiEnabled = parsed.data.aiEnabled;
   if (parsed.data.specialChars !== undefined) {
     updateData.specialChars = cleanSpecialChars(parsed.data.specialChars);

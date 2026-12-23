@@ -12,5 +12,7 @@ export interface LanguageUpdate {
   description?: string;
   isPublic?: boolean;
   specialChars?: string;
+  /** @maxLength 40 */
+  nativeLanguage?: string;
   aiEnabled?: boolean;
 }
