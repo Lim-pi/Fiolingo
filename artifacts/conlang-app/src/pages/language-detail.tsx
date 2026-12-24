@@ -1,4 +1,5 @@
 import { BookText, PenLine } from "lucide-react";
+import { NewQuestionButton, NewQuestionDialog } from "@/components/new-question-dialog";
 import { Layout } from "@/components/layout";
 import { Link, useLocation, useParams } from "wouter";
 import {
@@ -38,6 +39,8 @@ import {
   Download,
   Copy,
   Share2,
+  ChevronDown,
+  ListPlus,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -81,6 +84,8 @@ export default function LanguageDetailPage() {
   const userCacheScope = user?.id ?? "anonymous";
 
   const [search, setSearch] = useState("");
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -319,24 +324,36 @@ export default function LanguageDetailPage() {
                   </div>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap [&_button]:h-10 [&_button]:w-full sm:[&_button]:w-auto">
+              <div className="flex flex-wrap items-center gap-2 [&_button]:h-10">
                 {(language.ownerId === null || language.ownerId === user?.id) && (
                   <Link href={`/practice?languageId=${language.id}`}>
-                    <Button size="default" className="w-full sm:w-auto shadow-sm" disabled={!questions || questions.length === 0}>
+                    <Button size="default" className="shadow-sm" disabled={!questions || questions.length === 0}>
                       <Play className="mr-2 h-4 w-4" />
                       Practice
                     </Button>
                   </Link>
                 )}
                 {(language.ownerId === null || language.ownerId === user?.id) && (
-                  <Link href={`/questions/new?languageId=${language.id}`}>
-                    <Button size="default" variant="outline" className="w-full sm:w-auto bg-background">
-                      <Plus className="mr-2 h-4 w-4" />
-                      Add Question
-                    </Button>
-                  </Link>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button size="default" variant="outline" className="bg-background">
+                        <Plus className="mr-2 h-4 w-4" />
+                        Add
+                        <ChevronDown className="ml-2 h-4 w-4 opacity-60" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start">
+                      <DropdownMenuItem onSelect={() => setPickerOpen(true)}>
+                        <Plus className="mr-2 h-4 w-4" /> Add a question
+                      </DropdownMenuItem>
+                      {language.ownerId === user?.id && (
+                        <DropdownMenuItem onSelect={() => setBulkOpen(true)}>
+                          <ListPlus className="mr-2 h-4 w-4" /> Add many words at once
+                        </DropdownMenuItem>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 )}
-                {language.ownerId === user?.id && <BulkAdd languageId={language.id} />}
                 <Link href={`/languages/${language.id}/script`}>
                   <Button size="default" variant="outline" className="bg-background">
                     <PenLine className="mr-2 h-4 w-4" />
@@ -349,21 +366,11 @@ export default function LanguageDetailPage() {
                     Vocabulary
                   </Button>
                 </Link>
-                {language.isPublic && (
-                  <Button size="default" variant="outline" className="w-full sm:w-auto bg-background" onClick={handleShare}>
-                    <Share2 className="mr-2 h-4 w-4" />
-                    Copy link
-                  </Button>
-                )}
-                <Button size="default" variant="outline" className="w-full sm:w-auto bg-background" onClick={handleExport}>
-                  <Download className="mr-2 h-4 w-4" />
-                  Export
-                </Button>
                 {language.ownerId !== user?.id && (
                   <Button
                     size="default"
                     variant="outline"
-                    className="w-full sm:w-auto bg-background"
+                    className="bg-background"
                     onClick={handleCopyLanguage}
                     disabled={copyLanguage.isPending}
                   >
@@ -374,13 +381,30 @@ export default function LanguageDetailPage() {
               </div>
             </div>
           </div>
+          {/* Quiet corner actions: icons only, a bit stronger on hover */}
+          <div className="absolute right-3 top-3 z-20 flex gap-1 opacity-60 transition-opacity hover:opacity-100 focus-within:opacity-100">
+            {language.isPublic && (
+              <Button size="icon" variant="ghost" className="h-8 w-8" onClick={handleShare} aria-label="Copy share link" title="Copy share link">
+                <Share2 className="h-4 w-4" />
+              </Button>
+            )}
+            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={handleExport} aria-label="Export language" title="Export language">
+              <Download className="h-4 w-4" />
+            </Button>
+          </div>
         </Card>
+
+        <NewQuestionDialog open={pickerOpen} onOpenChange={setPickerOpen} languageId={language.id} />
+        {language.ownerId === user?.id && (
+          <BulkAdd languageId={language.id} open={bulkOpen} onOpenChange={setBulkOpen} />
+        )}
 
         <LanguageReference
           languageId={language.id}
           isOwner={!!user && language.ownerId === user.id}
           aiEnabled={!!language.aiEnabled}
           hasQuestions={(questions?.length ?? 0) > 0}
+          isPublic={!!language.isPublic}
         />
 
         <div className="pt-4 flex items-center justify-between gap-4">
@@ -413,9 +437,7 @@ export default function LanguageDetailPage() {
                   : `You haven't added any questions to ${language.name} yet.`}
               </p>
               {!search && (
-                <Link href={`/questions/new?languageId=${language.id}`}>
-                  <Button variant="outline">Add the first question</Button>
-                </Link>
+                <NewQuestionButton languageId={language.id} variant="outline">Add the first question</NewQuestionButton>
               )}
             </div>
           ) : (

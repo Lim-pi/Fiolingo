@@ -26,6 +26,9 @@ import { useAuth } from "@workspace/auth-web";
 import { ZoomableImage } from "@/components/zoomable-image";
 import { Switch } from "@/components/ui/switch";
 import { AudioClip } from "@/components/audio-clip";
+import { QUESTION_TYPES } from "@/components/new-question-dialog";
+import { uploadToStorage } from "@/lib/upload";
+import { QuestionPreview } from "@/components/question-preview";
 import { AudioRecorder } from "@/components/audio-recorder";
 import { LangHintsProvider, LangInput, LangSwitch, useLangHints, langName, otherSide, type LangSide } from "@/components/lang-input";
 
@@ -221,6 +224,191 @@ function stateFromQuestion(q: Question): FormState {
   };
 }
 
+/** Build the stored `content` from the form. Calls `report` and returns null when something is missing. */
+function buildContent(state: FormState, report: (msg: string) => void): Record<string, unknown> | null {
+  let content: Record<string, unknown> = {};
+
+  if (state.type === "multiple_choice") {
+    // Filter out blank options; remap correctIndex to the trimmed array
+    const nonEmptyOptions = state.options
+      .map((o, i) => ({ o, i }))
+      .filter(({ o }) => o.trim());
+    if (nonEmptyOptions.length < 2) {
+      report("Add at least 2 options");
+      return null;
+    }
+    const remappedCorrect = nonEmptyOptions.findIndex(({ i }) => i === state.correctIndex);
+    content = {
+      options: nonEmptyOptions.map(({ o }) => o),
+      correctIndex: remappedCorrect >= 0 ? remappedCorrect : 0,
+      ...(state.source.trim() ? { source: state.source.trim(), sourceLang: state.sourceLang } : {}),
+    };
+  } else if (state.type === "cloze") {
+    if (!state.sentence.includes("___")) {
+      report('Sentence must contain ___ for the blank');
+      return null;
+    }
+    const isMcCloze = state.clozeOptions.length >= 2;
+    if (isMcCloze) {
+      // Filter blank choices; remap clozeCorrectIndex
+      const nonEmpty = state.clozeOptions
+        .map((o, i) => ({ o, i }))
+        .filter(({ o }) => o.trim());
+      if (nonEmpty.length < 2) {
+        report("Add at least 2 choices for MC cloze");
+        return null;
+      }
+      const remappedCorrect = nonEmpty.findIndex(({ i }) => i === state.clozeCorrectIndex);
+      const finalCorrect = remappedCorrect >= 0 ? remappedCorrect : 0;
+      const finalOptions = nonEmpty.map(({ o }) => o);
+      content = {
+        sentence: state.sentence,
+        answer: finalOptions[finalCorrect] ?? "",
+        clozeOptions: finalOptions,
+        clozeCorrectIndex: finalCorrect,
+        ...(state.clozeTranslation.trim() ? { translation: state.clozeTranslation.trim() } : {}),
+      };
+    } else {
+      if (!state.clozeAnswer.trim()) {
+        report("Enter the answer for the blank");
+        return null;
+      }
+      content = {
+        sentence: state.sentence,
+        answer: state.clozeAnswer,
+        ...(state.clozeTranslation.trim() ? { translation: state.clozeTranslation.trim() } : {}),
+      };
+    }
+  } else if (state.type === "type_answer") {
+    if (!state.typeAnswer.trim()) {
+      report("Enter the correct answer");
+      return null;
+    }
+    content = {
+      answer: state.typeAnswer,
+      acceptedVariants: state.variants.filter(v => v.trim()),
+      ...(state.source.trim() ? { source: state.source.trim(), sourceLang: state.sourceLang } : {}),
+      ...(state.direction === "reverse" ? { direction: "reverse" } : {}),
+    };
+  } else if (state.type === "connect") {
+    const validPairs = state.pairs.filter(p => p.left.trim() && p.right.trim());
+    if (validPairs.length < 2) {
+      report("Add at least 2 complete pairs");
+      return null;
+    }
+    content = { pairs: validPairs, leftLang: state.connectLeftLang };
+  } else if (state.type === "arrange") {
+    const validTiles = state.arrangeTiles.filter(t => t.trim());
+    if (validTiles.length < 2) {
+      report("Add at least 2 answer tiles");
+      return null;
+    }
+    const validAlts = state.arrangeAlternatives
+      .map(a => a.trim().split(/\s+/).filter(Boolean))
+      .filter(a => a.length > 0);
+    content = {
+      answer: validTiles,
+      distractors: state.arrangeDistractors.filter(t => t.trim()),
+      ...(validAlts.length > 0 ? { alternatives: validAlts } : {}),
+      ...(state.source.trim() ? { source: state.source.trim(), sourceLang: state.sourceLang } : {}),
+    };
+  } else if (state.type === "paradigm") {
+    const numCols = state.paradigmColumns.length;
+    const validRows = state.paradigmRows.filter(r =>
+      r.label.trim() && r.answers.slice(0, numCols).some(a => a.trim())
+    );
+    if (validRows.length < 1) {
+      report("Add at least 1 complete row");
+      return null;
+    }
+    const cols = state.paradigmColumns.map(c => c.trim());
+    const mcDistractors = state.paradigmMcDistractors.split(",").map(s => s.trim()).filter(Boolean);
+    const correctOptions = validRows.flatMap(row => row.answers.slice(0, numCols).map(answer => answer.trim()).filter(Boolean));
+    if (state.paradigmMcMode && new Set([...correctOptions, ...mcDistractors]).size < 2) {
+      report("Add a distractor for multiple choice");
+      return null;
+    }
+    content = {
+      ...(state.paradigmTitle.trim() ? { title: state.paradigmTitle.trim() } : {}),
+      ...(cols.some(c => c) ? { columns: cols } : {}),
+      ...(state.paradigmMcMode ? { mcMode: true } : {}),
+      ...(state.paradigmMcMode && mcDistractors.length > 0 ? { mcDistractors } : {}),
+      rows: validRows.map(r => ({ label: r.label.trim(), answers: r.answers.slice(0, numCols) })),
+    };
+  } else if (state.type === "annotate") {
+    const validCategories = state.annotateCategories
+      .filter(category => category.name.trim())
+      .map(category => ({ ...category, name: category.name.trim() }));
+    const categoryIds = new Set(validCategories.map(category => category.id));
+    const wordCount = splitAnnotationText(state.annotateText)
+      .filter(token => token.wordIndex !== null).length;
+    const annotations = Object.entries(state.annotateAssignments)
+      .map(([tokenIndex, categoryId]) => ({
+        tokenIndex: Number(tokenIndex),
+        categoryId,
+      }))
+      .filter(annotation =>
+        Number.isInteger(annotation.tokenIndex) &&
+        annotation.tokenIndex >= 0 &&
+        annotation.tokenIndex < wordCount &&
+        categoryIds.has(annotation.categoryId)
+      );
+
+    if (!state.annotateText.trim()) {
+      report("Enter the text to annotate");
+      return null;
+    }
+    if (validCategories.length === 0) {
+      report("Add at least one category with a name");
+      return null;
+    }
+    if (annotations.length === 0) {
+      report("Mark at least one word in the answer key");
+      return null;
+    }
+    content = {
+      text: state.annotateText,
+      categories: validCategories,
+      annotations,
+    };
+  }
+
+  if (state.audioPath.trim()) {
+    content = {
+      ...content,
+      audioPath: state.audioPath.trim(),
+      ...(state.hidePrompt ? { hidePrompt: true } : {}),
+      ...(state.audioAutoplay ? { audioAutoplay: true } : {}),
+    };
+  }
+
+  if (state.imagePath.trim()) {
+    content = {
+      ...content,
+      imagePath: state.imagePath.trim(),
+      ...(state.imageAlt.trim() ? { imageAlt: state.imageAlt.trim() } : {}),
+    };
+  } else if (state.imageUrl.trim()) {
+    let imageUrl: URL;
+    try {
+      imageUrl = new URL(state.imageUrl.trim());
+    } catch {
+      report("Enter a valid image URL");
+      return null;
+    }
+    if (imageUrl.protocol !== "http:" && imageUrl.protocol !== "https:") {
+      report("Use an http or https image URL");
+      return null;
+    }
+    content = {
+      ...content,
+      imageUrl: imageUrl.toString(),
+      ...(state.imageAlt.trim() ? { imageAlt: state.imageAlt.trim() } : {}),
+    };
+  }
+  return content;
+}
+
 // ---------------------------------------------------------------------------
 // Page wrapper — fetches data, shows spinner, then mounts form with data
 // ---------------------------------------------------------------------------
@@ -234,6 +422,8 @@ export default function QuestionFormPage() {
   const searchString = useSearch();
   const urlParams = new URLSearchParams(searchString);
   const initialLanguageId = urlParams.get("languageId") ? parseInt(urlParams.get("languageId")!, 10) : null;
+  const initialTypeParam = urlParams.get("type");
+  const initialType = QUESTION_TYPES.some(t => t.id === initialTypeParam) ? initialTypeParam : null;
 
   const isEditing = !!params.id;
   const questionId = isEditing ? parseInt(params.id as string, 10) : undefined;
@@ -316,6 +506,7 @@ export default function QuestionFormPage() {
       questionId={questionId}
       initialQuestion={question}
       initialLanguageId={initialLanguageId}
+      initialType={initialType}
     />
   );
 }
@@ -329,11 +520,13 @@ function QuestionForm({
   questionId,
   initialQuestion,
   initialLanguageId,
+  initialType,
 }: {
   isEditing: boolean;
   questionId?: number;
   initialQuestion?: Question;
   initialLanguageId?: number | null;
+  initialType?: string | null;
 }) {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -367,7 +560,7 @@ function QuestionForm({
             return { ...def, ...(JSON.parse(pendingDraft) as Partial<FormState>) };
           }
         }
-        const savedDraft = sessionStorage.getItem(draftKey);
+        const savedDraft = initialType ? null : sessionStorage.getItem(draftKey);
         if (savedDraft) {
           sessionStorage.removeItem(draftKey);
           return { ...def, ...(JSON.parse(savedDraft) as Partial<FormState>) };
@@ -379,6 +572,7 @@ function QuestionForm({
     if (initialLanguageId) {
       def.languageId = initialLanguageId;
     }
+    if (initialType) def.type = initialType;
     return def;
   });
 
@@ -436,39 +630,6 @@ function QuestionForm({
   };
 
   // Shared 3-step upload: request a URL, PUT the bytes, finalize. Returns the stored object path.
-  const uploadToStorage = async (file: File, contentType: string): Promise<string> => {
-    const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
-    const request = await fetch(`${base}/api/storage/uploads/request-url`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: file.name, size: file.size, contentType }),
-    });
-    if (!request.ok) {
-      throw new Error(request.status === 401 ? "Sign-in expired. Please sign in and try again." : "Could not prepare the upload.");
-    }
-
-    const { uploadURL, objectPath } = await request.json() as { uploadURL: string; objectPath: string };
-    const uploaded = await fetch(uploadURL, {
-      method: "PUT",
-      credentials: "include",
-      headers: { "Content-Type": contentType },
-      body: file,
-    });
-    if (!uploaded.ok) throw new Error("The file could not be uploaded.");
-
-    const finalized = await fetch(`${base}/api/storage/uploads/finalize`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ objectPath }),
-    });
-    if (!finalized.ok) throw new Error("The upload could not be finalized.");
-
-    const result = await finalized.json() as { imagePath: string };
-    return result.imagePath;
-  };
-
   const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -564,186 +725,8 @@ function QuestionForm({
       return;
     }
 
-    let content: Record<string, unknown> = {};
-
-    if (state.type === "multiple_choice") {
-      // Filter out blank options; remap correctIndex to the trimmed array
-      const nonEmptyOptions = state.options
-        .map((o, i) => ({ o, i }))
-        .filter(({ o }) => o.trim());
-      if (nonEmptyOptions.length < 2) {
-        toast({ title: "Add at least 2 options", variant: "destructive" });
-        return;
-      }
-      const remappedCorrect = nonEmptyOptions.findIndex(({ i }) => i === state.correctIndex);
-      content = {
-        options: nonEmptyOptions.map(({ o }) => o),
-        correctIndex: remappedCorrect >= 0 ? remappedCorrect : 0,
-        ...(state.source.trim() ? { source: state.source.trim(), sourceLang: state.sourceLang } : {}),
-      };
-    } else if (state.type === "cloze") {
-      if (!state.sentence.includes("___")) {
-        toast({ title: 'Sentence must contain ___ for the blank', variant: "destructive" });
-        return;
-      }
-      const isMcCloze = state.clozeOptions.length >= 2;
-      if (isMcCloze) {
-        // Filter blank choices; remap clozeCorrectIndex
-        const nonEmpty = state.clozeOptions
-          .map((o, i) => ({ o, i }))
-          .filter(({ o }) => o.trim());
-        if (nonEmpty.length < 2) {
-          toast({ title: "Add at least 2 choices for MC cloze", variant: "destructive" });
-          return;
-        }
-        const remappedCorrect = nonEmpty.findIndex(({ i }) => i === state.clozeCorrectIndex);
-        const finalCorrect = remappedCorrect >= 0 ? remappedCorrect : 0;
-        const finalOptions = nonEmpty.map(({ o }) => o);
-        content = {
-          sentence: state.sentence,
-          answer: finalOptions[finalCorrect] ?? "",
-          clozeOptions: finalOptions,
-          clozeCorrectIndex: finalCorrect,
-          ...(state.clozeTranslation.trim() ? { translation: state.clozeTranslation.trim() } : {}),
-        };
-      } else {
-        if (!state.clozeAnswer.trim()) {
-          toast({ title: "Enter the answer for the blank", variant: "destructive" });
-          return;
-        }
-        content = {
-          sentence: state.sentence,
-          answer: state.clozeAnswer,
-          ...(state.clozeTranslation.trim() ? { translation: state.clozeTranslation.trim() } : {}),
-        };
-      }
-    } else if (state.type === "type_answer") {
-      if (!state.typeAnswer.trim()) {
-        toast({ title: "Enter the correct answer", variant: "destructive" });
-        return;
-      }
-      content = {
-        answer: state.typeAnswer,
-        acceptedVariants: state.variants.filter(v => v.trim()),
-        ...(state.source.trim() ? { source: state.source.trim(), sourceLang: state.sourceLang } : {}),
-        ...(state.direction === "reverse" ? { direction: "reverse" } : {}),
-      };
-    } else if (state.type === "connect") {
-      const validPairs = state.pairs.filter(p => p.left.trim() && p.right.trim());
-      if (validPairs.length < 2) {
-        toast({ title: "Add at least 2 complete pairs", variant: "destructive" });
-        return;
-      }
-      content = { pairs: validPairs, leftLang: state.connectLeftLang };
-    } else if (state.type === "arrange") {
-      const validTiles = state.arrangeTiles.filter(t => t.trim());
-      if (validTiles.length < 2) {
-        toast({ title: "Add at least 2 answer tiles", variant: "destructive" });
-        return;
-      }
-      const validAlts = state.arrangeAlternatives
-        .map(a => a.trim().split(/\s+/).filter(Boolean))
-        .filter(a => a.length > 0);
-      content = {
-        answer: validTiles,
-        distractors: state.arrangeDistractors.filter(t => t.trim()),
-        ...(validAlts.length > 0 ? { alternatives: validAlts } : {}),
-        ...(state.source.trim() ? { source: state.source.trim(), sourceLang: state.sourceLang } : {}),
-      };
-    } else if (state.type === "paradigm") {
-      const numCols = state.paradigmColumns.length;
-      const validRows = state.paradigmRows.filter(r =>
-        r.label.trim() && r.answers.slice(0, numCols).some(a => a.trim())
-      );
-      if (validRows.length < 1) {
-        toast({ title: "Add at least 1 complete row", variant: "destructive" });
-        return;
-      }
-      const cols = state.paradigmColumns.map(c => c.trim());
-      const mcDistractors = state.paradigmMcDistractors.split(",").map(s => s.trim()).filter(Boolean);
-      const correctOptions = validRows.flatMap(row => row.answers.slice(0, numCols).map(answer => answer.trim()).filter(Boolean));
-      if (state.paradigmMcMode && new Set([...correctOptions, ...mcDistractors]).size < 2) {
-        toast({ title: "Add a distractor for multiple choice", variant: "destructive" });
-        return;
-      }
-      content = {
-        ...(state.paradigmTitle.trim() ? { title: state.paradigmTitle.trim() } : {}),
-        ...(cols.some(c => c) ? { columns: cols } : {}),
-        ...(state.paradigmMcMode ? { mcMode: true } : {}),
-        ...(state.paradigmMcMode && mcDistractors.length > 0 ? { mcDistractors } : {}),
-        rows: validRows.map(r => ({ label: r.label.trim(), answers: r.answers.slice(0, numCols) })),
-      };
-    } else if (state.type === "annotate") {
-      const validCategories = state.annotateCategories
-        .filter(category => category.name.trim())
-        .map(category => ({ ...category, name: category.name.trim() }));
-      const categoryIds = new Set(validCategories.map(category => category.id));
-      const wordCount = splitAnnotationText(state.annotateText)
-        .filter(token => token.wordIndex !== null).length;
-      const annotations = Object.entries(state.annotateAssignments)
-        .map(([tokenIndex, categoryId]) => ({
-          tokenIndex: Number(tokenIndex),
-          categoryId,
-        }))
-        .filter(annotation =>
-          Number.isInteger(annotation.tokenIndex) &&
-          annotation.tokenIndex >= 0 &&
-          annotation.tokenIndex < wordCount &&
-          categoryIds.has(annotation.categoryId)
-        );
-
-      if (!state.annotateText.trim()) {
-        toast({ title: "Enter the text to annotate", variant: "destructive" });
-        return;
-      }
-      if (validCategories.length === 0) {
-        toast({ title: "Add at least one category with a name", variant: "destructive" });
-        return;
-      }
-      if (annotations.length === 0) {
-        toast({ title: "Mark at least one word in the answer key", variant: "destructive" });
-        return;
-      }
-      content = {
-        text: state.annotateText,
-        categories: validCategories,
-        annotations,
-      };
-    }
-
-    if (state.audioPath.trim()) {
-      content = {
-        ...content,
-        audioPath: state.audioPath.trim(),
-        ...(state.hidePrompt ? { hidePrompt: true } : {}),
-        ...(state.audioAutoplay ? { audioAutoplay: true } : {}),
-      };
-    }
-
-    if (state.imagePath.trim()) {
-      content = {
-        ...content,
-        imagePath: state.imagePath.trim(),
-        ...(state.imageAlt.trim() ? { imageAlt: state.imageAlt.trim() } : {}),
-      };
-    } else if (state.imageUrl.trim()) {
-      let imageUrl: URL;
-      try {
-        imageUrl = new URL(state.imageUrl.trim());
-      } catch {
-        toast({ title: "Enter a valid image URL", variant: "destructive" });
-        return;
-      }
-      if (imageUrl.protocol !== "http:" && imageUrl.protocol !== "https:") {
-        toast({ title: "Use an http or https image URL", variant: "destructive" });
-        return;
-      }
-      content = {
-        ...content,
-        imageUrl: imageUrl.toString(),
-        ...(state.imageAlt.trim() ? { imageAlt: state.imageAlt.trim() } : {}),
-      };
-    }
+    const content = buildContent(state, msg => toast({ title: msg, variant: "destructive" }));
+    if (!content) return;
 
     const finalPrompt =
       effectivePrompt.trim() ||
@@ -794,6 +777,17 @@ function QuestionForm({
   };
 
   const isSubmitting = createQuestion.isPending || updateQuestion.isPending;
+
+  // Preview: try the question as a learner would, before saving.
+  const [previewData, setPreviewData] = useState<{ prompt: string; content: Record<string, unknown> } | null>(null);
+  const openPreview = () => {
+    const content = buildContent(state, msg => toast({ title: msg, variant: "destructive" }));
+    if (!content) return;
+    setPreviewData({
+      prompt: effectivePrompt.trim() || buildAutoPrompt(state.type, "", !!state.audioPath) || "Translate this.",
+      content,
+    });
+  };
   const showSource = state.type !== "cloze" && state.type !== "annotate";
   const appBase = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
   const imagePreviewSrc = state.imagePath
@@ -823,7 +817,39 @@ function QuestionForm({
         </div>
 
         <LangHintsProvider value={hints}>
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <div className="mb-4 inline-flex rounded-md border border-border p-0.5" role="tablist" aria-label="Edit or preview">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!previewData}
+            onClick={() => setPreviewData(null)}
+            className={cn("cursor-pointer rounded px-3 py-1 text-sm transition-colors", !previewData ? "bg-primary text-primary-foreground" : "hover:bg-secondary")}
+          >
+            Edit
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!!previewData}
+            onClick={openPreview}
+            className={cn("cursor-pointer rounded px-3 py-1 text-sm transition-colors", previewData ? "bg-primary text-primary-foreground" : "hover:bg-secondary")}
+          >
+            Preview
+          </button>
+        </div>
+        {previewData && (
+          <Card className="mb-6">
+            <CardContent className="p-6 sm:p-8">
+              <QuestionPreview
+                type={state.type}
+                prompt={previewData.prompt}
+                content={previewData.content}
+                specialChars={selectedLang?.specialChars ?? ""}
+              />
+            </CardContent>
+          </Card>
+        )}
+        <form onSubmit={handleSubmit} className={cn("space-y-6", previewData && "hidden")}>
           {/* Card 1: meta */}
           <Card>
             <CardContent className="p-6 space-y-5">

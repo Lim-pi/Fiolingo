@@ -1,3 +1,4 @@
+import { NewQuestionButton } from "@/components/new-question-dialog";
 import { Layout } from "@/components/layout";
 import { Link, useLocation } from "wouter";
 import { 
@@ -265,12 +266,7 @@ export default function QuestionsList() {
                 <Trash className="mr-2 h-4 w-4" /> Delete Mine
               </Button>
             )}
-            <Link href={selectedLanguageId ? `/questions/new?languageId=${selectedLanguageId}` : "/questions/new"}>
-              <Button className="shadow-sm">
-                <Plus className="mr-2 h-4 w-4" />
-                New Question
-              </Button>
-            </Link>
+            <NewQuestionButton languageId={selectedLanguageId} className="shadow-sm" />
           </div>
         </header>
 
@@ -326,9 +322,7 @@ export default function QuestionsList() {
                 {search ? "No questions match your search." : "No visible questions yet. Create a personal question or add one to your workspace."}
               </p>
               {!search && (
-                <Link href="/questions/new">
-                  <Button variant="outline">Create your first question</Button>
-                </Link>
+                <NewQuestionButton variant="outline">Create your first question</NewQuestionButton>
               )}
             </div>
         ) : (

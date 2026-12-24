@@ -30,7 +30,7 @@ import { AiExplain } from "@/components/ai-explain";
 import { ReferenceHint } from "@/components/reference-hint";
 
 /** What the answer check tells the page; `typed` is the learner's own text for typed answers. */
-type AnswerMeta = { matchedVia: "answer" | "variant" | null; canonical: string; typed?: string };
+export type AnswerMeta = { matchedVia: "answer" | "variant" | null; canonical: string; typed?: string };
 import { useAuth } from "@workspace/auth-web";
 
 // ---------------------------------------------------------------------------
@@ -1157,7 +1157,7 @@ function AnnotateInput({
 // QuestionDisplay
 // ---------------------------------------------------------------------------
 
-function QuestionDisplay({ question, flipped, specialChars, feedback, onAnswer }: {
+export function QuestionDisplay({ question, flipped, specialChars, feedback, onAnswer }: {
   question: CardItem["question"];
   flipped: boolean;
   specialChars?: string;

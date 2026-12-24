@@ -45,7 +45,26 @@ export const scriptCharactersTable = pgTable(
     glyph: text("glyph").notNull(),
     reading: text("reading").notNull(),
     note: text("note"),
+    // what it means (words, logograms) and an uploaded picture for scripts that are not plain Unicode
+    meaning: text("meaning"),
+    imagePath: text("image_path"),
     position: integer("position").notNull().default(0),
   },
   t => [index("script_characters_language_idx").on(t.languageId, t.position)],
+);
+
+/** Extra reference material for a language: pasted text, an extracted PDF, or a saved web page. */
+export const languageSourcesTable = pgTable(
+  "language_sources",
+  {
+    id: serial("id").primaryKey(),
+    languageId: integer("language_id").notNull().references(() => languagesTable.id, { onDelete: "cascade" }),
+    // 'text' | 'pdf' | 'link'
+    kind: text("kind").notNull(),
+    title: text("title").notNull(),
+    url: text("url"),
+    content: text("content").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [index("language_sources_language_idx").on(t.languageId)],
 );

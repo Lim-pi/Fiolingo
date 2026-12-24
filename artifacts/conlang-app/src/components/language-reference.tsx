@@ -20,6 +20,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { aiRequest, providerName, useAiKey } from "@/lib/ai-key";
+import { LanguageSources, useSources } from "@/components/language-sources";
 
 const MAX = 150000;
 
@@ -56,17 +57,21 @@ export function LanguageReference({
   isOwner,
   aiEnabled,
   hasQuestions,
+  isPublic = false,
 }: {
   languageId: number;
   isOwner: boolean;
   aiEnabled: boolean;
   hasQuestions: boolean;
+  isPublic?: boolean;
 }) {
   const { toast } = useToast();
   const qc = useQueryClient();
   const { data, isLoading } = useGetLanguageReference(languageId);
   const save = useSetLanguageReference();
   const { data: status } = useGetAiStatus();
+  const { data: srcData } = useSources(languageId);
+  const hasSources = (srcData?.sources.length ?? 0) > 0;
   const [ownKey] = useAiKey();
   const [editing, setEditing] = useState(false);
   const [open, setOpen] = useState(false);
@@ -79,7 +84,7 @@ export function LanguageReference({
 
   if (isLoading || !data) return null;
   const empty = data.content.trim().length === 0;
-  if (empty && !isOwner) return null;
+  if (empty && !hasSources && !isOwner) return null;
 
   const onFile = async (file: File | undefined) => {
     if (!file) return;
@@ -110,13 +115,13 @@ export function LanguageReference({
     <Card className="shadow-sm p-5 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-base font-semibold">
-          <BookOpen className="h-4 w-4 text-primary" /> Reference
+          <BookOpen className="h-4 w-4 text-primary" /> References
           <span className="text-xs font-normal text-muted-foreground">grammar, dictionary and notes</span>
         </h2>
         {isOwner && !editing && (
           <div className="flex gap-2">
             {aiEnabled && (
-              <Button size="sm" variant="outline" onClick={() => setOpen(true)} disabled={empty || (status?.available === false && !ownKey)}>
+              <Button size="sm" variant="outline" onClick={() => setOpen(true)} disabled={(empty && !hasSources) || (status?.available === false && !ownKey)}>
                 <Sparkles className="mr-2 h-4 w-4" /> Draft questions with AI
               </Button>
             )}
@@ -166,9 +171,11 @@ export function LanguageReference({
           </div>
         </div>
       ) : empty ? (
-        <p className="text-sm text-muted-foreground">
-          Add your grammar, dictionary or notes here. Visitors can read it, and AI help (if you turn it on) uses it.
-        </p>
+        isOwner && !hasSources ? (
+          <p className="text-sm text-muted-foreground">
+            Add your grammar, dictionary or notes here. Visitors can read it, and AI help (if you turn it on) uses it.
+          </p>
+        ) : null
       ) : (
         <details className="group">
           <summary className="cursor-pointer text-sm text-primary hover:underline">Show reference</summary>
@@ -177,6 +184,8 @@ export function LanguageReference({
           </pre>
         </details>
       )}
+
+      {!editing && <LanguageSources languageId={languageId} isOwner={isOwner} isPublic={isPublic} />}
 
       {isOwner && !aiEnabled && !editing && (
         <p className="text-xs text-muted-foreground">

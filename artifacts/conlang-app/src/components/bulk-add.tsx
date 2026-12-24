@@ -22,11 +22,25 @@ export function parseWordList(text: string): { left: string; right: string }[] {
   return out;
 }
 
-export function BulkAdd({ languageId, onDone }: { languageId: number; onDone?: () => void }) {
+export function BulkAdd({
+  languageId,
+  onDone,
+  open: controlledOpen,
+  onOpenChange,
+}: {
+  languageId: number;
+  onDone?: () => void;
+  /** Pass both to control the dialog from outside (no trigger button is shown). */
+  open?: boolean;
+  onOpenChange?: (o: boolean) => void;
+}) {
   const { toast } = useToast();
   const qc = useQueryClient();
   const create = useCreateQuestion();
-  const [open, setOpen] = useState(false);
+  const [innerOpen, setInnerOpen] = useState(false);
+  const controlled = controlledOpen !== undefined;
+  const open = controlled ? controlledOpen : innerOpen;
+  const setOpen = controlled ? (o: boolean) => onOpenChange?.(o) : setInnerOpen;
   const [text, setText] = useState("");
   const [reverse, setReverse] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -64,11 +78,13 @@ export function BulkAdd({ languageId, onDone }: { languageId: number; onDone?: (
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button size="default" variant="outline" className="bg-background">
-          <ListPlus className="mr-2 h-4 w-4" /> Add many
-        </Button>
-      </DialogTrigger>
+      {!controlled && (
+        <DialogTrigger asChild>
+          <Button size="default" variant="outline" className="bg-background">
+            <ListPlus className="mr-2 h-4 w-4" /> Add many
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>Add many words at once</DialogTitle>

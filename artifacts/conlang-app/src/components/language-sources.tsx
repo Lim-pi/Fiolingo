@@ -1,0 +1,303 @@
+import { useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { FileText, FileUp, Globe, Link2, Loader2, Plus, ShieldAlert, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { useToast } from "@/hooks/use-toast";
+import { api } from "@/lib/api";
+
+const MAX = 150000;
+const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
+
+export interface Source {
+  id: number;
+  kind: "text" | "pdf" | "link";
+  title: string;
+  url: string | null;
+  chars: number;
+}
+export interface SourcesResponse {
+  sources: Source[];
+  canEdit: boolean;
+}
+export const sourcesKey = (languageId: number) => ["sources", languageId];
+export const useSources = (languageId: number) =>
+  useQuery({ queryKey: sourcesKey(languageId), queryFn: () => api<SourcesResponse>(`/languages/${languageId}/sources`) });
+
+const ICON = { text: FileText, pdf: FileUp, link: Globe } as const;
+
+type Step = "choose" | "edit";
+type Kind = "text" | "pdf" | "link";
+
+/** Read a text file whatever its encoding: UTF-8/16, else Windows-1252. */
+async function readTextFile(file: File): Promise<string> {
+  const buf = await file.arrayBuffer();
+  const b = new Uint8Array(buf);
+  let text: string;
+  if (b[0] === 0xff && b[1] === 0xfe) text = new TextDecoder("utf-16le").decode(buf);
+  else if (b[0] === 0xfe && b[1] === 0xff) text = new TextDecoder("utf-16be").decode(buf);
+  else {
+    try {
+      text = new TextDecoder("utf-8", { fatal: true }).decode(buf);
+    } catch {
+      text = new TextDecoder("windows-1252").decode(buf);
+    }
+  }
+  return text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").normalize("NFC");
+}
+
+function AddDialog({ languageId, mode, isPublic, onClose }: { languageId: number; mode: Kind | "file"; isPublic: boolean; onClose: () => void }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [step, setStep] = useState<Step>(mode === "text" ? "edit" : "choose");
+  const [kind, setKind] = useState<Kind>(mode === "file" ? "text" : mode);
+  const [url, setUrl] = useState("");
+  const [title, setTitle] = useState("");
+  const [text, setText] = useState("");
+  const [note, setNote] = useState<string | null>(null);
+  const [checked, setChecked] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const fail = (e: unknown) => toast({ title: e instanceof Error ? e.message : "Something went wrong", variant: "destructive" });
+
+  const needsCheck = kind !== "text";
+
+  const fetchLink = async () => {
+    setBusy(true);
+    try {
+      const r = await api<{ url: string; title: string; text: string; truncated: boolean }>(`/languages/${languageId}/sources/preview-link`, {
+        method: "POST",
+        body: { url },
+      });
+      setUrl(r.url);
+      setTitle(r.title);
+      setText(r.text);
+      setNote(r.truncated ? "The page was long, so only the first part is shown." : null);
+      setKind("link");
+      setStep("edit");
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onFile = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+      if (isPdf) {
+        if (file.size > 15 * 1024 * 1024) throw new Error("That PDF is larger than 15 MB.");
+        const res = await fetch(`${base}/api/languages/${languageId}/sources/extract-pdf`, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "content-type": "application/pdf" },
+          body: file,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error((data as { error?: string }).error ?? "Could not read that PDF.");
+        setKind("pdf");
+        setText(data.text);
+        setNote(
+          `Text extracted from ${data.pages} page${data.pages === 1 ? "" : "s"}.` +
+            (data.truncated ? " It was long, so only the first part is kept." : "") +
+            " Extraction can garble tables and unusual letters, so look it over.",
+        );
+      } else {
+        if (file.size > MAX * 4) throw new Error("That file is too large (about 150,000 characters at most).");
+        setKind("text");
+        setText((await readTextFile(file)).slice(0, MAX));
+        setNote(null);
+      }
+      setTitle(file.name.replace(/\.[^.]+$/, ""));
+      setStep("edit");
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const save = useMutation({
+    mutationFn: () => api(`/languages/${languageId}/sources`, { method: "POST", body: { kind, title, url: kind === "link" ? url : undefined, content: text } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: sourcesKey(languageId) });
+      toast({ title: "Reference added" });
+      onClose();
+    },
+    onError: fail,
+  });
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>
+            {mode === "link" ? "Add a web page" : mode === "file" ? "Add a file" : "Add a reference"}
+          </DialogTitle>
+          <DialogDescription>
+            {step === "choose" ? (mode === "link" ? "We'll fetch the page's text so you can check it before it is saved." : "PDF, .txt or .md.") : "Check the text, then save."}
+          </DialogDescription>
+        </DialogHeader>
+
+        {step === "choose" && mode === "link" && (
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (url.trim()) void fetchLink();
+            }}
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="src-url">Web address</Label>
+              <Input id="src-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://example.com/my-language-grammar" inputMode="url" autoFocus />
+            </div>
+            <p className="flex gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-foreground">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+              <span>Only add pages you trust. You will see the text before anything is saved, but web pages can contain misleading content or hidden instructions aimed at AI tools.</span>
+            </p>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+              <Button type="submit" disabled={busy || !url.trim()}>
+                {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Fetch page
+              </Button>
+            </DialogFooter>
+          </form>
+        )}
+
+        {step === "choose" && mode === "file" && (
+          <div className="space-y-3">
+            <input ref={fileRef} type="file" accept=".pdf,.txt,.md,.markdown,application/pdf,text/plain,text/markdown" className="hidden" onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ""; }} />
+            <Button type="button" variant="outline" className="h-24 w-full border-dashed" onClick={() => fileRef.current?.click()} disabled={busy}>
+              {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}
+              {busy ? "Reading…" : "Choose a PDF, .txt or .md file"}
+            </Button>
+            <p className="text-xs text-muted-foreground">PDFs need real text. Scans (pictures of pages) are not supported.</p>
+          </div>
+        )}
+
+        {step === "edit" && (
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="src-title">Title</Label>
+              <Input id="src-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />
+            </div>
+            {kind === "link" && <p className="truncate text-xs text-muted-foreground">Source: {url}</p>}
+            {note && <p className="text-xs text-muted-foreground">{note}</p>}
+            <div className="space-y-1.5">
+              <Label htmlFor="src-text">Text</Label>
+              <Textarea id="src-text" value={text} onChange={(e) => setText(e.target.value)} rows={12} className="font-mono text-sm" placeholder="Paste text here" />
+              <p className={text.length > MAX ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>{text.length.toLocaleString()} / {MAX.toLocaleString()}</p>
+            </div>
+            {isPublic && (
+              <p className="text-xs text-muted-foreground">This language is public, so visitors will be able to read this text. Only add material you have the right to share.</p>
+            )}
+            {needsCheck && (
+              <label className="flex cursor-pointer items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+                <Checkbox checked={checked} onCheckedChange={(v) => setChecked(v === true)} className="mt-0.5" />
+                <span>I have read this text and it is what I want to add. I understand it may be shown to visitors and sent to AI helpers.</span>
+              </label>
+            )}
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+              <Button type="button" disabled={save.isPending || !title.trim() || !text.trim() || text.length > MAX || (needsCheck && !checked)} onClick={() => save.mutate()}>
+                {save.isPending ? "Saving…" : "Add reference"}
+              </Button>
+            </DialogFooter>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function SourceRow({ languageId, s, canEdit }: { languageId: number; s: Source; canEdit: boolean }) {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [content, setContent] = useState<string | null>(null);
+  const Icon = ICON[s.kind];
+  const del = useMutation({
+    mutationFn: () => api(`/languages/${languageId}/sources/${s.id}`, { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: sourcesKey(languageId) }),
+    onError: () => toast({ title: "Could not remove it", variant: "destructive" }),
+  });
+  const toggle = async () => {
+    const next = !open;
+    setOpen(next);
+    if (next && content === null) {
+      try {
+        setContent((await api<{ content: string }>(`/languages/${languageId}/sources/${s.id}`)).content);
+      } catch {
+        setContent("Could not load this text.");
+      }
+    }
+  };
+  return (
+    <li className="rounded-lg border bg-card">
+      <div className="flex items-center gap-3 p-3">
+        <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+        <button type="button" onClick={toggle} className="min-w-0 flex-1 cursor-pointer text-left">
+          <span className="block truncate text-sm font-medium">{s.title}</span>
+          <span className="block truncate text-xs text-muted-foreground">
+            {s.kind === "link" && s.url ? s.url : s.kind === "pdf" ? "PDF" : "Text"} · {s.chars.toLocaleString()} characters
+          </span>
+        </button>
+        {s.kind === "link" && s.url && (
+          <a href={s.url} target="_blank" rel="noopener noreferrer nofollow" className="text-muted-foreground hover:text-foreground" title="Open the original page (new tab)" onClick={(e) => { if (!window.confirm(`Open ${s.url} in a new tab?\\nOnly continue if you trust this site.`)) e.preventDefault(); }}>
+            <Link2 className="h-4 w-4" />
+          </a>
+        )}
+        {canEdit && (
+          <button type="button" aria-label={`Remove ${s.title}`} className="cursor-pointer text-muted-foreground hover:text-destructive" onClick={() => window.confirm(`Remove “${s.title}”?`) && del.mutate()}>
+            <Trash2 className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+      {open && (
+        <pre className="mx-3 mb-3 max-h-80 overflow-auto whitespace-pre-wrap rounded-md bg-muted/50 p-3 font-sans text-sm">{content ?? "Loading…"}</pre>
+      )}
+    </li>
+  );
+}
+
+/** Extra references (text, PDF, web pages) shown inside the language's reference card. */
+export function LanguageSources({ languageId, isOwner, isPublic }: { languageId: number; isOwner: boolean; isPublic: boolean }) {
+  const { data } = useSources(languageId);
+  const [adding, setAdding] = useState<Kind | "file" | null>(null);
+  const sources = data?.sources ?? [];
+  if (!isOwner && sources.length === 0) return null;
+  return (
+    <div className="space-y-2 border-t pt-3">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">More references{sources.length ? ` (${sources.length})` : ""}</h3>
+        {isOwner && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="sm" variant="outline"><Plus className="mr-2 h-4 w-4" />Add</Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => setAdding("text")}><FileText className="mr-2 h-4 w-4" />Paste text</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setAdding("file")}><FileUp className="mr-2 h-4 w-4" />PDF or text file</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setAdding("link")}><Globe className="mr-2 h-4 w-4" />Web page</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </div>
+      {sources.length === 0 ? (
+        <p className="text-xs text-muted-foreground">Add a PDF, a saved web page or more notes. AI help reads all of them.</p>
+      ) : (
+        <ul className="space-y-2">
+          {sources.map((s) => <SourceRow key={s.id} languageId={languageId} s={s} canEdit={isOwner} />)}
+        </ul>
+      )}
+      {adding && <AddDialog languageId={languageId} mode={adding} isPublic={isPublic} onClose={() => setAdding(null)} />}
+    </div>
+  );
+}

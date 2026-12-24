@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, Eye, RotateCcw, X } from "lucide-react";
+import { ArrowLeft, Check, Eye, ImagePlus, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { getGetLanguageQueryKey, useGetLanguage } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
@@ -11,28 +11,45 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
+import { IMAGE_TYPES, uploadToStorage } from "@/lib/upload";
 import { cn } from "@/lib/utils";
 
 interface Char {
   glyph: string;
   reading: string;
   note: string | null;
+  meaning: string | null;
+  imagePath: string | null;
+}
+const appBase = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
+const keyOf = (c: Char) => c.glyph || c.imagePath || "";
+
+/** A character as text, or as its uploaded picture. */
+function Glyph({ c, size = "lg" }: { c: Char; size?: "sm" | "lg" | "xl" }) {
+  const img = { sm: "h-9", lg: "h-16", xl: "h-24" }[size];
+  const txt = { sm: "text-3xl", lg: "text-5xl", xl: "text-7xl" }[size];
+  return c.imagePath ? (
+    <img src={`${appBase}/api/storage${c.imagePath}`} alt={c.glyph || c.reading} className={cn(img, "mx-auto max-w-full object-contain")} />
+  ) : (
+    <span className={cn(txt, "leading-tight")}>{c.glyph}</span>
+  );
 }
 interface ScriptResponse {
   characters: Char[];
   canEdit: boolean;
 }
-type Mode = "read" | "pick" | "write";
+type Mode = "read" | "pick" | "write" | "meaning";
 
 const MODES: { id: Mode; title: string; hint: string }[] = [
-  { id: "read", title: "Read it", hint: "See a character, type how it is read." },
+  { id: "read", title: "Read it", hint: "How is this pronounced? Type the reading." },
+  { id: "meaning", title: "What does it say?", hint: "See a character or word, type its meaning." },
   { id: "pick", title: "Pick it", hint: "See a reading, choose the right character." },
   { id: "write", title: "Write it", hint: "See a reading, write the character on paper, then check." },
 ];
 
 const strip = (v: string) => v.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
-/** "glyph = reading | note" per line; also accepts a tab or the first space. */
+/** "glyph = reading | meaning | note" per line; also accepts a tab or the first space. */
 export function parseScriptLines(text: string): Char[] {
   const out: Char[] = [];
   for (const raw of text.split(/\r?\n/)) {
@@ -41,12 +58,12 @@ export function parseScriptLines(text: string): Char[] {
     const [main, ...noteParts] = line.split("|");
     const m = main!.match(/^(.+?)\s*(?:=|\t|;)\s*(.+)$/) ?? main!.match(/^(\S+)\s+(\S.*)$/);
     if (!m) continue;
-    const note = noteParts.join("|").trim();
-    out.push({ glyph: m[1]!.trim(), reading: m[2]!.trim(), note: note || null });
+    const [meaning, ...rest] = noteParts;
+    out.push({ glyph: m[1]!.trim(), reading: m[2]!.trim(), meaning: meaning?.trim() || null, note: rest.join("|").trim() || null, imagePath: null });
   }
   return out;
 }
-const toLines = (chars: Char[]) => chars.map((c) => `${c.glyph} = ${c.reading}${c.note ? ` | ${c.note}` : ""}`).join("\n");
+
 
 function shuffle<T>(a: T[]): T[] {
   const r = a.slice();
@@ -69,13 +86,13 @@ function Session({ chars, mode, count, onExit }: { chars: Char[]; mode: Mode; co
 
   const options = useMemo(() => {
     if (mode !== "pick" || !card) return [];
-    const others = shuffle(chars.filter((c) => c.glyph !== card.glyph)).slice(0, 3);
+    const others = shuffle(chars.filter((c) => keyOf(c) !== keyOf(card))).slice(0, 3);
     return shuffle([card, ...others]);
   }, [card, chars, mode]);
 
   const finish = (ok: boolean, picked?: string) => {
     setResult({ ok, picked });
-    if (!ok && card) setMissed((m) => (m.some((x) => x.glyph === card.glyph) ? m : [...m, card]));
+    if (!ok && card) setMissed((m) => (m.some((x) => keyOf(x) === keyOf(card)) ? m : [...m, card]));
   };
   const next = () => {
     if (!card || !result) return;
@@ -88,7 +105,7 @@ function Session({ chars, mode, count, onExit }: { chars: Char[]; mode: Mode; co
 
   const checkTyped = () => {
     if (!card || !typed.trim()) return;
-    const accepted = card.reading.split("/").map((r) => strip(r));
+    const accepted = (mode === "meaning" ? card.meaning ?? "" : card.reading).split("/").map((r) => strip(r));
     finish(accepted.includes(strip(typed)));
   };
 
@@ -110,9 +127,9 @@ function Session({ chars, mode, count, onExit }: { chars: Char[]; mode: Mode; co
         {missed.length > 0 && (
           <div className="flex flex-wrap justify-center gap-2">
             {missed.map((c) => (
-              <span key={c.glyph} className="rounded-lg border px-3 py-1.5 text-sm">
-                <span className="mr-2 text-xl">{c.glyph}</span>
-                {c.reading}
+              <span key={keyOf(c)} className="flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm">
+                <span className="w-10"><Glyph c={c} size="sm" /></span>
+                {c.reading}{c.meaning ? ` · ${c.meaning}` : ""}
               </span>
             ))}
           </div>
@@ -134,14 +151,17 @@ function Session({ chars, mode, count, onExit }: { chars: Char[]; mode: Mode; co
       </div>
 
       <div className="py-4 text-center">
-        {mode === "read" ? (
-          <p className="text-7xl leading-tight" data-testid="prompt">{card.glyph}</p>
+        {mode === "read" || mode === "meaning" ? (
+          <div data-testid="prompt"><Glyph c={card} size="xl" /></div>
         ) : (
           <p className="font-serif text-4xl font-semibold" data-testid="prompt">{card.reading.split("/")[0]}</p>
         )}
+        <p className="mt-2 text-sm text-muted-foreground">
+          {mode === "read" ? "How is this pronounced?" : mode === "meaning" ? "What does this say?" : mode === "pick" ? "Which one is this?" : "Write this character"}
+        </p>
       </div>
 
-      {mode === "read" && (
+      {(mode === "read" || mode === "meaning") && (
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -149,7 +169,7 @@ function Session({ chars, mode, count, onExit }: { chars: Char[]; mode: Mode; co
           }}
           className="mx-auto flex max-w-xs gap-2"
         >
-          <Input value={typed} onChange={(e) => setTyped(e.target.value)} disabled={!!result} autoFocus autoComplete="off" autoCapitalize="none" placeholder="Reading" aria-label="Reading" />
+          <Input value={typed} onChange={(e) => setTyped(e.target.value)} disabled={!!result} autoFocus autoComplete="off" autoCapitalize="none" placeholder={mode === "meaning" ? "Meaning" : "Reading"} aria-label={mode === "meaning" ? "Meaning" : "Reading"} />
           {!result && <Button type="submit">Check</Button>}
         </form>
       )}
@@ -157,21 +177,21 @@ function Session({ chars, mode, count, onExit }: { chars: Char[]; mode: Mode; co
       {mode === "pick" && (
         <div className="mx-auto grid max-w-sm grid-cols-2 gap-3">
           {options.map((o) => {
-            const isRight = o.glyph === card.glyph;
+            const isRight = keyOf(o) === keyOf(card);
             return (
               <button
-                key={o.glyph}
+                key={keyOf(o)}
                 type="button"
                 disabled={!!result}
-                onClick={() => finish(isRight, o.glyph)}
+                onClick={() => finish(isRight, keyOf(o))}
                 className={cn(
                   "cursor-pointer rounded-xl border-2 py-4 text-4xl transition-colors",
                   !result && "hover:border-primary/50",
                   result && isRight && "border-green-600 bg-green-600/10",
-                  result && !isRight && result.picked === o.glyph && "border-destructive bg-destructive/10",
+                  result && !isRight && result.picked === keyOf(o) && "border-destructive bg-destructive/10",
                 )}
               >
-                {o.glyph}
+                <Glyph c={o} size="lg" />
               </button>
             );
           })}
@@ -184,7 +204,7 @@ function Session({ chars, mode, count, onExit }: { chars: Char[]; mode: Mode; co
             <Button variant="outline" onClick={() => setRevealed(true)}><Eye className="mr-2 h-4 w-4" />Show the character</Button>
           ) : (
             <>
-              <p className="text-7xl leading-tight">{card.glyph}</p>
+              <Glyph c={card} size="xl" />
               {!result && (
                 <div className="flex justify-center gap-2">
                   <Button onClick={() => finish(true)}><Check className="mr-2 h-4 w-4" />I got it</Button>
@@ -200,9 +220,9 @@ function Session({ chars, mode, count, onExit }: { chars: Char[]; mode: Mode; co
         <div className="space-y-3 text-center">
           <p className={cn("font-medium", result.ok ? "text-green-700 dark:text-green-500" : "text-destructive")}>
             {result.ok ? "Correct" : "Not quite"}
-            {!result.ok && mode !== "write" && (
+            {!result.ok && (mode === "read" || mode === "meaning") && (
               <span className="ml-2 font-normal text-foreground">
-                {card.glyph} = {card.reading}
+                {mode === "meaning" ? card.meaning : card.reading}
               </span>
             )}
           </p>
@@ -210,6 +230,61 @@ function Session({ chars, mode, count, onExit }: { chars: Char[]; mode: Mode; co
           <Button onClick={next} autoFocus>Next</Button>
         </div>
       )}
+    </div>
+  );
+}
+
+const EMPTY: Char = { glyph: "", reading: "", note: null, meaning: null, imagePath: null };
+
+function RowEditor({ rows, onChange }: { rows: Char[]; onChange: (r: Char[]) => void }) {
+  const { toast } = useToast();
+  const [busy, setBusy] = useState<number | null>(null);
+  const set = (i: number, patch: Partial<Char>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+
+  const upload = async (i: number, file: File | undefined) => {
+    if (!file) return;
+    if (!IMAGE_TYPES.has(file.type.toLowerCase()) || file.size > 10 * 1024 * 1024) {
+      toast({ title: "Choose an image under 10 MiB", description: "AVIF, GIF, JPEG, PNG or WebP.", variant: "destructive" });
+      return;
+    }
+    setBusy(i);
+    try {
+      set(i, { imagePath: await uploadToStorage(file, file.type) });
+    } catch (e) {
+      toast({ title: e instanceof Error ? e.message : "Upload failed", variant: "destructive" });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      {rows.map((r, i) => (
+        <div key={i} className="grid grid-cols-[3.5rem_1fr_auto] items-start gap-2 rounded-lg border p-2 sm:grid-cols-[4rem_1fr_1fr_1fr_auto]">
+          <div className="row-span-2 flex flex-col items-center gap-1 sm:row-span-1">
+            {r.imagePath ? (
+              <button type="button" title="Remove picture" onClick={() => set(i, { imagePath: null })} className="cursor-pointer">
+                <img src={`${appBase}/api/storage${r.imagePath}`} alt="" className="h-12 w-12 rounded border object-contain" />
+              </button>
+            ) : (
+              <Input value={r.glyph} onChange={(e) => set(i, { glyph: e.target.value })} aria-label="Character" placeholder="ᚠ" className="h-12 px-1 text-center text-2xl" maxLength={20} />
+            )}
+            <label className="cursor-pointer text-[10px] text-muted-foreground hover:text-foreground" title="Use a picture instead of text">
+              <input type="file" accept="image/*" className="hidden" onChange={(e) => { upload(i, e.target.files?.[0]); e.target.value = ""; }} />
+              <span className="inline-flex items-center gap-0.5"><ImagePlus className="h-3 w-3" />{busy === i ? "…" : r.imagePath ? "change" : "picture"}</span>
+            </label>
+          </div>
+          <Input value={r.reading} onChange={(e) => set(i, { reading: e.target.value })} aria-label="Reading" placeholder="Reading, e.g. th/þ" />
+          <Input value={r.meaning ?? ""} onChange={(e) => set(i, { meaning: e.target.value || null })} aria-label="Meaning" placeholder="Meaning (optional)" className="col-start-2 sm:col-start-auto" />
+          <Input value={r.note ?? ""} onChange={(e) => set(i, { note: e.target.value || null })} aria-label="Note" placeholder="Note (optional)" className="col-start-2 sm:col-start-auto" />
+          <Button type="button" variant="ghost" size="icon" className="col-start-3 row-start-1 h-9 w-9 sm:col-start-auto" aria-label="Remove row" onClick={() => onChange(rows.filter((_, j) => j !== i))}>
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
+      ))}
+      <Button type="button" variant="outline" size="sm" onClick={() => onChange([...rows, { ...EMPTY }])}>
+        <Plus className="mr-2 h-4 w-4" />Add a character
+      </Button>
     </div>
   );
 }
@@ -229,11 +304,12 @@ export default function ScriptPage() {
   const [running, setRunning] = useState(false);
   const [showReadings, setShowReadings] = useState(true);
   const [editing, setEditing] = useState(false);
-  const [text, setText] = useState("");
+  const [rows, setRows] = useState<Char[]>([]);
+  const [paste, setPaste] = useState("");
 
   useEffect(() => {
-    if (data) setText(toLines(data.characters));
-  }, [data]);
+    if (data && !editing) setRows(data.characters);
+  }, [data, editing]);
 
   const save = useMutation({
     mutationFn: (characters: Char[]) => api<ScriptResponse>(`/languages/${languageId}/script`, { method: "PUT", body: { characters } }),
@@ -246,10 +322,11 @@ export default function ScriptPage() {
     onError: (e) => toast({ title: e instanceof Error ? e.message : "Could not save", variant: "destructive" }),
   });
 
-  const chars = data?.characters ?? [];
-  const parsed = useMemo(() => parseScriptLines(text), [text]);
+  const all = data?.characters ?? [];
+  const chars = mode === "meaning" ? all.filter((c) => c.meaning) : all;
   const needed = mode === "pick" ? 2 : 1;
   const canPractise = chars.length >= needed;
+  const hasMeanings = all.some((c) => c.meaning);
 
   if (isLoading || !language) {
     return (
@@ -259,6 +336,12 @@ export default function ScriptPage() {
     );
   }
 
+  const addPasted = () => {
+    const extra = parseScriptLines(paste);
+    if (extra.length) setRows((r) => [...r.filter((x) => x.glyph || x.imagePath || x.reading), ...extra]);
+    setPaste("");
+  };
+
   return (
     <Layout>
       <div className="mx-auto max-w-3xl space-y-6">
@@ -267,22 +350,22 @@ export default function ScriptPage() {
         </Link>
         <header>
           <h1 className="font-serif text-3xl font-bold tracking-tight">{language.name} writing system</h1>
-          <p className="mt-2 text-muted-foreground">Learn to read and write the characters.</p>
+          <p className="mt-2 text-muted-foreground">Learn to read and write the characters, words or symbols.</p>
         </header>
 
         {running && canPractise ? (
           <Session chars={chars} mode={mode} count={Math.min(count, chars.length)} onExit={() => setRunning(false)} />
         ) : (
           <>
-            {chars.length === 0 ? (
+            {all.length === 0 ? (
               <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
                 {data?.canEdit ? "No characters yet. Add them below." : "The owner hasn't added a writing system yet."}
               </p>
             ) : (
               <section className="space-y-4 rounded-xl border bg-card p-5">
                 <h2 className="font-semibold">Practise</h2>
-                <div className="grid gap-2 sm:grid-cols-3">
-                  {MODES.map((m) => (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {MODES.filter((m) => m.id !== "meaning" || hasMeanings).map((m) => (
                     <button
                       key={m.id}
                       type="button"
@@ -300,29 +383,29 @@ export default function ScriptPage() {
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                   <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                    Characters
+                    Items
                     <select value={count} onChange={(e) => setCount(Number(e.target.value))} className="rounded-md border bg-background px-2 py-1 text-sm text-foreground">
                       {[5, 10, 20, 50].map((n) => <option key={n} value={n}>{n}</option>)}
                     </select>
                   </label>
                   <Button disabled={!canPractise} onClick={() => setRunning(true)}>Start</Button>
-                  {!canPractise && <span className="text-xs text-muted-foreground">Add at least {needed} characters first.</span>}
+                  {!canPractise && <span className="text-xs text-muted-foreground">Add at least {needed} {mode === "meaning" ? "with a meaning" : "characters"} first.</span>}
                 </div>
               </section>
             )}
 
-            {chars.length > 0 && (
+            {all.length > 0 && (
               <section className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <h2 className="font-semibold">Characters ({chars.length})</h2>
+                  <h2 className="font-semibold">Characters ({all.length})</h2>
                   <button type="button" onClick={() => setShowReadings((v) => !v)} className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">
                     {showReadings ? "Hide readings" : "Show readings"}
                   </button>
                 </div>
                 <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8">
-                  {chars.map((c) => (
-                    <div key={c.glyph} title={c.note ?? undefined} className="rounded-lg border bg-card py-2 text-center">
-                      <p className="text-3xl leading-tight">{c.glyph}</p>
+                  {all.map((c) => (
+                    <div key={keyOf(c)} title={[c.meaning, c.note].filter(Boolean).join(" — ") || undefined} className="rounded-lg border bg-card py-2 text-center">
+                      <Glyph c={c} size="sm" />
                       <p className={cn("truncate px-1 text-xs text-muted-foreground", !showReadings && "invisible")}>{c.reading}</p>
                     </div>
                   ))}
@@ -334,17 +417,27 @@ export default function ScriptPage() {
               <section className="space-y-3 rounded-xl border bg-card p-5">
                 <div className="flex items-center justify-between">
                   <h2 className="font-semibold">Edit characters</h2>
-                  {!editing && <Button variant="outline" size="sm" onClick={() => setEditing(true)}>{chars.length ? "Edit" : "Add characters"}</Button>}
+                  {!editing && <Button variant="outline" size="sm" onClick={() => { setRows(all.length ? all : [{ ...EMPTY }]); setEditing(true); }}>{all.length ? "Edit" : "Add characters"}</Button>}
                 </div>
                 {editing && (
                   <>
                     <p className="text-sm text-muted-foreground">
-                      One per line: <code>glyph = reading</code>, optionally <code>| note</code>. Several accepted readings: <code>ka/ca</code>.
+                      Type the character, or upload a picture for scripts your device can&rsquo;t display (a conscript, logograms, whole words). Give several accepted readings with a slash, like <code>th/þ</code>. Add a meaning to unlock the &ldquo;What does it say?&rdquo; practice.
                     </p>
-                    <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={10} className="font-mono text-base" placeholder={"ᚠ = f | wealth\nᚢ = u\nᚦ = th/þ"} />
+                    <RowEditor rows={rows} onChange={setRows} />
+                    <details className="text-sm">
+                      <summary className="cursor-pointer text-primary hover:underline">Paste a list instead</summary>
+                      <div className="mt-2 space-y-2">
+                        <Textarea value={paste} onChange={(e) => setPaste(e.target.value)} rows={5} className="font-mono text-base" placeholder={"ᚠ = f | wealth\nᚢ = u | aurochs | note"} />
+                        <p className="text-xs text-muted-foreground">One per line: <code>glyph = reading | meaning | note</code></p>
+                        <Button type="button" variant="outline" size="sm" onClick={addPasted} disabled={!paste.trim()}>Add these rows</Button>
+                      </div>
+                    </details>
                     <div className="flex flex-wrap items-center gap-2">
-                      <Button onClick={() => save.mutate(parsed)} disabled={save.isPending}>Save {parsed.length} characters</Button>
-                      <Button variant="ghost" onClick={() => { setEditing(false); setText(toLines(chars)); }}>
+                      <Button onClick={() => save.mutate(rows.filter((r) => r.reading.trim() && (r.glyph.trim() || r.imagePath)))} disabled={save.isPending}>
+                        Save
+                      </Button>
+                      <Button variant="ghost" onClick={() => { setEditing(false); setRows(all); }}>
                         <RotateCcw className="mr-2 h-4 w-4" />Cancel
                       </Button>
                     </div>
