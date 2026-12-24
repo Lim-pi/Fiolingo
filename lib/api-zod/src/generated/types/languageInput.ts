@@ -14,5 +14,7 @@ export interface LanguageInput {
   specialChars?: string;
   /** @maxLength 40 */
   nativeLanguage?: string;
+  /** @nullable */
+  fontPath?: string | null;
   aiEnabled?: boolean;
 }

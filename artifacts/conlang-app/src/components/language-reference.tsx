@@ -1,14 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { BookOpen, Loader2, Sparkles, Upload } from "lucide-react";
+import { Loader2, Sparkles } from "lucide-react";
 import {
-  getGetLanguageReferenceQueryKey,
   getListQuestionsQueryKey,
   useCreateQuestion,
   useDraftQuestions,
   useGetAiStatus,
-  useGetLanguageReference,
-  useSetLanguageReference,
 } from "@workspace/api-client-react";
 import type { QuestionInput } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -21,26 +18,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useToast } from "@/hooks/use-toast";
 import { aiRequest, providerName, useAiKey } from "@/lib/ai-key";
 import { LanguageSources, useSources } from "@/components/language-sources";
-
-const MAX = 150000;
-
-/** Read a text file whatever its encoding: UTF-8/16 (with or without BOM), else Windows-1252. */
-async function readTextFile(file: File): Promise<string> {
-  const buf = await file.arrayBuffer();
-  const b = new Uint8Array(buf);
-  let text: string;
-  if (b[0] === 0xff && b[1] === 0xfe) text = new TextDecoder("utf-16le").decode(buf);
-  else if (b[0] === 0xfe && b[1] === 0xff) text = new TextDecoder("utf-16be").decode(buf);
-  else {
-    try {
-      text = new TextDecoder("utf-8", { fatal: true }).decode(buf);
-    } catch {
-      text = new TextDecoder("windows-1252").decode(buf);
-    }
-  }
-  // Drop a BOM, unify line endings, and compose letters with their accents.
-  return text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").normalize("NFC");
-}
 
 function describe(q: QuestionInput): string {
   const c = q.content as Record<string, unknown>;
@@ -65,134 +42,33 @@ export function LanguageReference({
   hasQuestions: boolean;
   isPublic?: boolean;
 }) {
-  const { toast } = useToast();
-  const qc = useQueryClient();
-  const { data, isLoading } = useGetLanguageReference(languageId);
-  const save = useSetLanguageReference();
   const { data: status } = useGetAiStatus();
-  const { data: srcData } = useSources(languageId);
-  const hasSources = (srcData?.sources.length ?? 0) > 0;
+  const { data } = useSources(languageId);
   const [ownKey] = useAiKey();
-  const [editing, setEditing] = useState(false);
   const [open, setOpen] = useState(false);
-  const [text, setText] = useState("");
-  const fileRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (data && !editing) setText(data.content);
-  }, [data, editing]);
-
-  if (isLoading || !data) return null;
-  const empty = data.content.trim().length === 0;
-  if (empty && !hasSources && !isOwner) return null;
-
-  const onFile = async (file: File | undefined) => {
-    if (!file) return;
-    if (file.size > MAX * 4) {
-      toast({ title: "That file is too large", description: "Use a text file under about 150,000 characters.", variant: "destructive" });
-      return;
-    }
-    const content = await readTextFile(file);
-    setText(prev => (prev.trim() ? `${prev.trimEnd()}\n\n${content}` : content));
-    setEditing(true);
-  };
-
-  const onSave = () => {
-    save.mutate(
-      { id: languageId, data: { content: text } },
-      {
-        onSuccess: () => {
-          qc.invalidateQueries({ queryKey: getGetLanguageReferenceQueryKey(languageId) });
-          setEditing(false);
-          toast({ title: "Reference saved" });
-        },
-        onError: () => toast({ title: "Could not save", description: "The text may be too long (150,000 characters max).", variant: "destructive" }),
-      },
-    );
-  };
+  const sources = data?.sources ?? [];
+  if (!data) return null;
+  if (!isOwner && sources.length === 0) return null;
 
   return (
     <Card className="shadow-sm p-5 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-base font-semibold">
-          <BookOpen className="h-4 w-4 text-primary" /> References
-          <span className="text-xs font-normal text-muted-foreground">grammar, dictionary and notes</span>
-        </h2>
-        {isOwner && !editing && (
-          <div className="flex gap-2">
-            {aiEnabled && (
-              <Button size="sm" variant="outline" onClick={() => setOpen(true)} disabled={(empty && !hasSources) || (status?.available === false && !ownKey)}>
-                <Sparkles className="mr-2 h-4 w-4" /> Draft questions with AI
-              </Button>
-            )}
-            <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-              {empty ? "Write reference" : "Edit"}
+      <LanguageSources
+        languageId={languageId}
+        isOwner={isOwner}
+        isPublic={isPublic}
+        extra={
+          isOwner && aiEnabled ? (
+            <Button size="sm" variant="outline" onClick={() => setOpen(true)} disabled={sources.length === 0 || (status?.available === false && !ownKey)}>
+              <Sparkles className="mr-2 h-4 w-4" /> Draft questions with AI
             </Button>
-          </div>
-        )}
-      </div>
-
-      {editing ? (
-        <div className="space-y-3">
-          <Textarea
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            rows={14}
-            className="font-mono text-sm"
-            placeholder={"Phonology, grammar rules, paradigms, a word list...\nPlain text or Markdown."}
-          />
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-3">
-              <input
-                ref={fileRef}
-                type="file"
-                accept=".txt,.md,.markdown,text/plain,text/markdown"
-                className="hidden"
-                onChange={(e) => {
-                  onFile(e.target.files?.[0]);
-                  e.target.value = "";
-                }}
-              />
-              <Button type="button" size="sm" variant="outline" onClick={() => fileRef.current?.click()}>
-                <Upload className="mr-2 h-4 w-4" /> Add from .txt / .md file
-              </Button>
-              <span className={text.length > MAX ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
-                {text.length.toLocaleString()} / {MAX.toLocaleString()}
-              </span>
-            </div>
-            <div className="flex gap-2">
-              <Button type="button" variant="ghost" size="sm" onClick={() => { setEditing(false); setText(data.content); }}>
-                Cancel
-              </Button>
-              <Button type="button" size="sm" onClick={onSave} disabled={save.isPending || text.length > MAX}>
-                {save.isPending ? "Saving…" : "Save"}
-              </Button>
-            </div>
-          </div>
-        </div>
-      ) : empty ? (
-        isOwner && !hasSources ? (
-          <p className="text-sm text-muted-foreground">
-            Add your grammar, dictionary or notes here. Visitors can read it, and AI help (if you turn it on) uses it.
-          </p>
-        ) : null
-      ) : (
-        <details className="group">
-          <summary className="cursor-pointer text-sm text-primary hover:underline">Show reference</summary>
-          <pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap rounded-md bg-muted/50 p-3 font-sans text-sm text-foreground">
-            {data.content}
-          </pre>
-        </details>
-      )}
-
-      {!editing && <LanguageSources languageId={languageId} isOwner={isOwner} isPublic={isPublic} />}
-
-      {isOwner && !aiEnabled && !editing && (
+          ) : null
+        }
+      />
+      {isOwner && !aiEnabled && (
         <p className="text-xs text-muted-foreground">
           AI help is off for this language. You can turn it on in the language's edit dialog.
         </p>
       )}
-
       {open && (
         <DraftDialog
           languageId={languageId}

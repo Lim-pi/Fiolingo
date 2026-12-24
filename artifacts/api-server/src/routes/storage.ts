@@ -18,6 +18,8 @@ const router: IRouter = Router();
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 const MAX_AUDIO_SIZE = 5 * 1024 * 1024;
+const MAX_SVG_SIZE = 1024 * 1024;
+const MAX_FONT_SIZE = 4 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set([
   'image/avif',
   'image/gif',
@@ -25,6 +27,10 @@ const ALLOWED_IMAGE_TYPES = new Set([
   'image/png',
   'image/webp',
 ]);
+// SVG is allowed for scripts that are drawn rather than typed. It can carry script, so it is
+// screened on upload and always served with a locked-down policy.
+const SVG_TYPE = 'image/svg+xml';
+const ALLOWED_FONT_TYPES = new Set(['font/ttf', 'font/otf', 'font/woff', 'font/woff2']);
 const ALLOWED_AUDIO_TYPES = new Set([
   'audio/mpeg',
   'audio/mp4',
@@ -39,8 +45,26 @@ const ALLOWED_AUDIO_TYPES = new Set([
 
 function maxSizeFor(contentType: string): number | null {
   if (ALLOWED_IMAGE_TYPES.has(contentType)) return MAX_IMAGE_SIZE;
+  if (contentType === SVG_TYPE) return MAX_SVG_SIZE;
+  if (ALLOWED_FONT_TYPES.has(contentType)) return MAX_FONT_SIZE;
   if (ALLOWED_AUDIO_TYPES.has(contentType)) return MAX_AUDIO_SIZE;
   return null;
+}
+
+/** Reject SVG files that can run code or pull in other content. */
+function svgIsSafe(buf: Buffer): boolean {
+  const text = buf.toString('utf8');
+  if (!/<svg[\s>]/i.test(text)) return false;
+  return !/<\s*(script|foreignObject|iframe|embed|object|audio|video|use\b[^>]*href\s*=\s*["']?(?!#))|\son[a-z]+\s*=|javascript:|data:text\/html|<!ENTITY|@import|url\(\s*["']?(?!#|data:image\/)/i.test(text);
+}
+
+/** Check a font file's first bytes match what it claims to be. */
+function fontMatches(buf: Buffer, type: string): boolean {
+  const head = buf.subarray(0, 4).toString('latin1');
+  if (type === 'font/woff') return head === 'wOFF';
+  if (type === 'font/woff2') return head === 'wOF2';
+  if (type === 'font/otf') return head === 'OTTO' || head === '\u0000\u0001\u0000\u0000';
+  return head === '\u0000\u0001\u0000\u0000' || head === 'true' || head === 'ttcf';
 }
 
 function getOrigin(req: Request): string {
@@ -72,7 +96,7 @@ router.post(
       const maxSize = maxSizeFor(contentType.toLowerCase());
       if (maxSize === null || size > maxSize || size <= 0) {
         res.status(400).json({
-          error: 'Use a supported image (up to 10 MiB) or audio file (up to 5 MiB)',
+          error: 'Use a supported image (up to 10 MiB), SVG (up to 1 MiB), audio (up to 5 MiB) or font file (up to 4 MiB)',
         });
         return;
       }
@@ -109,7 +133,7 @@ router.post(
  */
 router.put(
   '/storage/uploads/:id/data',
-  express.raw({ type: () => true, limit: MAX_IMAGE_SIZE }),
+  express.raw({ type: () => true, limit: MAX_FONT_SIZE }),
   async (req: Request, res: Response): Promise<void> => {
     if (!req.isAuthenticated()) {
       res.status(401).json({ error: 'Unauthorized' });
@@ -149,6 +173,15 @@ router.put(
         sentType !== upload.contentType
       ) {
         res.status(400).json({ error: 'Uploaded file does not match the request' });
+        return;
+      }
+
+      if (upload.contentType === SVG_TYPE && !svgIsSafe(body)) {
+        res.status(400).json({ error: 'That SVG is invalid or contains scripts or external links. Export a plain SVG (paths and shapes only).' });
+        return;
+      }
+      if (ALLOWED_FONT_TYPES.has(upload.contentType) && !fontMatches(body, upload.contentType)) {
+        res.status(400).json({ error: 'That does not look like a valid font file.' });
         return;
       }
 
@@ -252,6 +285,10 @@ router.get('/storage/objects/uploads/:id', async (req: Request, res: Response) =
     res.setHeader('Accept-Ranges', 'bytes');
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (row.contentType === SVG_TYPE) {
+      // Even if opened directly, an SVG may not run scripts or load anything.
+      res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox");
+    }
 
     // Audio players (Safari especially) request byte ranges, so support them.
     const total = row.data.length;

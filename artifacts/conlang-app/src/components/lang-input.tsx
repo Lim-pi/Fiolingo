@@ -10,6 +10,8 @@ export interface LangHints {
   native: string;
   /** Which language the question's source text is written in. */
   source: LangSide;
+  /** CSS font-family of the language's uploaded font, if any. */
+  fontFamily?: string;
 }
 
 const LangHintsContext = createContext<LangHints>({ conlang: "Your language", native: "English", source: "native" });
@@ -25,16 +27,18 @@ export const otherSide = (s: LangSide): LangSide => (s === "conlang" ? "native" 
 /** An input with a small, quiet language tag in its right-hand corner. */
 export const LangInput = React.forwardRef<
   HTMLInputElement,
-  React.ComponentProps<"input"> & { lang?: string; wrapperClassName?: string }
->(({ lang, className, wrapperClassName, ...props }, ref) => {
+  React.ComponentProps<"input"> & { lang?: string; wrapperClassName?: string; compact?: boolean }
+>(({ lang, className, wrapperClassName, compact, ...props }, ref) => {
+  const h = useLangHints();
+  const font = lang && lang === h.conlang && h.fontFamily ? { fontFamily: h.fontFamily } : undefined;
   if (!lang) return <Input ref={ref} className={className} {...props} />;
   return (
     <div className={cn("relative w-full min-w-0", wrapperClassName)}>
-      <Input ref={ref} className={cn("pr-[5.5rem]", className)} {...props} />
+      <Input ref={ref} className={cn(compact ? "pr-12" : "pr-[5.5rem]", className)} {...props} style={{ ...font, ...props.style }} />
       <span
         aria-hidden="true"
         title={`Write this in ${lang}`}
-        className="pointer-events-none absolute right-2.5 top-1/2 max-w-[5rem] -translate-y-1/2 truncate text-[10px] font-medium uppercase tracking-wide text-muted-foreground/60"
+        className={cn("pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 truncate text-[10px] font-medium uppercase tracking-wide text-muted-foreground/60", compact ? "max-w-[2.25rem]" : "max-w-[5rem]")}
       >
         {lang}
       </span>

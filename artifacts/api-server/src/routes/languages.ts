@@ -1,15 +1,13 @@
 import { Router, type IRouter } from "express";
 import { and, count, eq, isNull, ne, or } from "drizzle-orm";
 import { cleanScript } from "./script";
-import { db, languagesTable, languageReferencesTable, languageSourcesTable, scriptCharactersTable, questionsTable, cardProgressTable } from "@workspace/db";
+import { db, languagesTable, languageSourcesTable, scriptCharactersTable, questionsTable, cardProgressTable } from "@workspace/db";
 import {
   CopyLanguageParams,
   CreateLanguageBody,
   DeleteLanguageParams,
   GetLanguageParams,
   GetLanguageReferenceParams,
-  SetLanguageReferenceBody,
-  SetLanguageReferenceParams,
   UpdateLanguageBody,
   UpdateLanguageParams,
 } from "@workspace/api-zod";
@@ -23,6 +21,11 @@ const router: IRouter = Router();
 
 function cleanNative(v: string | undefined): string {
   return (v ?? "").trim().slice(0, 40) || "English";
+}
+
+function cleanFont(v: string | null | undefined): string | null {
+  if (typeof v !== "string") return null;
+  return /^\/objects\/uploads\/[0-9a-f-]{36}$/i.test(v.trim()) ? v.trim() : null;
 }
 
 async function withCount(
@@ -79,6 +82,7 @@ router.post("/languages", async (req, res): Promise<void> => {
       specialChars: cleanSpecialChars(parsed.data.specialChars),
       aiEnabled: parsed.data.aiEnabled ?? false,
       nativeLanguage: cleanNative(parsed.data.nativeLanguage),
+      fontPath: cleanFont(parsed.data.fontPath),
     })
     .returning();
   res.status(201).json({ ...lang, questionCount: 0 });
@@ -108,10 +112,6 @@ router.get("/languages/:id/export", async (req, res): Promise<void> => {
         browsableQuestionsCondition(req.user?.id),
       ),
     );
-  const [ref] = await db
-    .select({ content: languageReferencesTable.content })
-    .from(languageReferencesTable)
-    .where(eq(languageReferencesTable.languageId, id));
   const script = await db
     .select({ glyph: scriptCharactersTable.glyph, reading: scriptCharactersTable.reading, note: scriptCharactersTable.note, meaning: scriptCharactersTable.meaning, imagePath: scriptCharactersTable.imagePath })
     .from(scriptCharactersTable)
@@ -122,7 +122,7 @@ router.get("/languages/:id/export", async (req, res): Promise<void> => {
     .from(languageSourcesTable)
     .where(eq(languageSourcesTable.languageId, id))
     .orderBy(languageSourcesTable.id);
-  res.json({ language: lang, questions, reference: ref?.content ?? "", script, sources });
+  res.json({ language: lang, questions, script, sources });
 });
 
 router.post("/languages/import", async (req, res): Promise<void> => {
@@ -150,10 +150,11 @@ router.post("/languages/import", async (req, res): Promise<void> => {
       })
       .returning();
     created = newLang;
+    // Older backups kept one reference text; it becomes a "Notes" reference.
     if (typeof reference === "string" && reference.trim()) {
       await tx
-        .insert(languageReferencesTable)
-        .values({ languageId: newLang.id, content: reference.slice(0, 150000) });
+        .insert(languageSourcesTable)
+        .values({ languageId: newLang.id, kind: "text", title: "Notes", content: reference.slice(0, 150000) });
     }
 
     if (Array.isArray(sources)) {
@@ -253,17 +254,11 @@ router.post("/languages/:id/copy", async (req, res): Promise<void> => {
         description: source.description,
         specialChars: source.specialChars,
         nativeLanguage: source.nativeLanguage,
+        fontPath: source.fontPath,
       })
       .returning();
     copied = newLang;
 
-    const [sourceRef] = await tx
-      .select()
-      .from(languageReferencesTable)
-      .where(eq(languageReferencesTable.languageId, source.id));
-    if (sourceRef?.content) {
-      await tx.insert(languageReferencesTable).values({ languageId: newLang.id, content: sourceRef.content });
-    }
     const sourceExtras = await tx.select().from(languageSourcesTable).where(eq(languageSourcesTable.languageId, source.id));
     if (sourceExtras.length) {
       await tx.insert(languageSourcesTable).values(
@@ -354,6 +349,7 @@ router.patch("/languages/:id", async (req, res): Promise<void> => {
   }
   if (parsed.data.isPublic !== undefined) updateData.isPublic = parsed.data.isPublic;
   if (parsed.data.nativeLanguage !== undefined) updateData.nativeLanguage = cleanNative(parsed.data.nativeLanguage);
+  if (parsed.data.fontPath !== undefined) updateData.fontPath = cleanFont(parsed.data.fontPath);
   if (parsed.data.aiEnabled !== undefined) updateData.aiEnabled = parsed.data.aiEnabled;
   if (parsed.data.specialChars !== undefined) {
     updateData.specialChars = cleanSpecialChars(parsed.data.specialChars);
@@ -420,45 +416,17 @@ router.get("/languages/:id/reference", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Language not found" });
     return;
   }
-  const [ref] = await db
-    .select()
-    .from(languageReferencesTable)
-    .where(eq(languageReferencesTable.languageId, lang.id));
+  const sources = await db
+    .select({ content: languageSourcesTable.content })
+    .from(languageSourcesTable)
+    .where(eq(languageSourcesTable.languageId, lang.id))
+    .orderBy(languageSourcesTable.id);
   res.setHeader("Cache-Control", "no-store, private");
   res.json({
-    content: ref?.content ?? "",
+    content: sources.map((x) => x.content).join("\n\n"),
     canEdit: !!req.user && lang.ownerId === req.user.id,
-    updatedAt: ref?.updatedAt ?? null,
+    updatedAt: null,
   });
 });
 
-router.put("/languages/:id/reference", async (req, res): Promise<void> => {
-  if (!req.isAuthenticated()) {
-    res.status(401).json({ error: "Sign in to edit a language." });
-    return;
-  }
-  const params = SetLanguageReferenceParams.safeParse(req.params);
-  const body = SetLanguageReferenceBody.safeParse(req.body);
-  if (!params.success || !body.success) {
-    res.status(400).json({ error: "Invalid request (reference text is limited to 150,000 characters)." });
-    return;
-  }
-  const [lang] = await db
-    .select()
-    .from(languagesTable)
-    .where(and(eq(languagesTable.id, params.data.id), eq(languagesTable.ownerId, req.user.id)));
-  if (!lang) {
-    res.status(404).json({ error: "Language not found" });
-    return;
-  }
-  const [saved] = await db
-    .insert(languageReferencesTable)
-    .values({ languageId: lang.id, content: body.data.content })
-    .onConflictDoUpdate({
-      target: languageReferencesTable.languageId,
-      set: { content: body.data.content, updatedAt: new Date() },
-    })
-    .returning();
-  res.json({ content: saved.content, canEdit: true, updatedAt: saved.updatedAt });
-});
 export default router;

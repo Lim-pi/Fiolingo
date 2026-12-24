@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileText, FileUp, Globe, Link2, Loader2, Plus, ShieldAlert, Trash2 } from "lucide-react";
+import { BookOpen, FileText, FileUp, Globe, Link2, Loader2, Pencil, Plus, ShieldAlert, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -139,7 +139,7 @@ function AddDialog({ languageId, mode, isPublic, onClose }: { languageId: number
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>
-            {mode === "link" ? "Add a web page" : mode === "file" ? "Add a file" : "Add a reference"}
+            {mode === "link" ? "Add a web page" : mode === "file" ? "Add a file" : "Write or paste text"}
           </DialogTitle>
           <DialogDescription>
             {step === "choose" ? (mode === "link" ? "We'll fetch the page's text so you can check it before it is saved." : "PDF, .txt or .md.") : "Check the text, then save."}
@@ -217,11 +217,58 @@ function AddDialog({ languageId, mode, isPublic, onClose }: { languageId: number
   );
 }
 
+function EditDialog({ languageId, s, onClose }: { languageId: number; s: Source; onClose: () => void }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const [title, setTitle] = useState(s.title);
+  const [text, setText] = useState<string | null>(null);
+  useEffect(() => {
+    api<{ content: string }>(`/languages/${languageId}/sources/${s.id}`).then((r) => setText(r.content), () => setText(""));
+  }, [languageId, s.id]);
+  const save = useMutation({
+    mutationFn: () => api(`/languages/${languageId}/sources/${s.id}`, { method: "PATCH", body: { title, content: text } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: sourcesKey(languageId) });
+      toast({ title: "Saved" });
+      onClose();
+    },
+    onError: (e) => toast({ title: e instanceof Error ? e.message : "Could not save", variant: "destructive" }),
+  });
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Edit reference</DialogTitle>
+          <DialogDescription>Change the title or fix the text.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-title">Title</Label>
+            <Input id="edit-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-text">Text</Label>
+            <Textarea id="edit-text" value={text ?? "Loading…"} disabled={text === null} onChange={(e) => setText(e.target.value)} rows={14} className="font-mono text-sm" />
+            <p className={(text?.length ?? 0) > MAX ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>{(text?.length ?? 0).toLocaleString()} / {MAX.toLocaleString()}</p>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button onClick={() => save.mutate()} disabled={save.isPending || text === null || !title.trim() || !text.trim() || text.length > MAX}>
+            {save.isPending ? "Saving…" : "Save"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function SourceRow({ languageId, s, canEdit }: { languageId: number; s: Source; canEdit: boolean }) {
   const qc = useQueryClient();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [content, setContent] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
   const Icon = ICON[s.kind];
   const del = useMutation({
     mutationFn: () => api(`/languages/${languageId}/sources/${s.id}`, { method: "DELETE" }),
@@ -255,11 +302,17 @@ function SourceRow({ languageId, s, canEdit }: { languageId: number; s: Source; 
           </a>
         )}
         {canEdit && (
+          <button type="button" aria-label={`Edit ${s.title}`} title="Edit" className="cursor-pointer text-muted-foreground hover:text-foreground" onClick={() => { setEditing(true); setContent(null); setOpen(false); }}>
+            <Pencil className="h-4 w-4" />
+          </button>
+        )}
+        {canEdit && (
           <button type="button" aria-label={`Remove ${s.title}`} className="cursor-pointer text-muted-foreground hover:text-destructive" onClick={() => window.confirm(`Remove “${s.title}”?`) && del.mutate()}>
             <Trash2 className="h-4 w-4" />
           </button>
         )}
       </div>
+      {editing && <EditDialog languageId={languageId} s={s} onClose={() => setEditing(false)} />}
       {open && (
         <pre className="mx-3 mb-3 max-h-80 overflow-auto whitespace-pre-wrap rounded-md bg-muted/50 p-3 font-sans text-sm">{content ?? "Loading…"}</pre>
       )}
@@ -268,30 +321,35 @@ function SourceRow({ languageId, s, canEdit }: { languageId: number; s: Source; 
 }
 
 /** Extra references (text, PDF, web pages) shown inside the language's reference card. */
-export function LanguageSources({ languageId, isOwner, isPublic }: { languageId: number; isOwner: boolean; isPublic: boolean }) {
+export function LanguageSources({ languageId, isOwner, isPublic, extra }: { languageId: number; isOwner: boolean; isPublic: boolean; extra?: React.ReactNode }) {
   const { data } = useSources(languageId);
   const [adding, setAdding] = useState<Kind | "file" | null>(null);
   const sources = data?.sources ?? [];
-  if (!isOwner && sources.length === 0) return null;
   return (
-    <div className="space-y-2 border-t pt-3">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">More references{sources.length ? ` (${sources.length})` : ""}</h3>
-        {isOwner && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="outline"><Plus className="mr-2 h-4 w-4" />Add</Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => setAdding("text")}><FileText className="mr-2 h-4 w-4" />Paste text</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setAdding("file")}><FileUp className="mr-2 h-4 w-4" />PDF or text file</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setAdding("link")}><Globe className="mr-2 h-4 w-4" />Web page</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-base font-semibold">
+          <BookOpen className="h-4 w-4 text-primary" /> References
+          <span className="text-xs font-normal text-muted-foreground">grammar, dictionary, papers and notes</span>
+        </h2>
+        <div className="flex gap-2">
+          {extra}
+          {isOwner && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline"><Plus className="mr-2 h-4 w-4" />Add</Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => setAdding("text")}><FileText className="mr-2 h-4 w-4" />Write or paste text</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setAdding("file")}><FileUp className="mr-2 h-4 w-4" />PDF or text file</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setAdding("link")}><Globe className="mr-2 h-4 w-4" />Web page</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
       </div>
       {sources.length === 0 ? (
-        <p className="text-xs text-muted-foreground">Add a PDF, a saved web page or more notes. AI help reads all of them.</p>
+        <p className="text-sm text-muted-foreground">Add your grammar, dictionary or notes: type or paste them, or upload a PDF or save a web page. Visitors can read them, and AI help (if you turn it on) uses all of them.</p>
       ) : (
         <ul className="space-y-2">
           {sources.map((s) => <SourceRow key={s.id} languageId={languageId} s={s} canEdit={isOwner} />)}

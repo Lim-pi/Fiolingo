@@ -174,6 +174,7 @@ export const ListLanguagesResponseItem = zod.object({
   "isPublic": zod.boolean().optional().describe('Public languages can be viewed and copied by anyone. Private ones are visible only to the owner.'),
   "specialChars": zod.string().nullish().describe('Space-separated letters offered as buttons under answer inputs.'),
   "nativeLanguage": zod.string().optional().describe('Language that meanings and translations are written in, e.g. English.'),
+  "fontPath": zod.string().nullish().describe('Storage path of an uploaded font used to show and type this language\'s own script.'),
   "aiEnabled": zod.boolean().optional().describe('Owner allows sending this language\'s reference and questions to the AI provider.'),
   "questionCount": zod.number().optional().describe('Number of questions in this language'),
   "createdAt": zod.coerce.date()
@@ -196,6 +197,7 @@ export const CreateLanguageBody = zod.object({
   "isPublic": zod.boolean().optional(),
   "specialChars": zod.string().optional(),
   "nativeLanguage": zod.string().max(createLanguageBodyNativeLanguageMax).optional(),
+  "fontPath": zod.string().nullish(),
   "aiEnabled": zod.boolean().optional()
 })
 
@@ -217,6 +219,7 @@ export const ImportLanguageBody = zod.object({
   "isPublic": zod.boolean().optional(),
   "specialChars": zod.string().optional(),
   "nativeLanguage": zod.string().max(importLanguageBodyLanguageNativeLanguageMax).optional(),
+  "fontPath": zod.string().nullish(),
   "aiEnabled": zod.boolean().optional()
 }),
   "questions": zod.array(zod.object({
@@ -245,6 +248,7 @@ export const GetLanguageResponse = zod.object({
   "isPublic": zod.boolean().optional().describe('Public languages can be viewed and copied by anyone. Private ones are visible only to the owner.'),
   "specialChars": zod.string().nullish().describe('Space-separated letters offered as buttons under answer inputs.'),
   "nativeLanguage": zod.string().optional().describe('Language that meanings and translations are written in, e.g. English.'),
+  "fontPath": zod.string().nullish().describe('Storage path of an uploaded font used to show and type this language\'s own script.'),
   "aiEnabled": zod.boolean().optional().describe('Owner allows sending this language\'s reference and questions to the AI provider.'),
   "questionCount": zod.number().optional().describe('Number of questions in this language'),
   "createdAt": zod.coerce.date()
@@ -269,6 +273,7 @@ export const UpdateLanguageBody = zod.object({
   "isPublic": zod.boolean().optional(),
   "specialChars": zod.string().optional(),
   "nativeLanguage": zod.string().max(updateLanguageBodyNativeLanguageMax).optional(),
+  "fontPath": zod.string().nullish(),
   "aiEnabled": zod.boolean().optional()
 })
 
@@ -280,6 +285,7 @@ export const UpdateLanguageResponse = zod.object({
   "isPublic": zod.boolean().optional().describe('Public languages can be viewed and copied by anyone. Private ones are visible only to the owner.'),
   "specialChars": zod.string().nullish().describe('Space-separated letters offered as buttons under answer inputs.'),
   "nativeLanguage": zod.string().optional().describe('Language that meanings and translations are written in, e.g. English.'),
+  "fontPath": zod.string().nullish().describe('Storage path of an uploaded font used to show and type this language\'s own script.'),
   "aiEnabled": zod.boolean().optional().describe('Owner allows sending this language\'s reference and questions to the AI provider.'),
   "questionCount": zod.number().optional().describe('Number of questions in this language'),
   "createdAt": zod.coerce.date()
@@ -713,35 +719,13 @@ export const SetDailyGoalResponse = zod.object({
 
 
 /**
- * @summary Grammar and dictionary notes for a language
+ * @summary All reference text of a language, joined (for hints)
  */
 export const GetLanguageReferenceParams = zod.object({
   "id": zod.coerce.number()
 })
 
 export const GetLanguageReferenceResponse = zod.object({
-  "content": zod.string(),
-  "canEdit": zod.boolean(),
-  "updatedAt": zod.coerce.date().nullish()
-})
-
-
-/**
- * @summary Replace the reference text of one of your languages
- */
-export const SetLanguageReferenceParams = zod.object({
-  "id": zod.coerce.number()
-})
-
-export const setLanguageReferenceBodyContentMax = 150000;
-
-
-
-export const SetLanguageReferenceBody = zod.object({
-  "content": zod.string().max(setLanguageReferenceBodyContentMax)
-})
-
-export const SetLanguageReferenceResponse = zod.object({
   "content": zod.string(),
   "canEdit": zod.boolean(),
   "updatedAt": zod.coerce.date().nullish()
@@ -876,6 +860,7 @@ export const GetUserProfileResponse = zod.object({
   "isPublic": zod.boolean().optional().describe('Public languages can be viewed and copied by anyone. Private ones are visible only to the owner.'),
   "specialChars": zod.string().nullish().describe('Space-separated letters offered as buttons under answer inputs.'),
   "nativeLanguage": zod.string().optional().describe('Language that meanings and translations are written in, e.g. English.'),
+  "fontPath": zod.string().nullish().describe('Storage path of an uploaded font used to show and type this language\'s own script.'),
   "aiEnabled": zod.boolean().optional().describe('Owner allows sending this language\'s reference and questions to the AI provider.'),
   "questionCount": zod.number().optional().describe('Number of questions in this language'),
   "createdAt": zod.coerce.date()

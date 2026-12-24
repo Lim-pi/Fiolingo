@@ -165,6 +165,30 @@ router.post("/languages/:id/sources", async (req, res): Promise<void> => {
   res.status(201).json({ id: row!.id });
 });
 
+router.patch("/languages/:id/sources/:sid", async (req, res): Promise<void> => {
+  const lang = await ownedLanguage(req, res);
+  if (!lang) return;
+  const patch: { title?: string; content?: string } = {};
+  if (typeof req.body?.title === "string" && req.body.title.trim()) patch.title = req.body.title.trim().slice(0, 120);
+  if (typeof req.body?.content === "string" && req.body.content.trim() && req.body.content.length <= MAX_CONTENT) {
+    patch.content = req.body.content.normalize("NFC");
+  }
+  if (!Object.keys(patch).length) {
+    res.status(400).json({ error: "Nothing to change." });
+    return;
+  }
+  const updated = await db
+    .update(languageSourcesTable)
+    .set(patch)
+    .where(and(eq(languageSourcesTable.id, Number(req.params.sid)), eq(languageSourcesTable.languageId, lang.id)))
+    .returning({ id: languageSourcesTable.id });
+  if (!updated.length) {
+    res.status(404).json({ error: "Reference not found" });
+    return;
+  }
+  res.sendStatus(204);
+});
+
 router.delete("/languages/:id/sources/:sid", async (req, res): Promise<void> => {
   const lang = await ownedLanguage(req, res);
   if (!lang) return;

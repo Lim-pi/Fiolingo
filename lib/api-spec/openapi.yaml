@@ -857,7 +857,7 @@ paths:
     get:
       operationId: getLanguageReference
       tags: [languages]
-      summary: Grammar and dictionary notes for a language
+      summary: All reference text of a language, joined (for hints)
       parameters:
         - name: id
           in: path
@@ -871,33 +871,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LanguageReference"
-        "404":
-          description: Not found
-    put:
-      operationId: setLanguageReference
-      tags: [languages]
-      summary: Replace the reference text of one of your languages
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/LanguageReferenceInput"
-      responses:
-        "200":
-          description: Saved
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/LanguageReference"
-        "401":
-          description: Sign-in required
         "404":
           description: Not found
 
@@ -1171,6 +1144,9 @@ components:
         nativeLanguage:
           type: string
           description: Language that meanings and translations are written in, e.g. English.
+        fontPath:
+          type: ["string", "null"]
+          description: Storage path of an uploaded font used to show and type this language's own script.
         aiEnabled:
           type: boolean
           description: Owner allows sending this language's reference and questions to the AI provider.
@@ -1276,6 +1252,8 @@ components:
         nativeLanguage:
           type: string
           maxLength: 40
+        fontPath:
+          type: ["string", "null"]
         aiEnabled:
           type: boolean
 
@@ -1305,6 +1283,8 @@ components:
         nativeLanguage:
           type: string
           maxLength: 40
+        fontPath:
+          type: ["string", "null"]
         aiEnabled:
           type: boolean
 

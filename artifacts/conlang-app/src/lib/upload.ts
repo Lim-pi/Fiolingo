@@ -28,4 +28,4 @@ export async function uploadToStorage(file: File, contentType: string): Promise<
   return ((await finalized.json()) as { imagePath: string }).imagePath;
 }
 
-export const IMAGE_TYPES = new Set(["image/avif", "image/gif", "image/jpeg", "image/png", "image/webp"]);
+export const IMAGE_TYPES = new Set(["image/avif", "image/gif", "image/jpeg", "image/png", "image/svg+xml", "image/webp"]);

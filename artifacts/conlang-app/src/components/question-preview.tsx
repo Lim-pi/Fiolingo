@@ -10,7 +10,9 @@ export function QuestionPreview({
   prompt,
   content,
   specialChars,
+  fontPath,
 }: {
+  fontPath?: string | null;
   type: string;
   prompt: string;
   content: Record<string, unknown>;
@@ -36,6 +38,7 @@ export function QuestionPreview({
         question={{ id: 0, type, prompt, content, tags: [], createdAt: "" }}
         flipped={false}
         specialChars={specialChars}
+        fontPath={fontPath}
         feedback={feedback}
         onAnswer={(ok, m) => {
           setFeedback(ok ? "correct" : "incorrect");

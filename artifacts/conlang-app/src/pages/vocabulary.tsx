@@ -4,6 +4,7 @@ import { useAuth } from "@workspace/auth-web";
 import { useToast } from "@/hooks/use-toast";
 import { Link, useParams } from "wouter";
 import { ArrowLeft, Search } from "lucide-react";
+import { useConlangFont } from "@/lib/conlang-font";
 import { getGetLanguageQueryKey, getListQuestionsQueryKey, useGetLanguage, useListQuestions, useUpdateQuestion } from "@workspace/api-client-react";
 import type { Question } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
@@ -95,6 +96,7 @@ export default function VocabularyPage() {
   const { data: language, isLoading } = useGetLanguage(languageId, {
     query: { enabled: !isNaN(languageId), queryKey: getGetLanguageQueryKey(languageId) },
   });
+  const conlangFont = useConlangFont(language?.fontPath, language?.id);
   const listParams = { languageId };
   const { data: questions } = useListQuestions(listParams, {
     query: { enabled: !isNaN(languageId), queryKey: getListQuestionsQueryKey(listParams) },
@@ -161,10 +163,10 @@ export default function VocabularyPage() {
             {showUnit && <p className="bg-muted/50 px-4 py-1.5 text-xs font-semibold text-muted-foreground">{r.q.unit}</p>}
             <div className="flex items-center gap-3 px-4 py-3 text-sm">
               <div className="min-w-0 flex-1 sm:grid sm:grid-cols-2 sm:gap-4">
-                <p className="font-medium">{r.conlang}</p>
+                <p className="font-medium" style={{ fontFamily: conlangFont }}>{r.conlang}</p>
                 <p className="text-muted-foreground">{r.native || "\u2014"}</p>
               </div>
-              {audio && <AudioClip src={audio} label={`Play ${r.conlang}`} className="shrink-0" />}
+              <div className="flex w-[4.5rem] shrink-0 justify-end">{audio && <AudioClip compact src={audio} label={`Play ${r.conlang}`} />}</div>
             </div>
           </div>
         );

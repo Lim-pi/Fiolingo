@@ -56,6 +56,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useState, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { uploadToStorage } from "@/lib/upload";
+import { fontTypeFor } from "@/lib/conlang-font";
 import { useToast } from "@/hooks/use-toast";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -75,7 +77,8 @@ export default function LanguagesPage() {
   const [isImporting, setIsImporting] = useState(false);
   const importInputRef = useRef<HTMLInputElement>(null);
 
-  const [formData, setFormData] = useState({ name: "", description: "", isPublic: false, specialChars: "", aiEnabled: false, nativeLanguage: "English" });
+  const [fontBusy, setFontBusy] = useState(false);
+  const [formData, setFormData] = useState({ name: "", description: "", isPublic: false, specialChars: "", aiEnabled: false, nativeLanguage: "English", fontPath: "" });
 
   const { data: languages, isLoading } = useListLanguages({
     query: {
@@ -103,12 +106,12 @@ export default function LanguagesPage() {
       login(`${window.location.pathname}${window.location.search}`);
       return;
     }
-    setFormData({ name: "", description: "", isPublic: false, specialChars: "", aiEnabled: false, nativeLanguage: "English" });
+    setFormData({ name: "", description: "", isPublic: false, specialChars: "", aiEnabled: false, nativeLanguage: "English", fontPath: "" });
     setIsCreateOpen(true);
   };
 
   const handleOpenEdit = (lang: Language) => {
-    setFormData({ name: lang.name, description: lang.description || "", isPublic: !!lang.isPublic, specialChars: lang.specialChars ?? "", aiEnabled: !!lang.aiEnabled, nativeLanguage: lang.nativeLanguage || "English" });
+    setFormData({ name: lang.name, description: lang.description || "", isPublic: !!lang.isPublic, specialChars: lang.specialChars ?? "", aiEnabled: !!lang.aiEnabled, nativeLanguage: lang.nativeLanguage || "English", fontPath: lang.fontPath ?? "" });
     setEditingLanguage(lang);
   };
 
@@ -121,7 +124,7 @@ export default function LanguagesPage() {
 
     if (editingLanguage) {
       updateLanguage.mutate(
-        { id: editingLanguage.id, data: { name: formData.name.trim(), description: formData.description.trim(), isPublic: formData.isPublic, specialChars: formData.specialChars, aiEnabled: formData.aiEnabled, nativeLanguage: formData.nativeLanguage.trim() || "English" } },
+        { id: editingLanguage.id, data: { name: formData.name.trim(), description: formData.description.trim(), isPublic: formData.isPublic, specialChars: formData.specialChars, aiEnabled: formData.aiEnabled, nativeLanguage: formData.nativeLanguage.trim() || "English", fontPath: formData.fontPath || null } },
         {
           onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: getListLanguagesQueryKey() });
@@ -133,7 +136,7 @@ export default function LanguagesPage() {
       );
     } else {
       createLanguage.mutate(
-        { data: { name: formData.name.trim(), description: formData.description.trim(), isPublic: formData.isPublic, specialChars: formData.specialChars, aiEnabled: formData.aiEnabled, nativeLanguage: formData.nativeLanguage.trim() || "English" } },
+        { data: { name: formData.name.trim(), description: formData.description.trim(), isPublic: formData.isPublic, specialChars: formData.specialChars, aiEnabled: formData.aiEnabled, nativeLanguage: formData.nativeLanguage.trim() || "English", fontPath: formData.fontPath || null } },
         {
           onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: getListLanguagesQueryKey() });
@@ -498,6 +501,44 @@ export default function LanguagesPage() {
                   placeholder="English"
                 />
                 <p className="text-xs text-muted-foreground">The language you translate to and from. Used for hints in the question form and the vocabulary list.</p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="fontFile">Font for your writing system (optional)</Label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    id="fontFile"
+                    type="file"
+                    accept=".ttf,.otf,.woff,.woff2"
+                    disabled={fontBusy}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (!file) return;
+                      const type = fontTypeFor(file.name);
+                      if (!type || file.size > 4 * 1024 * 1024) {
+                        toast({ title: "Choose a TTF, OTF, WOFF or WOFF2 font under 4 MiB", variant: "destructive" });
+                        return;
+                      }
+                      setFontBusy(true);
+                      try {
+                        const path = await uploadToStorage(file, type);
+                        setFormData((f) => ({ ...f, fontPath: path }));
+                      } catch (err) {
+                        toast({ title: err instanceof Error ? err.message : "Upload failed", variant: "destructive" });
+                      } finally {
+                        setFontBusy(false);
+                      }
+                    }}
+                  />
+                  {formData.fontPath && (
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setFormData({ ...formData, fontPath: "" })}>
+                      Remove font
+                    </Button>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {formData.fontPath ? "Font added. Save to apply it." : "Upload a conscript font and your language's text is shown and typed in it across the app."} Only upload fonts you have the right to share if the language is public.
+                </p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="specialChars">

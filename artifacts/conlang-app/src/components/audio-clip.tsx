@@ -10,6 +10,8 @@ type AudioClipProps = {
   className?: string;
   /** Try to start playing as soon as the clip is ready (browsers may block it). */
   autoPlay?: boolean;
+  /** Small play button for lists: just play and speed. */
+  compact?: boolean;
 };
 
 const SPEEDS = [1, 0.75, 0.5];
@@ -29,7 +31,7 @@ function loadVolume(): number {
  * Round play button with a progress ring, slow-down speeds and a volume slider.
  * Slower playback keeps the pitch, which helps when learning pronunciation.
  */
-export function AudioClip({ src, label = "Question audio", className, autoPlay = false }: AudioClipProps) {
+export function AudioClip({ src, label = "Question audio", className, autoPlay = false, compact = false }: AudioClipProps) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [ended, setEnded] = useState(false);
@@ -89,7 +91,7 @@ export function AudioClip({ src, label = "Question audio", className, autoPlay =
   const speed = SPEEDS[speedIndex]!;
 
   return (
-    <div className={cn("inline-flex items-center gap-3", className)}>
+    <div className={cn("inline-flex items-center", compact ? "gap-1.5" : "gap-3", className)}>
       <audio
         ref={audioRef}
         src={src}
@@ -108,7 +110,7 @@ export function AudioClip({ src, label = "Question audio", className, autoPlay =
         type="button"
         onClick={toggle}
         aria-label={playing ? `Pause ${label}` : ended ? `Replay ${label}` : `Play ${label}`}
-        className="group relative cursor-pointer h-14 w-14 shrink-0 rounded-full bg-primary text-primary-foreground shadow-md transition hover:scale-105 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-95"
+        className={cn("group relative cursor-pointer shrink-0 rounded-full bg-primary text-primary-foreground transition hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-95", compact ? "h-8 w-8 shadow-sm" : "h-14 w-14 shadow-md hover:shadow-lg")}
       >
         <svg viewBox="0 0 60 60" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden="true">
           <circle cx="30" cy="30" r={R} fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
@@ -127,11 +129,11 @@ export function AudioClip({ src, label = "Question audio", className, autoPlay =
         </svg>
         <span className="relative flex h-full w-full items-center justify-center">
           {playing ? (
-            <Pause className="h-5 w-5 fill-current" />
+            <Pause className={compact ? "h-3.5 w-3.5 fill-current" : "h-5 w-5 fill-current"} />
           ) : ended ? (
-            <RotateCcw className="h-5 w-5" />
+            <RotateCcw className={compact ? "h-3.5 w-3.5" : "h-5 w-5"} />
           ) : (
-            <Play className="ml-0.5 h-5 w-5 fill-current" />
+            <Play className={cn("ml-0.5 fill-current", compact ? "h-3.5 w-3.5" : "h-5 w-5")} />
           )}
         </span>
       </button>
@@ -142,11 +144,11 @@ export function AudioClip({ src, label = "Question audio", className, autoPlay =
             type="button"
             onClick={() => setSpeedIndex((i) => (i + 1) % SPEEDS.length)}
             aria-label={`Playback speed ${speed}×. Click to change.`}
-            className="cursor-pointer min-w-[3.25rem] rounded-full border border-border bg-background px-2.5 py-1 text-xs font-medium text-muted-foreground transition hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={cn("cursor-pointer rounded-full border border-border bg-background font-medium text-muted-foreground transition hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", compact ? "px-1.5 py-0.5 text-[10px]" : "min-w-[3.25rem] px-2.5 py-1 text-xs")}
           >
             {speed}×
           </button>
-          <Popover>
+          {!compact && <Popover>
             <PopoverTrigger asChild>
               <button
                 type="button"
@@ -176,7 +178,7 @@ export function AudioClip({ src, label = "Question audio", className, autoPlay =
                 />
               </div>
             </PopoverContent>
-          </Popover>
+          </Popover>}
         </div>
         {failed && <span className="text-xs text-destructive">Audio could not be played.</span>}
       </div>

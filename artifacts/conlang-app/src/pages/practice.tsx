@@ -1,3 +1,4 @@
+import { useConlangFont } from "@/lib/conlang-font";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
@@ -506,6 +507,7 @@ export default function Practice() {
             question={currentCard.question}
             flipped={currentCard.flipped ?? false}
             specialChars={specialCharsByLanguage.get(currentCard.question.languageId ?? -1) ?? ""}
+            fontPath={(allLanguages ?? []).find((l) => l.id === currentCard.question.languageId)?.fontPath}
             feedback={feedback}
             onAnswer={handleAnswer}
           />
@@ -1157,13 +1159,16 @@ function AnnotateInput({
 // QuestionDisplay
 // ---------------------------------------------------------------------------
 
-export function QuestionDisplay({ question, flipped, specialChars, feedback, onAnswer }: {
+export function QuestionDisplay({ question, flipped, specialChars, fontPath, feedback, onAnswer }: {
   question: CardItem["question"];
   flipped: boolean;
   specialChars?: string;
+  /** Uploaded font of the language, for showing and typing its own script. */
+  fontPath?: string | null;
   feedback: "correct" | "incorrect" | null;
   onAnswer: (correct: boolean, meta?: AnswerMeta) => void;
 }) {
+  const conlangFont = useConlangFont(fontPath, question.languageId ?? fontPath ?? undefined);
   const [inputValue, setInputValue] = useState("");
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
 
@@ -1230,6 +1235,8 @@ export function QuestionDisplay({ question, flipped, specialChars, feedback, onA
     effectiveSource = content.answer as string;
   }
 
+  const stimulusIsConlang = (content.sourceLang === "conlang") !== flipped;
+
   const handleTextSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (feedback || !inputValue.trim()) return;
@@ -1281,6 +1288,7 @@ export function QuestionDisplay({ question, flipped, specialChars, feedback, onA
           sentence={(content.sentence as string) ?? ""}
           answer={(content.answer as string) ?? ""}
           translation={(content.translation as string | undefined)}
+          font={conlangFont}
           clozeOptions={shuffledCloze.options.length > 0 ? shuffledCloze.options : (content.clozeOptions as string[] | undefined)}
           clozeCorrectIndex={shuffledCloze.options.length > 0 ? shuffledCloze.correctIndex : ((content.clozeCorrectIndex as number | undefined) ?? 0)}
           inputValue={inputValue}
@@ -1305,6 +1313,8 @@ export function QuestionDisplay({ question, flipped, specialChars, feedback, onA
           inputValue={inputValue}
           feedback={feedback}
           specialChars={specialChars}
+          stimulusFont={stimulusIsConlang ? conlangFont : undefined}
+          inputFont={stimulusIsConlang ? undefined : conlangFont}
           onChange={setInputValue}
           onSubmit={handleTextSubmit}
         />
@@ -1406,6 +1416,7 @@ function ClozeInput({
   sentence,
   answer,
   translation,
+  font,
   clozeOptions,
   clozeCorrectIndex,
   inputValue,
@@ -1414,6 +1425,7 @@ function ClozeInput({
   onSubmit,
   onAnswer,
 }: {
+  font?: string;
   sentence: string;
   answer: string;
   translation?: string;
@@ -1438,7 +1450,7 @@ function ClozeInput({
   };
 
   const sentenceDisplay = (
-    <div className="text-2xl sm:text-3xl font-medium leading-relaxed flex flex-wrap items-baseline justify-center gap-x-2 gap-y-1">
+    <div className="text-2xl sm:text-3xl font-medium leading-relaxed flex flex-wrap items-baseline justify-center gap-x-2 gap-y-1" style={{ fontFamily: font }}>
       {parts.map((part, i) => (
         <span key={i} className="flex items-baseline gap-x-2">
           <span>{part}</span>
@@ -1524,8 +1536,10 @@ function ClozeInput({
 // Type answer
 // ---------------------------------------------------------------------------
 
-function TypeAnswerInput({ stimulus, inputValue, feedback, specialChars, onChange, onSubmit }: {
+function TypeAnswerInput({ stimulus, inputValue, feedback, specialChars, stimulusFont, inputFont, onChange, onSubmit }: {
   stimulus?: string;
+  stimulusFont?: string;
+  inputFont?: string;
   specialChars?: string;
   inputValue: string;
   feedback: "correct" | "incorrect" | null;
@@ -1550,13 +1564,14 @@ function TypeAnswerInput({ stimulus, inputValue, feedback, specialChars, onChang
   return (
     <form onSubmit={onSubmit} className="space-y-6 mt-8 max-w-lg mx-auto w-full">
       {stimulus && (
-        <p className="text-2xl sm:text-3xl font-serif font-medium text-foreground text-center">{stimulus}</p>
+        <p className="text-2xl sm:text-3xl font-serif font-medium text-foreground text-center" style={{ fontFamily: stimulusFont }}>{stimulus}</p>
       )}
       <input
         ref={inputRef}
         autoFocus
         placeholder="Type your answer…"
         value={inputValue}
+        style={{ fontFamily: inputFont }}
         onChange={(e) => onChange(e.target.value)}
         disabled={feedback !== null}
         className={cn(

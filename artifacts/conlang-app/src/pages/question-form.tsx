@@ -30,6 +30,8 @@ import { QUESTION_TYPES } from "@/components/new-question-dialog";
 import { uploadToStorage } from "@/lib/upload";
 import { QuestionPreview } from "@/components/question-preview";
 import { AudioRecorder } from "@/components/audio-recorder";
+import { useConlangFont } from "@/lib/conlang-font";
+import { IMAGE_TYPES } from "@/lib/upload";
 import { LangHintsProvider, LangInput, LangSwitch, useLangHints, langName, otherSide, type LangSide } from "@/components/lang-input";
 
 // ---------------------------------------------------------------------------
@@ -595,10 +597,12 @@ function QuestionForm({
   );
 
   const selectedLang = languages?.find(l => l.id === state.languageId);
+  const conlangFont = useConlangFont(selectedLang?.fontPath, selectedLang?.id);
   const hints = {
     conlang: selectedLang?.name || "Your language",
     native: selectedLang?.nativeLanguage || "English",
     source: (state.type === "paradigm" ? "conlang" : state.sourceLang) as LangSide,
+    fontFamily: conlangFont,
   };
 
   const createQuestion = useCreateQuestion();
@@ -635,11 +639,11 @@ function QuestionForm({
     event.target.value = "";
     if (!file) return;
 
-    const allowedTypes = new Set(["image/avif", "image/gif", "image/jpeg", "image/png", "image/webp"]);
+    const allowedTypes = IMAGE_TYPES;
     if (!allowedTypes.has(file.type.toLowerCase()) || file.size <= 0 || file.size > 10 * 1024 * 1024) {
       toast({
         title: "Choose a supported image under 10 MiB",
-        description: "Use AVIF, GIF, JPEG, PNG, or WebP.",
+        description: "Use AVIF, GIF, JPEG, PNG, SVG or WebP.",
         variant: "destructive",
       });
       return;
@@ -845,6 +849,7 @@ function QuestionForm({
                 prompt={previewData.prompt}
                 content={previewData.content}
                 specialChars={selectedLang?.specialChars ?? ""}
+                fontPath={selectedLang?.fontPath}
               />
             </CardContent>
           </Card>
@@ -946,7 +951,8 @@ function QuestionForm({
                     </button>
                   )}
                 </div>
-                <Input
+                <LangInput
+                  lang={hints.native}
                   id="prompt"
                   value={effectivePrompt}
                   onChange={e => handlePromptChange(e.target.value)}
@@ -1014,7 +1020,7 @@ function QuestionForm({
                   <input
                     ref={imageInputRef}
                     type="file"
-                    accept="image/avif,image/gif,image/jpeg,image/png,image/webp"
+                    accept="image/avif,image/gif,image/jpeg,image/png,image/svg+xml,image/webp"
                     className="hidden"
                     onChange={handleImageUpload}
                   />
@@ -1052,7 +1058,8 @@ function QuestionForm({
                   <>
                     <div className="grid gap-2">
                       <Label htmlFor="imageAlt">Image description <span className="text-muted-foreground font-normal">(optional)</span></Label>
-                      <Input
+                      <LangInput
+                        lang={hints.native}
                         id="imageAlt"
                         value={state.imageAlt}
                         onChange={e => set({ imageAlt: e.target.value })}
@@ -1749,7 +1756,7 @@ function ParadigmFields({
     <div className="space-y-6">
       <div className="grid gap-2">
         <Label>Table title <span className="text-muted-foreground font-normal text-xs">(optional)</span></Label>
-        <Input value={title} onChange={e => onTitleChange(e.target.value)} placeholder="e.g. Present tense conjugation" />
+        <LangInput lang={h.native} value={title} onChange={e => onTitleChange(e.target.value)} placeholder="e.g. Present tense conjugation" />
       </div>
       <p className="-mt-3 text-xs text-muted-foreground">The answers in the table are written in {h.conlang}.</p>
 
@@ -1763,7 +1770,7 @@ function ParadigmFields({
           </div>
           <div className="flex gap-2">
             {columns.map((col, i) => (
-              <Input key={i} value={col} onChange={e => updateColumn(i, e.target.value)} placeholder={`Column ${i + 1}`} />
+              <LangInput compact lang={h.native} key={i} value={col} onChange={e => updateColumn(i, e.target.value)} placeholder={`Column ${i + 1}`} />
             ))}
           </div>
         </div>
@@ -1793,9 +1800,9 @@ function ParadigmFields({
         </div>
         {rows.map((row, i) => (
           <div key={i} className="grid items-center gap-2" style={{ gridTemplateColumns: colTemplate }}>
-            <Input value={row.label} onChange={e => updateRowLabel(i, e.target.value)} placeholder="e.g. 1sg" />
+            <LangInput compact lang={h.native} value={row.label} onChange={e => updateRowLabel(i, e.target.value)} placeholder="e.g. 1sg" />
             {Array(numCols).fill(0).map((_, ci) => (
-              <Input key={ci} value={row.answers[ci] ?? ""} onChange={e => updateRowAnswer(i, ci, e.target.value)} placeholder="e.g. rīn" />
+              <LangInput compact lang={h.conlang} key={ci} value={row.answers[ci] ?? ""} onChange={e => updateRowAnswer(i, ci, e.target.value)} placeholder="e.g. rīn" />
             ))}
             <Button type="button" variant="ghost" size="icon" onClick={() => removeRow(i)} disabled={rows.length <= 1} className="h-8 w-8">
               <X className="h-4 w-4" />
@@ -1863,7 +1870,8 @@ function AnnotationFields({
   onCategoriesChange: (categories: AnnotationCategory[]) => void;
   onAssignmentsChange: (assignments: Record<number, string>) => void;
 }) {
-  const conlangName = useLangHints().conlang;
+  const langHints = useLangHints();
+  const conlangName = langHints.conlang;
   const [selectedCategoryId, setSelectedCategoryId] = useState("");
   const activeCategoryId = categories.some(category => category.id === selectedCategoryId)
     ? selectedCategoryId
@@ -1940,7 +1948,8 @@ function AnnotationFields({
               aria-label={`${category.name} color`}
               className="h-10 w-10 shrink-0 cursor-pointer rounded border border-input bg-background p-1"
             />
-            <Input
+            <LangInput
+              lang={langHints.native}
               value={category.name}
               onChange={event => updateCategory(category.id, { name: event.target.value })}
               placeholder="Category name"
@@ -2050,12 +2059,16 @@ function ConnectFields({
       <div className="space-y-3">
         {pairs.map((pair, i) => (
           <div key={i} className="grid grid-cols-[1fr_1fr_2rem] items-center gap-2">
-            <Input
+            <LangInput
+              compact
+              lang={langName(h, leftLang)}
               value={pair.left}
               onChange={e => updatePair(i, "left", e.target.value)}
               placeholder="Word / phrase"
             />
-            <Input
+            <LangInput
+              compact
+              lang={langName(h, otherSide(leftLang))}
               value={pair.right}
               onChange={e => updatePair(i, "right", e.target.value)}
               placeholder="Translation"

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { useConlangFont } from "@/lib/conlang-font";
 import { Link, useParams } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Check, Eye, ImagePlus, Plus, RotateCcw, Trash2, X } from "lucide-react";
@@ -6,6 +7,7 @@ import { getGetLanguageQueryKey, useGetLanguage } from "@workspace/api-client-re
 import { Layout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LangInput } from "@/components/lang-input";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
@@ -24,14 +26,17 @@ interface Char {
 const appBase = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
 const keyOf = (c: Char) => c.glyph || c.imagePath || "";
 
+const FontCtx = createContext<string | undefined>(undefined);
+
 /** A character as text, or as its uploaded picture. */
 function Glyph({ c, size = "lg" }: { c: Char; size?: "sm" | "lg" | "xl" }) {
   const img = { sm: "h-9", lg: "h-16", xl: "h-24" }[size];
   const txt = { sm: "text-3xl", lg: "text-5xl", xl: "text-7xl" }[size];
+  const font = useContext(FontCtx);
   return c.imagePath ? (
     <img src={`${appBase}/api/storage${c.imagePath}`} alt={c.glyph || c.reading} className={cn(img, "mx-auto max-w-full object-contain")} />
   ) : (
-    <span className={cn(txt, "leading-tight")}>{c.glyph}</span>
+    <span className={cn(txt, "leading-tight")} style={{ fontFamily: font }}>{c.glyph}</span>
   );
 }
 interface ScriptResponse {
@@ -236,15 +241,16 @@ function Session({ chars, mode, count, onExit }: { chars: Char[]; mode: Mode; co
 
 const EMPTY: Char = { glyph: "", reading: "", note: null, meaning: null, imagePath: null };
 
-function RowEditor({ rows, onChange }: { rows: Char[]; onChange: (r: Char[]) => void }) {
+function RowEditor({ rows, onChange, conlang, native }: { rows: Char[]; onChange: (r: Char[]) => void; conlang: string; native: string }) {
   const { toast } = useToast();
   const [busy, setBusy] = useState<number | null>(null);
+  const font = useContext(FontCtx);
   const set = (i: number, patch: Partial<Char>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
   const upload = async (i: number, file: File | undefined) => {
     if (!file) return;
     if (!IMAGE_TYPES.has(file.type.toLowerCase()) || file.size > 10 * 1024 * 1024) {
-      toast({ title: "Choose an image under 10 MiB", description: "AVIF, GIF, JPEG, PNG or WebP.", variant: "destructive" });
+      toast({ title: "Choose an image under 10 MiB", description: "AVIF, GIF, JPEG, PNG, SVG or WebP.", variant: "destructive" });
       return;
     }
     setBusy(i);
@@ -267,16 +273,16 @@ function RowEditor({ rows, onChange }: { rows: Char[]; onChange: (r: Char[]) => 
                 <img src={`${appBase}/api/storage${r.imagePath}`} alt="" className="h-12 w-12 rounded border object-contain" />
               </button>
             ) : (
-              <Input value={r.glyph} onChange={(e) => set(i, { glyph: e.target.value })} aria-label="Character" placeholder="ᚠ" className="h-12 px-1 text-center text-2xl" maxLength={20} />
+              <Input value={r.glyph} onChange={(e) => set(i, { glyph: e.target.value })} aria-label="Character" placeholder="ᚠ" className="h-12 px-1 text-center text-2xl" style={{ fontFamily: font }} maxLength={20} />
             )}
             <label className="cursor-pointer text-[10px] text-muted-foreground hover:text-foreground" title="Use a picture instead of text">
               <input type="file" accept="image/*" className="hidden" onChange={(e) => { upload(i, e.target.files?.[0]); e.target.value = ""; }} />
               <span className="inline-flex items-center gap-0.5"><ImagePlus className="h-3 w-3" />{busy === i ? "…" : r.imagePath ? "change" : "picture"}</span>
             </label>
           </div>
-          <Input value={r.reading} onChange={(e) => set(i, { reading: e.target.value })} aria-label="Reading" placeholder="Reading, e.g. th/þ" />
-          <Input value={r.meaning ?? ""} onChange={(e) => set(i, { meaning: e.target.value || null })} aria-label="Meaning" placeholder="Meaning (optional)" className="col-start-2 sm:col-start-auto" />
-          <Input value={r.note ?? ""} onChange={(e) => set(i, { note: e.target.value || null })} aria-label="Note" placeholder="Note (optional)" className="col-start-2 sm:col-start-auto" />
+          <LangInput compact lang={conlang} value={r.reading} onChange={(e) => set(i, { reading: e.target.value })} aria-label="Reading" placeholder="Reading, e.g. th/þ" />
+          <LangInput compact lang={native} value={r.meaning ?? ""} onChange={(e) => set(i, { meaning: e.target.value || null })} aria-label="Meaning" placeholder="Meaning (optional)" className="col-start-2 sm:col-start-auto" />
+          <LangInput compact lang={native} value={r.note ?? ""} onChange={(e) => set(i, { note: e.target.value || null })} aria-label="Note" placeholder="Note (optional)" className="col-start-2 sm:col-start-auto" />
           <Button type="button" variant="ghost" size="icon" className="col-start-3 row-start-1 h-9 w-9 sm:col-start-auto" aria-label="Remove row" onClick={() => onChange(rows.filter((_, j) => j !== i))}>
             <Trash2 className="h-4 w-4" />
           </Button>
@@ -297,6 +303,7 @@ export default function ScriptPage() {
   const { data: language } = useGetLanguage(languageId, {
     query: { enabled: !isNaN(languageId), queryKey: getGetLanguageQueryKey(languageId) },
   });
+  const scriptFont = useConlangFont(language?.fontPath, language?.id);
   const qkey = ["script", languageId];
   const { data, isLoading } = useQuery({ queryKey: qkey, queryFn: () => api<ScriptResponse>(`/languages/${languageId}/script`), enabled: !isNaN(languageId) });
   const [mode, setMode] = useState<Mode>("read");
@@ -344,6 +351,7 @@ export default function ScriptPage() {
 
   return (
     <Layout>
+      <FontCtx.Provider value={scriptFont}>
       <div className="mx-auto max-w-3xl space-y-6">
         <Link href={`/languages/${language.id}`} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> {language.name}
@@ -424,7 +432,7 @@ export default function ScriptPage() {
                     <p className="text-sm text-muted-foreground">
                       Type the character, or upload a picture for scripts your device can&rsquo;t display (a conscript, logograms, whole words). Give several accepted readings with a slash, like <code>th/þ</code>. Add a meaning to unlock the &ldquo;What does it say?&rdquo; practice.
                     </p>
-                    <RowEditor rows={rows} onChange={setRows} />
+                    <RowEditor rows={rows} onChange={setRows} conlang={language.name} native={language.nativeLanguage || "English"} />
                     <details className="text-sm">
                       <summary className="cursor-pointer text-primary hover:underline">Paste a list instead</summary>
                       <div className="mt-2 space-y-2">
@@ -448,6 +456,7 @@ export default function ScriptPage() {
           </>
         )}
       </div>
+      </FontCtx.Provider>
     </Layout>
   );
 }

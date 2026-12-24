@@ -47,7 +47,6 @@ import type {
   LanguageImportInput,
   LanguageInput,
   LanguageReference,
-  LanguageReferenceInput,
   LanguageUpdate,
   ListQuestionsParams,
   LogoutBrowserSessionParams,
@@ -2757,7 +2756,7 @@ export const getGetLanguageReferenceUrl = (id: number,) => {
 }
 
 /**
- * @summary Grammar and dictionary notes for a language
+ * @summary All reference text of a language, joined (for hints)
  */
 export const getLanguageReference = async (id: number, options?: RequestInit): Promise<LanguageReference> => {
 
@@ -2804,7 +2803,7 @@ export type GetLanguageReferenceQueryError = ErrorType<void>
 
 
 /**
- * @summary Grammar and dictionary notes for a language
+ * @summary All reference text of a language, joined (for hints)
  */
 
 export function useGetLanguageReference<TData = Awaited<ReturnType<typeof getLanguageReference>>, TError = ErrorType<void>>(
@@ -2824,78 +2823,6 @@ export function useGetLanguageReference<TData = Awaited<ReturnType<typeof getLan
 
 
 
-
-export const getSetLanguageReferenceUrl = (id: number,) => {
-
-
-
-
-  return `/api/languages/${id}/reference`
-}
-
-/**
- * @summary Replace the reference text of one of your languages
- */
-export const setLanguageReference = async (id: number,
-    languageReferenceInput: LanguageReferenceInput, options?: RequestInit): Promise<LanguageReference> => {
-
-  return customFetch<LanguageReference>(getSetLanguageReferenceUrl(id),
-  {
-    ...options,
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(
-      languageReferenceInput,)
-  }
-);}
-
-
-
-
-export const getSetLanguageReferenceMutationOptions = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setLanguageReference>>, TError,{id: number;data: BodyType<LanguageReferenceInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof setLanguageReference>>, TError,{id: number;data: BodyType<LanguageReferenceInput>}, TContext> => {
-
-const mutationKey = ['setLanguageReference'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setLanguageReference>>, {id: number;data: BodyType<LanguageReferenceInput>}> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  setLanguageReference(id,data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type SetLanguageReferenceMutationResult = NonNullable<Awaited<ReturnType<typeof setLanguageReference>>>
-    export type SetLanguageReferenceMutationBody = BodyType<LanguageReferenceInput>
-    export type SetLanguageReferenceMutationError = ErrorType<void>
-
-    /**
- * @summary Replace the reference text of one of your languages
- */
-export const useSetLanguageReference = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setLanguageReference>>, TError,{id: number;data: BodyType<LanguageReferenceInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
-        Awaited<ReturnType<typeof setLanguageReference>>,
-        TError,
-        {id: number;data: BodyType<LanguageReferenceInput>},
-        TContext
-      > => {
-      return useMutation(getSetLanguageReferenceMutationOptions(options));
-    }
 
 export const getGetAiStatusUrl = () => {
 
