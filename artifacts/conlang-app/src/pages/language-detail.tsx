@@ -1,3 +1,4 @@
+import { LanguageShowcase } from "@/components/language-showcase";
 import { CoursePath, useCourse } from "@/components/course-path";
 import { useConfirm } from "@/components/confirm-dialog";
 import { BookText, PenLine } from "lucide-react";
@@ -373,7 +374,7 @@ export default function LanguageDetailPage() {
                     Vocabulary
                   </Button>
                 </Link>
-                {language.ownerId !== user?.id && (
+                {language.ownerId === null && (
                   <Button
                     size="default"
                     variant="outline"
@@ -401,6 +402,9 @@ export default function LanguageDetailPage() {
           </div>
         </Card>
 
+        {language.ownerId !== null && language.ownerId !== user?.id && (
+          <LanguageShowcase language={language} questions={questions ?? []} signedIn={!!user} copying={copyLanguage.isPending} onStart={handleCopyLanguage} />
+        )}
         {course && <CoursePath languageId={language.id} course={course} />}
 
         <NewQuestionDialog open={pickerOpen} onOpenChange={setPickerOpen} languageId={language.id} />

@@ -18,7 +18,7 @@ const norm = (v: string) => v.normalize("NFD").replace(/\p{M}/gu, "").toLowerCas
 
 type Side = "conlang" | "native";
 
-interface Row {
+export interface Row {
   key: string;
   q: Question;
   /** Texts oriented as conlang / native when `known`; otherwise as source / answer. */
@@ -37,7 +37,7 @@ function orient(first: string, second: string, firstIs: Side | null, q: Question
 }
 
 /** Turn a question into vocabulary rows (some types give several). Annotate has none. */
-function rowsFor(q: Question): Row[] {
+export function rowsFor(q: Question): Row[] {
   const c = q.content as Record<string, unknown>;
   const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
   const source = str(c.source);
