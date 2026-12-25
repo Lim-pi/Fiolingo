@@ -1,5 +1,5 @@
 import { useConlangFont } from "@/lib/conlang-font";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
 import { useLocation, useSearch } from "wouter";
@@ -18,6 +18,7 @@ import {
   useUpdateQuestion,
 } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Loader2, ArrowRight, XCircle, CheckCircle2, RotateCcw, Home, Shuffle, Star, Tag, Trophy, Sparkles } from "lucide-react";
@@ -1352,6 +1353,19 @@ export function QuestionDisplay({ question, flipped, specialChars, fontPath, fee
         <SpecialCharsBar chars={specialChars} />
       )}
 
+      {question.type === "gloss" && (
+        <GlossInput
+          text={(content.text as string) ?? ""}
+          translation={content.translation as string | undefined}
+          glosses={(content.glosses as string[] | undefined) ?? []}
+          pick={content.glossMode === "pick"}
+          distractors={(content.distractors as string[] | undefined) ?? []}
+          font={conlangFont}
+          feedback={feedback}
+          onAnswer={onAnswer}
+        />
+      )}
+
       {question.type === "annotate" && (
         <AnnotateInput
           text={(content.text as string) ?? ""}
@@ -1714,5 +1728,109 @@ function ConnectInput({ pairs, feedback, onAnswer }: {
         })}
       </div>
     </div>
+  );
+}
+
+
+// ---------------------------------------------------------------------------
+// Interlinear gloss
+// ---------------------------------------------------------------------------
+
+const glossForms = (g: string) => g.split("|").map(x => x.trim()).filter(Boolean);
+const glossKey = (s: string) => s.normalize("NFC").toLowerCase().replace(/\s+/g, "");
+
+function GlossInput({
+  text,
+  translation,
+  glosses,
+  pick,
+  distractors,
+  font,
+  feedback,
+  onAnswer,
+}: {
+  text: string;
+  translation?: string;
+  glosses: string[];
+  pick: boolean;
+  distractors: string[];
+  font?: string;
+  feedback: "correct" | "incorrect" | null;
+  onAnswer: (correct: boolean, meta?: AnswerMeta) => void;
+}) {
+  const words = splitAnnotationText(text).filter(t => t.wordIndex !== null).map(t => t.text);
+  const [values, setValues] = useState<string[]>(() => words.map(() => ""));
+  const [checked, setChecked] = useState<boolean[] | null>(null);
+  const options = useMemo(
+    () => fisherYates([...new Set([...glosses.map(g => glossForms(g)[0] ?? g), ...distractors])]),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [glosses.join("\u0001"), distractors.join("\u0001")],
+  );
+
+  if (!words.length || glosses.length < words.length) {
+    return (
+      <div className="mt-8 space-y-3 text-center text-muted-foreground">
+        <p>This gloss question is missing its answer key.</p>
+        <Button variant="outline" onClick={() => onAnswer(true, { matchedVia: "answer", canonical: "" })} data-practice-enter-action="">Skip</Button>
+      </div>
+    );
+  }
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (feedback || values.some(v => !v.trim())) return;
+    const marks = words.map((_, i) => glossForms(glosses[i]!).some(f => glossKey(f) === glossKey(values[i]!)));
+    setChecked(marks);
+    const ok = marks.every(Boolean);
+    onAnswer(ok, {
+      matchedVia: ok ? "answer" : null,
+      canonical: words.map((w, i) => `${w}: ${glossForms(glosses[i]!)[0] ?? glosses[i]}`).join("  "),
+      typed: values.join(" "),
+    });
+  };
+
+  return (
+    <form onSubmit={submit} className="mt-6 w-full max-w-3xl mx-auto space-y-5">
+      <div className="flex flex-wrap items-start justify-center gap-x-4 gap-y-5">
+        {words.map((w, i) => {
+          const mark = checked?.[i];
+          return (
+            <div key={i} className="flex min-w-[5.5rem] flex-col items-stretch gap-1.5 text-center">
+              <span className="text-xl font-medium" style={{ fontFamily: font }}>{w}</span>
+              {pick ? (
+                <select
+                  value={values[i]}
+                  disabled={!!feedback}
+                  aria-label={`Gloss of ${w}`}
+                  onChange={e => setValues(v => v.map((x, j) => (j === i ? e.target.value : x)))}
+                  className={cn("h-9 rounded-md border bg-background px-2 text-sm", mark === true && "border-emerald-500 ring-1 ring-emerald-500", mark === false && "border-destructive ring-1 ring-destructive")}
+                >
+                  <option value="">Choose&hellip;</option>
+                  {options.map(o => <option key={o} value={o}>{o}</option>)}
+                </select>
+              ) : (
+                <Input
+                  value={values[i]}
+                  disabled={!!feedback}
+                  aria-label={`Gloss of ${w}`}
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  onChange={e => setValues(v => v.map((x, j) => (j === i ? e.target.value : x)))}
+                  className={cn("h-9 text-center text-sm", mark === true && "border-emerald-500 ring-1 ring-emerald-500", mark === false && "border-destructive ring-1 ring-destructive")}
+                />
+              )}
+              {feedback && mark === false && <span className="text-xs font-medium text-emerald-700">{glossForms(glosses[i]!)[0]}</span>}
+            </div>
+          );
+        })}
+      </div>
+      {translation && <p className="text-center text-sm italic text-muted-foreground">&lsquo;{translation}&rsquo;</p>}
+      {!feedback && (
+        <Button type="submit" size="lg" className="w-full" disabled={values.some(v => !v.trim())} data-practice-enter-action="">
+          Check
+        </Button>
+      )}
+    </form>
   );
 }

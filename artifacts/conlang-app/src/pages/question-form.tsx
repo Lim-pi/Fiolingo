@@ -53,6 +53,7 @@ function buildAutoPrompt(type: string, source: string, hasAudio = false): string
     if (type === "arrange") return "Put the words in the correct order:";
     if (type === "paradigm") return "Fill in the paradigm:";
     if (type === "annotate") return "Mark the words by category:";
+    if (type === "gloss") return "Gloss each word of the sentence:";
     return "";
   }
   if (type === "type_answer") return `Translate: \u201c${source.trim()}\u201d`;
@@ -117,6 +118,12 @@ interface FormState {
   annotateText: string;
   annotateCategories: AnnotationCategory[];
   annotateAssignments: Record<number, string>;
+  // gloss
+  glossText: string;
+  glossTranslation: string;
+  glossAnswers: string[];
+  glossMode: "type" | "pick";
+  glossDistractors: string;
 }
 
 function defaultState(): FormState {
@@ -161,6 +168,11 @@ function defaultState(): FormState {
       { id: "category-2", name: "Category 2", color: "#3b82f6" },
     ],
     annotateAssignments: {},
+    glossText: "",
+    glossTranslation: "",
+    glossAnswers: [],
+    glossMode: "type",
+    glossDistractors: "",
   };
 }
 
@@ -224,6 +236,11 @@ function stateFromQuestion(q: Question): FormState {
     annotateAssignments: Object.fromEntries(
       rawAnnotations.map(({ tokenIndex, categoryId }) => [tokenIndex, categoryId])
     ),
+    glossText: typeof c.text === "string" && Array.isArray(c.glosses) ? c.text : "",
+    glossTranslation: typeof c.translation === "string" ? c.translation : "",
+    glossAnswers: Array.isArray(c.glosses) ? (c.glosses as unknown[]).map((g) => String(g)) : [],
+    glossMode: c.glossMode === "pick" ? "pick" : "type",
+    glossDistractors: Array.isArray(c.distractors) ? (c.distractors as string[]).join(", ") : "",
   };
 }
 
@@ -373,6 +390,25 @@ function buildContent(state: FormState, report: (msg: string) => void): Record<s
       text: state.annotateText,
       categories: validCategories,
       annotations,
+    };
+  } else if (state.type === "gloss") {
+    const words = splitAnnotationText(state.glossText).filter(t => t.wordIndex !== null);
+    if (words.length === 0) {
+      report("Enter the sentence to gloss");
+      return null;
+    }
+    const glosses = words.map((_, i) => (state.glossAnswers[i] ?? "").trim());
+    if (glosses.some(g => !g)) {
+      report("Give every word a gloss");
+      return null;
+    }
+    const distractors = state.glossDistractors.split(",").map(s => s.trim()).filter(Boolean);
+    content = {
+      text: state.glossText.trim(),
+      ...(state.glossTranslation.trim() ? { translation: state.glossTranslation.trim() } : {}),
+      glosses,
+      glossMode: state.glossMode,
+      ...(state.glossMode === "pick" && distractors.length > 0 ? { distractors } : {}),
     };
   }
 
@@ -739,7 +775,7 @@ function QuestionForm({
       "Translate this.";
 
     const data = {
-      type: state.type as "multiple_choice" | "cloze" | "type_answer" | "connect" | "arrange" | "paradigm" | "annotate",
+      type: state.type as "multiple_choice" | "cloze" | "type_answer" | "connect" | "arrange" | "paradigm" | "annotate" | "gloss",
       prompt: finalPrompt,
       languageId: state.languageId,
       unit: state.unit.trim() || null,
@@ -793,7 +829,7 @@ function QuestionForm({
       content,
     });
   };
-  const showSource = state.type !== "cloze" && state.type !== "annotate";
+  const showSource = state.type !== "cloze" && state.type !== "annotate" && state.type !== "gloss";
   const appBase = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
   const imagePreviewSrc = state.imagePath
     ? `${appBase}/api/storage${state.imagePath}`
@@ -895,6 +931,7 @@ function QuestionForm({
                     <SelectItem value="arrange">Arrange (word order)</SelectItem>
                     <SelectItem value="paradigm">Paradigm (fill table)</SelectItem>
                     <SelectItem value="annotate">Mark words by category</SelectItem>
+                    <SelectItem value="gloss">Gloss a sentence</SelectItem>
                   </SelectContent>
                 </Select>
                 {isEditing && (
@@ -1228,6 +1265,17 @@ function QuestionForm({
                   onMcDistractorsChange={paradigmMcDistractors => set({ paradigmMcDistractors })}
                 />
               )}
+              {state.type === "gloss" && (
+                <GlossFields
+                  text={state.glossText}
+                  translation={state.glossTranslation}
+                  answers={state.glossAnswers}
+                  mode={state.glossMode}
+                  distractors={state.glossDistractors}
+                  onChange={patch => set(patch)}
+                />
+              )}
+
               {state.type === "annotate" && (
                 <AnnotationFields
                   text={state.annotateText}
@@ -2088,6 +2136,87 @@ function ConnectFields({
             </Button>
           </div>
         ))}
+      </div>
+    </div>
+  );
+}
+
+
+function GlossFields({
+  text,
+  translation,
+  answers,
+  mode,
+  distractors,
+  onChange,
+}: {
+  text: string;
+  translation: string;
+  answers: string[];
+  mode: "type" | "pick";
+  distractors: string;
+  onChange: (patch: Partial<FormState>) => void;
+}) {
+  const words = splitAnnotationText(text).filter(t => t.wordIndex !== null);
+  return (
+    <div className="space-y-5">
+      <div className="grid gap-2">
+        <Label htmlFor="gloss-text">Sentence</Label>
+        <LangInput id="gloss-text" lang="conlang" value={text} onChange={e => onChange({ glossText: e.target.value })} placeholder="Type the sentence in your language" />
+        <p className="text-xs text-muted-foreground">Words are separated by spaces.</p>
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="gloss-translation">Free translation (optional)</Label>
+        <LangInput id="gloss-translation" lang="native" value={translation} onChange={e => onChange({ glossTranslation: e.target.value })} placeholder="Shown under the sentence" />
+      </div>
+
+      {words.length > 0 && (
+        <div className="grid gap-2">
+          <Label>Gloss of each word</Label>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {words.map((w, i) => (
+              <div key={`${w.wordIndex}`} className="flex items-center gap-2">
+                <span className="w-24 shrink-0 truncate text-sm font-medium" title={w.text}>{w.text}</span>
+                <LangInput
+                  lang="native"
+                  compact
+                  value={answers[i] ?? ""}
+                  aria-label={`Gloss of ${w.text}`}
+                  onChange={e => {
+                    const next = words.map((_, j) => answers[j] ?? "");
+                    next[i] = e.target.value;
+                    onChange({ glossAnswers: next });
+                  }}
+                  placeholder="dog-PL"
+                />
+              </div>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">Write morphemes with hyphens, like <span className="font-mono">dog-PL</span>. Accept more than one answer by separating them with <span className="font-mono"> | </span>.</p>
+        </div>
+      )}
+
+      <div className="grid gap-2">
+        <Label>How do learners answer?</Label>
+        <div className="flex flex-wrap gap-2">
+          {([["type", "Type each gloss"], ["pick", "Pick from a list"]] as const).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={mode === id}
+              onClick={() => onChange({ glossMode: id })}
+              className={cn("cursor-pointer rounded-full border px-3 py-1.5 text-sm transition-colors", mode === id ? "border-primary bg-primary text-primary-foreground" : "hover:bg-secondary")}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {mode === "pick" && (
+          <div className="grid gap-1.5">
+            <Label htmlFor="gloss-distractors" className="text-xs text-muted-foreground">Extra wrong options (comma separated, optional)</Label>
+            <Input id="gloss-distractors" value={distractors} onChange={e => onChange({ glossDistractors: e.target.value })} placeholder="cat-SG, eat-PST" />
+          </div>
+        )}
       </div>
     </div>
   );

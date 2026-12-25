@@ -17,4 +17,5 @@ export const QuestionInputType = {
   arrange: 'arrange',
   paradigm: 'paradigm',
   annotate: 'annotate',
+  gloss: 'gloss',
 } as const;

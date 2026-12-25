@@ -226,7 +226,7 @@ export const ImportLanguageBody = zod.object({
   "aiEnabled": zod.boolean().optional()
 }),
   "questions": zod.array(zod.object({
-  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate']),
+  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate', 'gloss']),
   "prompt": zod.string().min(1),
   "content": zod.record(zod.string(), zod.unknown()),
   "unit": zod.string().nullish().describe('Optional course unit label, e.g. \"2. Food\".'),
@@ -319,7 +319,7 @@ export const CopyLanguageParams = zod.object({
  * @summary List all questions
  */
 export const ListQuestionsQueryParams = zod.object({
-  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate']).optional(),
+  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate', 'gloss']).optional(),
   "tag": zod.coerce.string().optional(),
   "starred": zod.coerce.boolean().optional(),
   "languageId": zod.coerce.number().optional(),
@@ -332,7 +332,7 @@ export const ListQuestionsResponseItem = zod.object({
   "id": zod.number(),
   "ownerId": zod.string().nullable().describe('Null for shared collection questions; otherwise the owning user ID.'),
   "languageId": zod.number().nullish(),
-  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate']),
+  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate', 'gloss']),
   "prompt": zod.string().describe('The question prompt shown to the user'),
   "content": zod.record(zod.string(), zod.unknown()).describe('Type-specific question data (options, pairs, etc.)'),
   "unit": zod.string().nullish().describe('Optional course unit label, e.g. \"2. Food\".'),
@@ -361,7 +361,7 @@ export const ListQuestionsResponse = zod.array(ListQuestionsResponseItem)
 export const createQuestionBodyTagsDefault = [];
 
 export const CreateQuestionBody = zod.object({
-  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate']),
+  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate', 'gloss']),
   "prompt": zod.string().min(1),
   "content": zod.record(zod.string(), zod.unknown()),
   "unit": zod.string().nullish().describe('Optional course unit label, e.g. \"2. Food\".'),
@@ -383,7 +383,7 @@ export const GetQuestionResponse = zod.object({
   "id": zod.number(),
   "ownerId": zod.string().nullable().describe('Null for shared collection questions; otherwise the owning user ID.'),
   "languageId": zod.number().nullish(),
-  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate']),
+  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate', 'gloss']),
   "prompt": zod.string().describe('The question prompt shown to the user'),
   "content": zod.record(zod.string(), zod.unknown()).describe('Type-specific question data (options, pairs, etc.)'),
   "unit": zod.string().nullish().describe('Optional course unit label, e.g. \"2. Food\".'),
@@ -429,7 +429,7 @@ export const UpdateQuestionResponse = zod.object({
   "id": zod.number(),
   "ownerId": zod.string().nullable().describe('Null for shared collection questions; otherwise the owning user ID.'),
   "languageId": zod.number().nullish(),
-  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate']),
+  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate', 'gloss']),
   "prompt": zod.string().describe('The question prompt shown to the user'),
   "content": zod.record(zod.string(), zod.unknown()).describe('Type-specific question data (options, pairs, etc.)'),
   "unit": zod.string().nullish().describe('Optional course unit label, e.g. \"2. Food\".'),
@@ -484,7 +484,7 @@ export const GetDueCardsResponseItem = zod.object({
   "id": zod.number(),
   "ownerId": zod.string().nullable().describe('Null for shared collection questions; otherwise the owning user ID.'),
   "languageId": zod.number().nullish(),
-  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate']),
+  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate', 'gloss']),
   "prompt": zod.string().describe('The question prompt shown to the user'),
   "content": zod.record(zod.string(), zod.unknown()).describe('Type-specific question data (options, pairs, etc.)'),
   "unit": zod.string().nullish().describe('Optional course unit label, e.g. \"2. Food\".'),
@@ -787,7 +787,7 @@ export const draftQuestionsResponseQuestionsItemTagsDefault = [];
 
 export const DraftQuestionsResponse = zod.object({
   "questions": zod.array(zod.object({
-  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate']),
+  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate', 'gloss']),
   "prompt": zod.string().min(1),
   "content": zod.record(zod.string(), zod.unknown()),
   "unit": zod.string().nullish().describe('Optional course unit label, e.g. \"2. Food\".'),
@@ -814,7 +814,7 @@ export const GetMistakeCardsResponseItem = zod.object({
   "id": zod.number(),
   "ownerId": zod.string().nullable().describe('Null for shared collection questions; otherwise the owning user ID.'),
   "languageId": zod.number().nullish(),
-  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate']),
+  "type": zod.enum(['multiple_choice', 'cloze', 'type_answer', 'connect', 'arrange', 'paradigm', 'annotate', 'gloss']),
   "prompt": zod.string().describe('The question prompt shown to the user'),
   "content": zod.record(zod.string(), zod.unknown()).describe('Type-specific question data (options, pairs, etc.)'),
   "unit": zod.string().nullish().describe('Optional course unit label, e.g. \"2. Food\".'),

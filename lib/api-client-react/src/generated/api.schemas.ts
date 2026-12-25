@@ -177,6 +177,7 @@ export const QuestionInputType = {
   arrange: 'arrange',
   paradigm: 'paradigm',
   annotate: 'annotate',
+  gloss: 'gloss',
 } as const;
 
 export type QuestionInputContent = { [key: string]: unknown };
@@ -263,6 +264,7 @@ export const QuestionType = {
   arrange: 'arrange',
   paradigm: 'paradigm',
   annotate: 'annotate',
+  gloss: 'gloss',
 } as const;
 
 /**
@@ -506,6 +508,7 @@ export const ListQuestionsType = {
   arrange: 'arrange',
   paradigm: 'paradigm',
   annotate: 'annotate',
+  gloss: 'gloss',
 } as const;
 
 export type GetDueCardsParams = {

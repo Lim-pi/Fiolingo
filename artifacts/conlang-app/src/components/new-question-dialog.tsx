@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { AlignLeft, Grid3x3, Highlighter, Link2, ListChecks, TextCursorInput, Type, type LucideIcon } from "lucide-react";
+import { AlignLeft, Grid3x3, Highlighter, Languages, Link2, ListChecks, TextCursorInput, Type, type LucideIcon } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
@@ -12,6 +12,7 @@ export const QUESTION_TYPES: { id: string; title: string; hint: string; example:
   { id: "connect", title: "Connect pairs", hint: "Match words on the left with their partners on the right.", example: "aqa — water, firo — fire", icon: Link2 },
   { id: "arrange", title: "Word order", hint: "Tap the tiles in the right order to build a sentence.", example: "i · sil · druen", icon: AlignLeft },
   { id: "paradigm", title: "Paradigm table", hint: "Fill in the forms of a verb or noun table.", example: "1sg, 2sg, 3sg …", icon: Grid3x3 },
+  { id: "gloss", title: "Gloss a sentence", hint: "Give each word of a sentence its gloss, like a linguist's interlinear.", example: "dog-PL run-3PL", icon: Languages },
   { id: "annotate", title: "Mark words", hint: "Tag the words of a text by category (noun, verb …).", example: "Click each verb", icon: Highlighter },
 ];
 
