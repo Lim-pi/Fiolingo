@@ -20,7 +20,8 @@ import SettingsPage from "@/pages/settings";
 import FriendsPage from "@/pages/friends";
 import ScriptPage from "@/pages/script";
 
-const queryClient = new QueryClient();
+// Fail fast enough that an error message appears within a few seconds, with one automatic retry.
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, retryDelay: 1000 } } });
 
 // Remount Practice whenever the search string changes (e.g. ?all=true, ?starred=true, ?tag=nouns)
 function PracticeRoute() {

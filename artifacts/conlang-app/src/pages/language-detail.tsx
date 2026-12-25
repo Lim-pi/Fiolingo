@@ -499,7 +499,7 @@ export default function LanguageDetailPage() {
                     </div>
                     <div className="flex items-center gap-1">
                       {isAuthenticated && (q.ownerId === null || q.ownerId === user?.id) && (
-                        <Button
+                        <Button aria-label={isStarred ? "Unstar question" : "Star question"}
                           variant="ghost"
                           size="icon"
                           title={isStarred ? "Unstar" : "Star this question"}
@@ -515,7 +515,7 @@ export default function LanguageDetailPage() {
                       {q.ownerId !== null && q.ownerId !== user?.id ? null : q.ownerId !== null ? (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button
+                            <Button aria-label="More actions"
                               variant="ghost"
                               size="icon"
                               className="opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity"

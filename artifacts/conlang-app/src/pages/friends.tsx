@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@workspace/auth-web";
 import { Check, Copy, Flame, Trophy, UserMinus, UserPlus, X, ShieldCheck, RefreshCw } from "lucide-react";
 import { Layout } from "@/components/layout";
+import { QueryError } from "@/components/query-error";
 import { BadgeIcon } from "@/components/badge-icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,7 +45,7 @@ export default function FriendsPage() {
   const { toast } = useToast();
   const { confirm, dialog: confirmDialog } = useConfirm();
   const [code, setCode] = useState("");
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: key(user?.id),
     queryFn: () => api<FriendsResponse>(`/friends?tz=${encodeURIComponent(browserTimeZone())}`),
     enabled: isAuthenticated,
@@ -105,7 +106,9 @@ export default function FriendsPage() {
           <p className="mt-2 text-muted-foreground">Compare XP and streaks with people you know. Nobody can look you up by name or email.</p>
         </header>
 
-        {isLoading || !data ? (
+        {isError ? (
+          <QueryError what="your friends" onRetry={() => refetch()} />
+        ) : isLoading || !data ? (
           <Skeleton className="h-64 w-full rounded-xl" />
         ) : (
           <>

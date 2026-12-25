@@ -4,6 +4,7 @@ import { useAuth } from "@workspace/auth-web";
 import { useListLanguages } from "@workspace/api-client-react";
 import { AudioLines, BookMarked, ExternalLink, File as FileIcon, FileText, FileUp, Globe, Image as ImageIcon, Loader2, Plus, Search, StickyNote, Trash2, Type } from "lucide-react";
 import { Layout } from "@/components/layout";
+import { QueryError } from "@/components/query-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -180,7 +181,7 @@ export default function LibraryPage() {
   const [using, setUsing] = useState<LibraryItem | null>(null);
   const [uploading, setUploading] = useState(false);
   const { confirm, dialog: confirmDialog } = useConfirm();
-  const { data, isLoading } = useQuery({ queryKey: libraryKey, queryFn: fetchLibrary, enabled: isAuthenticated, refetchOnMount: "always" });
+  const { data, isLoading, isError, refetch } = useQuery({ queryKey: libraryKey, queryFn: fetchLibrary, enabled: isAuthenticated, refetchOnMount: "always" });
 
   const remove = useMutation({
     mutationFn: (i: LibraryItem) => (i.id !== null ? api(`/library/${i.id}`, { method: "DELETE" }) : api(`/library/uploads/${i.objectPath!.split("/").pop()}`, { method: "DELETE" })),
@@ -272,7 +273,9 @@ export default function LibraryPage() {
           </div>
         </div>
 
-        {isLoading ? (
+        {isError ? (
+          <QueryError what="your library" onRetry={() => refetch()} />
+        ) : isLoading ? (
           <div className="grid gap-3 sm:grid-cols-2">{[0, 1, 2, 3].map((n) => <Skeleton key={n} className="h-24 rounded-xl" />)}</div>
         ) : items.length === 0 ? (
           <div className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">

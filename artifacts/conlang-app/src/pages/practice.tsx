@@ -469,7 +469,7 @@ export default function Practice() {
     <div className="min-h-screen bg-background flex flex-col">
       <header className="p-4 border-b border-border bg-card sticky top-0 z-10">
         <div className="max-w-3xl mx-auto flex items-center gap-4">
-          <Button variant="ghost" size="icon" onClick={() => setLocation("/")}>
+          <Button aria-label="Leave practice" variant="ghost" size="icon" onClick={() => setLocation("/")}>
             <XCircle className="h-5 w-5 text-muted-foreground" />
           </Button>
           <div className="flex-1">
@@ -478,7 +478,7 @@ export default function Practice() {
           <div className="flex items-center gap-2">
             {mode === "tag" && tagFilter && <span className="text-xs text-muted-foreground font-medium">{tagFilter}</span>}
             {isAuthenticated && (
-              <Button
+              <Button aria-label={isStarred ? "Unstar question" : "Star question"}
                 variant="ghost"
                 size="icon"
                 onClick={handleToggleStar}
@@ -514,7 +514,7 @@ export default function Practice() {
         </div>
 
         {feedback && (
-          <div className={cn(
+          <div role="status" aria-live="polite" className={cn(
             "w-full p-6 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-in slide-in-from-bottom-4",
             feedback === "correct"
               ? "bg-emerald-500/10 border-emerald-500/20"

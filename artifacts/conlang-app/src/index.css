@@ -72,15 +72,15 @@
   --sidebar: 40 33% 96%;
   --sidebar-foreground: 215 47% 11%;
   --sidebar-border: 215 20% 88%;
-  --sidebar-primary: 11 63% 58%;
+  --sidebar-primary: 11 63% 47%;
   --sidebar-primary-foreground: 0 0% 100%;
   --sidebar-accent: 40 25% 90%;
   --sidebar-accent-foreground: 215 47% 11%;
-  --sidebar-ring: 11 63% 58%;
+  --sidebar-ring: 11 63% 47%;
   --popover: 0 0% 100%;
   --popover-foreground: 215 47% 11%;
   --popover-border: 215 20% 90%;
-  --primary: 11 63% 58%;
+  --primary: 11 63% 47%;
   --primary-foreground: 0 0% 100%;
   --secondary: 215 25% 92%;
   --secondary-foreground: 215 47% 11%;
@@ -91,7 +91,7 @@
   --destructive: 0 84% 60%;
   --destructive-foreground: 0 0% 100%;
   --input: 215 20% 88%;
-  --ring: 11 63% 58%;
+  --ring: 11 63% 47%;
 
   --app-font-sans: 'Plus Jakarta Sans', sans-serif;
   --app-font-serif: 'Playfair Display', serif;
@@ -107,7 +107,7 @@
   --sidebar-accent-border: hsl(40 20% 82%);
   --button-outline: hsl(215 20% 82%);
 
-  --chart-1: 11 63% 58%;
+  --chart-1: 11 63% 47%;
   --chart-2: 215 47% 30%;
   --chart-3: 142 40% 45%;
   --chart-4: 40 70% 55%;
@@ -125,15 +125,15 @@
   --sidebar: 40 33% 96%;
   --sidebar-foreground: 215 47% 11%;
   --sidebar-border: 215 20% 88%;
-  --sidebar-primary: 11 63% 58%;
+  --sidebar-primary: 11 63% 47%;
   --sidebar-primary-foreground: 0 0% 100%;
   --sidebar-accent: 40 25% 90%;
   --sidebar-accent-foreground: 215 47% 11%;
-  --sidebar-ring: 11 63% 58%;
+  --sidebar-ring: 11 63% 47%;
   --popover: 0 0% 100%;
   --popover-foreground: 215 47% 11%;
   --popover-border: 215 20% 90%;
-  --primary: 11 63% 58%;
+  --primary: 11 63% 47%;
   --primary-foreground: 0 0% 100%;
   --secondary: 215 25% 92%;
   --secondary-foreground: 215 47% 11%;
@@ -144,7 +144,7 @@
   --destructive: 0 84% 60%;
   --destructive-foreground: 0 0% 100%;
   --input: 215 20% 88%;
-  --ring: 11 63% 58%;
+  --ring: 11 63% 47%;
 }
 
 @layer base {
@@ -153,4 +153,20 @@
   /* Serif for page titles only; section and card titles stay sans. */
   h1 { @apply font-serif tracking-tight text-foreground; }
   h2, h3, h4, h5, h6 { @apply tracking-tight text-foreground; }
+}
+
+/* Respect people who ask their system for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* A visible keyboard focus for anything that has no ring of its own. */
+:where(a, button, [role="button"], input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
 }

@@ -1,4 +1,5 @@
 import { Layout } from "@/components/layout";
+import { QueryError } from "@/components/query-error";
 import { 
   useGetStatsSummary, 
   getGetStatsSummaryQueryKey,
@@ -22,7 +23,7 @@ import { useAuth } from "@workspace/auth-web";
 export default function Dashboard() {
   const { user } = useAuth();
   const userCacheScope = user?.id ?? "anonymous";
-  const { data: stats, isLoading: statsLoading } = useGetStatsSummary(
+  const { data: stats, isLoading: statsLoading, isError: statsError, refetch: refetchStats } = useGetStatsSummary(
     { tz: browserTimeZone() },
     { query: { queryKey: [...getGetStatsSummaryQueryKey({ tz: browserTimeZone() }), userCacheScope], refetchOnMount: "always" } }
   );
@@ -43,6 +44,7 @@ export default function Dashboard() {
   return (
     <Layout>
       <div className="space-y-8 animate-in fade-in duration-500">
+        {statsError && <QueryError what="your stats" onRetry={() => refetchStats()} />}
         <header className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
             <h1 className="font-serif text-4xl font-bold tracking-tight text-foreground">Dashboard</h1>

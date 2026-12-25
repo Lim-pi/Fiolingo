@@ -1,4 +1,5 @@
 import { Layout } from "@/components/layout";
+import { QueryError } from "@/components/query-error";
 import { Link, useLocation } from "wouter";
 import {
   useListLanguages,
@@ -80,7 +81,7 @@ export default function LanguagesPage() {
   const [fontBusy, setFontBusy] = useState(false);
   const [formData, setFormData] = useState({ name: "", description: "", isPublic: false, specialChars: "", aiEnabled: false, nativeLanguage: "English", fontPath: "" });
 
-  const { data: languages, isLoading } = useListLanguages({
+  const { data: languages, isLoading, isError, refetch } = useListLanguages({
     query: {
       queryKey: [...getListLanguagesQueryKey(), user?.id ?? "anonymous"],
       refetchOnMount: "always",
@@ -307,7 +308,7 @@ export default function LanguagesPage() {
               {isMine(lang) ? (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button
+                    <Button aria-label="More actions"
                       variant="ghost"
                       size="icon"
                       className="h-8 w-8 -mr-2 -mt-2 opacity-0 group-hover:opacity-100 transition-opacity focus:opacity-100"
@@ -401,7 +402,9 @@ export default function LanguagesPage() {
           </div>
         </div>
 
-        {isLoading ? (
+        {isError ? (
+          <QueryError what="your languages" onRetry={() => refetch()} />
+        ) : isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-32 w-full rounded-xl" />)}
           </div>

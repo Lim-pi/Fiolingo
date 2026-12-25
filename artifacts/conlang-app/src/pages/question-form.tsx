@@ -1315,7 +1315,7 @@ function MultipleChoiceFields({
               onChange={e => updateOption(i, e.target.value)}
               placeholder={`Option ${i + 1}`}
             />
-            <Button
+            <Button aria-label="Remove option"
               type="button"
               variant="ghost"
               size="icon"
@@ -1486,7 +1486,7 @@ function ClozeFields({
                   onChange={e => updateClozeOption(i, e.target.value)}
                   placeholder={`Choice ${i + 1}`}
                 />
-                <Button
+                <Button aria-label="Remove option"
                   type="button"
                   variant="ghost"
                   size="icon"
@@ -1616,7 +1616,7 @@ function TypeAnswerFields({
               onChange={e => updateVariant(i, e.target.value)}
               placeholder={`Alternative ${i + 1}`}
             />
-            <Button
+            <Button aria-label="Remove accepted answer"
               type="button"
               variant="ghost"
               size="icon"
@@ -1674,7 +1674,7 @@ function ArrangeFields({
           <div key={i} className="flex items-center gap-3">
             <div className="flex items-center justify-center w-7 h-7 rounded-full bg-secondary text-xs font-medium shrink-0">{i + 1}</div>
             <LangInput lang={langName(h, otherSide(h.source))} value={tile} onChange={e => updateTile(i, e.target.value)} placeholder={`Tile ${i + 1}`} />
-            <Button type="button" variant="ghost" size="icon" onClick={() => removeTile(i)} className="h-8 w-8">
+            <Button aria-label="Remove tile" type="button" variant="ghost" size="icon" onClick={() => removeTile(i)} className="h-8 w-8">
               <X className="h-4 w-4" />
             </Button>
           </div>
@@ -1695,7 +1695,7 @@ function ArrangeFields({
         {distractors.map((tile, i) => (
           <div key={i} className="flex items-center gap-3">
             <LangInput lang={langName(h, otherSide(h.source))} value={tile} onChange={e => updateDistractor(i, e.target.value)} placeholder={`Distractor ${i + 1}`} />
-            <Button type="button" variant="ghost" size="icon" onClick={() => removeDistractor(i)} className="h-8 w-8">
+            <Button aria-label="Remove extra tile" type="button" variant="ghost" size="icon" onClick={() => removeDistractor(i)} className="h-8 w-8">
               <X className="h-4 w-4" />
             </Button>
           </div>
@@ -1807,7 +1807,7 @@ function ParadigmFields({
             {Array(numCols).fill(0).map((_, ci) => (
               <LangInput compact lang={h.conlang} key={ci} value={row.answers[ci] ?? ""} onChange={e => updateRowAnswer(i, ci, e.target.value)} placeholder="e.g. rīn" />
             ))}
-            <Button type="button" variant="ghost" size="icon" onClick={() => removeRow(i)} disabled={rows.length <= 1} className="h-8 w-8">
+            <Button aria-label="Remove row" type="button" variant="ghost" size="icon" onClick={() => removeRow(i)} disabled={rows.length <= 1} className="h-8 w-8">
               <X className="h-4 w-4" />
             </Button>
           </div>
@@ -2076,7 +2076,7 @@ function ConnectFields({
               onChange={e => updatePair(i, "right", e.target.value)}
               placeholder="Translation"
             />
-            <Button
+            <Button aria-label="Remove pair"
               type="button"
               variant="ghost"
               size="icon"

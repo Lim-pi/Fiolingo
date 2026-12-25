@@ -1,6 +1,7 @@
 import { useConfirm } from "@/components/confirm-dialog";
 import { NewQuestionButton } from "@/components/new-question-dialog";
 import { Layout } from "@/components/layout";
+import { QueryError } from "@/components/query-error";
 import { Link, useLocation } from "wouter";
 import { 
   useListQuestions, 
@@ -109,7 +110,7 @@ export default function QuestionsList() {
   });
 
   const listParams = selectedLanguageId ? { languageId: selectedLanguageId } : {};
-  const { data: questions, isLoading } = useListQuestions(
+  const { data: questions, isLoading, isError, refetch } = useListQuestions(
     listParams,
     { query: { queryKey: [...getListQuestionsQueryKey(listParams), userCacheScope], refetchOnMount: "always" } }
   );
@@ -209,7 +210,7 @@ export default function QuestionsList() {
             </div>
             <div className="flex items-center gap-1">
               {isAuthenticated && (
-                <Button
+                <Button aria-label={isStarred ? "Unstar question" : "Star question"}
                   variant="ghost"
                   size="icon"
                   title={isStarred ? "Unstar" : "Star this question"}
@@ -225,7 +226,7 @@ export default function QuestionsList() {
               {isPersonal ? (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity">
+                    <Button aria-label="More actions" variant="ghost" size="icon" className="opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity">
                       <MoreVertical className="h-4 w-4" />
                     </Button>
                   </DropdownMenuTrigger>
@@ -311,7 +312,9 @@ export default function QuestionsList() {
           </div>
         </div>
 
-        {isLoading ? (
+        {isError ? (
+          <QueryError what="your questions" onRetry={() => refetch()} />
+        ) : isLoading ? (
           <div className="grid gap-3">
             {Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-24 w-full rounded-lg" />)}
           </div>

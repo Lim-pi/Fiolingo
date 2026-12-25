@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@workspace/auth-web";
 import { Layout } from "@/components/layout";
+import { QueryError } from "@/components/query-error";
 import { BadgeIcon } from "@/components/badge-icon";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -9,7 +10,7 @@ import { badgesKey, fetchBadges } from "@/lib/badges";
 
 export default function BadgesPage() {
   const { user, isAuthenticated, isLoading: authLoading, login } = useAuth();
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: badgesKey(user?.id),
     queryFn: fetchBadges,
     enabled: isAuthenticated,
@@ -40,7 +41,9 @@ export default function BadgesPage() {
             {data ? `${earned} of ${data.badges.length} earned.` : "\u00a0"} Badges are yours to keep, and friends can see which ones you have.
           </p>
         </header>
-        {isLoading || !data ? (
+        {isError ? (
+          <QueryError what="your badges" onRetry={() => refetch()} />
+        ) : isLoading || !data ? (
           <Skeleton className="h-64 w-full rounded-xl" />
         ) : (
           groups.map((group) => (
