@@ -34,6 +34,8 @@ export const friendSettingsTable = pgTable("friend_settings", {
   ownerId: varchar("owner_id").primaryKey().references(() => usersTable.id, { onDelete: "cascade" }),
   friendCode: varchar("friend_code").notNull().unique(),
   shareActivity: boolean("share_activity").notNull().default(true),
+  /** When false, entering this person's friend code does nothing (it looks like an unknown code). */
+  allowRequests: boolean("allow_requests").notNull().default(true),
 });
 
 /** One character of a language's writing system, with how it is read. */

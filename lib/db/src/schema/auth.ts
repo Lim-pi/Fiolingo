@@ -16,6 +16,8 @@ export const usersTable = pgTable("users", {
   lastName: varchar("last_name"),
   profileImageUrl: varchar("profile_image_url"),
   dailyGoal: integer("daily_goal").notNull().default(20),
+  /** When false, the public profile page (/u/:id) is hidden from everyone but its owner. */
+  profilePublic: boolean("profile_public").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()

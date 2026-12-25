@@ -26,7 +26,7 @@ function newCode(): string {
   return c;
 }
 
-async function settingsFor(userId: string) {
+export async function settingsFor(userId: string) {
   const [existing] = await db.select().from(friendSettingsTable).where(eq(friendSettingsTable.ownerId, userId));
   if (existing) return existing;
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -146,7 +146,7 @@ router.post("/friends/request", async (req, res): Promise<void> => {
     return;
   }
   const [target] = await db.select().from(friendSettingsTable).where(eq(friendSettingsTable.friendCode, code));
-  if (!target) {
+  if (!target || !target.allowRequests) {
     res.status(404).json({ error: "No one has that code." });
     return;
   }
@@ -208,12 +208,13 @@ router.put("/friends/settings", async (req, res): Promise<void> => {
   const settings = await settingsFor(req.user.id);
   const patch: Partial<typeof friendSettingsTable.$inferInsert> = {};
   if (typeof req.body?.shareActivity === "boolean") patch.shareActivity = req.body.shareActivity;
+  if (typeof req.body?.allowRequests === "boolean") patch.allowRequests = req.body.allowRequests;
   if (req.body?.resetCode === true) patch.friendCode = newCode();
   if (Object.keys(patch).length) {
     await db.update(friendSettingsTable).set(patch).where(eq(friendSettingsTable.ownerId, req.user.id));
   }
   const [row] = await db.select().from(friendSettingsTable).where(eq(friendSettingsTable.ownerId, settings.ownerId));
-  res.json({ friendCode: row!.friendCode, shareActivity: row!.shareActivity });
+  res.json({ friendCode: row!.friendCode, shareActivity: row!.shareActivity, allowRequests: row!.allowRequests });
 });
 
 export default router;

@@ -14,6 +14,7 @@ import friendsRouter from "./friends";
 import scriptRouter from "./script";
 import sourcesRouter from "./sources";
 import libraryRouter from "./library";
+import privacyRouter from "./privacy";
 
 const router: IRouter = Router();
 
@@ -32,5 +33,6 @@ router.use(friendsRouter);
 router.use(scriptRouter);
 router.use(sourcesRouter);
 router.use(libraryRouter);
+router.use(privacyRouter);
 
 export default router;

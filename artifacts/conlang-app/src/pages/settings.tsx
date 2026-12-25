@@ -1,16 +1,123 @@
 import { useState } from "react";
+import { Link } from "wouter";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@workspace/auth-web";
+import { getListLanguagesQueryKey, useListLanguages, useUpdateLanguage } from "@workspace/api-client-react";
+import { Download, Loader2, RefreshCw, TriangleAlert } from "lucide-react";
 import { Layout } from "@/components/layout";
 import { AiKeyCard } from "@/components/ai-key-card";
+import { useConfirm } from "@/components/confirm-dialog";
+import { HIDDEN_KEY, readHidden } from "@/components/special-chars-bar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { HIDDEN_KEY, readHidden } from "@/components/special-chars-bar";
+import { useToast } from "@/hooks/use-toast";
+import { api } from "@/lib/api";
+import { downloadBackup } from "@/lib/backup";
+
+interface Privacy {
+  profilePublic: boolean;
+  allowFriendRequests: boolean;
+  shareActivity: boolean;
+  friendCode: string;
+}
+
+function Row({ id, title, children, on, onChange, disabled }: { id: string; title: string; children: React.ReactNode; on: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  return (
+    <div className="flex items-start justify-between gap-4 py-3">
+      <div className="min-w-0">
+        <Label htmlFor={id} className="text-sm font-medium">{title}</Label>
+        <p className="mt-1 text-sm text-muted-foreground">{children}</p>
+      </div>
+      <Switch id={id} checked={on} onCheckedChange={onChange} disabled={disabled} className="mt-0.5 shrink-0" />
+    </div>
+  );
+}
+
+function Section({ title, intro, children }: { title: string; intro?: string; children: React.ReactNode }) {
+  return (
+    <Card>
+      <CardContent className="p-5 sm:p-6">
+        <h2 className="font-semibold">{title}</h2>
+        {intro && <p className="mt-1 text-sm text-muted-foreground">{intro}</p>}
+        <div className="mt-2 divide-y">{children}</div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function DeleteAccount({ onClose }: { onClose: () => void }) {
+  const { toast } = useToast();
+  const [typed, setTyped] = useState("");
+  const del = useMutation({
+    mutationFn: () => api("/me", { method: "DELETE", body: { confirm: "DELETE" } }),
+    onSuccess: () => {
+      window.location.assign("/");
+    },
+    onError: (e) => toast({ title: e instanceof Error ? e.message : "Could not delete the account", variant: "destructive" }),
+  });
+  return (
+    <Dialog open onOpenChange={(o) => !o && !del.isPending && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Delete your account?</DialogTitle>
+          <DialogDescription>
+            This permanently deletes your languages, questions, progress, badges, friends, library and uploaded files. It cannot be undone. Copies other people made of your public languages stay theirs.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-1.5">
+          <Label htmlFor="del-confirm">Type DELETE to confirm</Label>
+          <Input id="del-confirm" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoCapitalize="characters" />
+          <p className="text-xs text-muted-foreground">Tip: download a backup first. It&rsquo;s in &ldquo;Your data&rdquo; above.</p>
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose} disabled={del.isPending}>Cancel</Button>
+          <Button variant="destructive" disabled={typed !== "DELETE" || del.isPending} onClick={() => del.mutate()}>
+            {del.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Delete everything
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 export default function SettingsPage() {
-  const { isAuthenticated, isLoading, login } = useAuth();
+  const { user, isAuthenticated, isLoading, login } = useAuth();
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const [hideChars, setHideChars] = useState(readHidden);
+  const [backingUp, setBackingUp] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const privacyKey = ["privacy", user?.id];
+  const { data: privacy } = useQuery({ queryKey: privacyKey, queryFn: () => api<Privacy>("/me/privacy"), enabled: isAuthenticated });
+  const { data: languages } = useListLanguages();
+  const mine = (languages ?? []).filter((l) => l.ownerId === user?.id);
+  const updateLanguage = useUpdateLanguage();
+
+  const fail = (e: unknown) => toast({ title: e instanceof Error ? e.message : "Something went wrong", variant: "destructive" });
+  const patchPrivacy = useMutation({
+    mutationFn: (body: { profilePublic?: boolean }) => api("/me/privacy", { method: "PUT", body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: privacyKey }),
+    onError: fail,
+  });
+  const patchFriends = useMutation({
+    mutationFn: (body: { shareActivity?: boolean; allowRequests?: boolean; resetCode?: boolean }) => api("/friends/settings", { method: "PUT", body }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: privacyKey });
+      qc.invalidateQueries({ queryKey: ["friends"] });
+    },
+    onError: fail,
+  });
+  const setLang = (id: number, data: { isPublic?: boolean; aiEnabled?: boolean }) =>
+    updateLanguage.mutate(
+      { id, data },
+      { onSuccess: () => qc.invalidateQueries({ queryKey: getListLanguagesQueryKey() }), onError: fail },
+    );
 
   const setHidden = (hidden: boolean) => {
     setHideChars(hidden);
@@ -21,40 +128,116 @@ export default function SettingsPage() {
     }
   };
 
+  const backup = async () => {
+    if (!user) return;
+    setBackingUp(true);
+    try {
+      const n = await downloadBackup(user.id);
+      toast({ title: "Backup downloaded", description: `${n} language${n === 1 ? "" : "s"} saved.` });
+    } catch {
+      toast({ title: "Backup failed", variant: "destructive" });
+    } finally {
+      setBackingUp(false);
+    }
+  };
+
+  if (!isLoading && !isAuthenticated) {
+    return (
+      <Layout>
+        <div className="mx-auto max-w-md space-y-4 py-16 text-center">
+          <h1 className="font-serif text-3xl font-bold">Settings</h1>
+          <p className="text-muted-foreground">Sign in to manage your privacy, AI help and data.</p>
+          <Button onClick={() => login("/settings")}>Sign in</Button>
+        </div>
+      </Layout>
+    );
+  }
+
   return (
     <Layout>
       <div className="mx-auto max-w-3xl space-y-6">
         <header>
           <h1 className="font-serif text-3xl font-bold tracking-tight">Settings</h1>
-          <p className="mt-2 text-muted-foreground">Preferences for how Fiolingo works for you. Some are kept only in this browser.</p>
+          <p className="mt-2 text-muted-foreground">Privacy, AI help, your data and preferences. Changes save as you make them.</p>
         </header>
 
-        <Card>
-          <CardContent className="p-5 sm:p-6">
-            <h2 className="font-semibold">Practice</h2>
-            <div className="mt-4 flex items-center justify-between gap-4">
-              <div>
-                <Label htmlFor="hide-chars" className="text-sm font-medium">Hide the special-letter buttons</Label>
-                <p className="mt-1 text-sm text-muted-foreground">Keeps answer screens tidy if you type those letters with your keyboard. You can still show them from the practice screen.</p>
-              </div>
-              <Switch id="hide-chars" checked={hideChars} onCheckedChange={setHidden} />
+        <Section title="Privacy" intro="You decide what others can see. Your email and progress are never shown to anyone.">
+          <Row id="profile-public" title="Public profile page" on={privacy?.profilePublic ?? true} disabled={!privacy} onChange={(v) => patchPrivacy.mutate({ profilePublic: v })}>
+            Shows your first name, last initial, photo and public languages at your profile link. <Link href={user ? `/u/${user.id}` : "/"} className="underline">View it</Link>. Turning it off hides the page, but public languages stay reachable by their own links.
+          </Row>
+          <Row id="friend-requests" title="Allow friend requests" on={privacy?.allowFriendRequests ?? true} disabled={!privacy} onChange={(v) => patchFriends.mutate({ allowRequests: v })}>
+            When off, your friend code stops working for new requests. Existing friends stay.
+          </Row>
+          <Row id="share-activity" title="Share my activity with friends" on={privacy?.shareActivity ?? true} disabled={!privacy} onChange={(v) => patchFriends.mutate({ shareActivity: v })}>
+            Friends see your weekly XP, streak and badges. Off means you are listed without numbers and don&rsquo;t appear on the leaderboard.
+          </Row>
+          <div className="flex flex-wrap items-center justify-between gap-3 py-3">
+            <div>
+              <p className="text-sm font-medium">Your friend code</p>
+              <p className="mt-1 font-mono text-sm tracking-widest">{privacy?.friendCode ?? "\u2026"}</p>
             </div>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!privacy || patchFriends.isPending}
+              onClick={async () => {
+                if (await confirm({ title: "Make a new friend code?", description: "The old code stops working. Existing friends are not affected.", confirmLabel: "Make new code" })) patchFriends.mutate({ resetCode: true });
+              }}
+            >
+              <RefreshCw className="mr-2 h-3.5 w-3.5" />New code
+            </Button>
+          </div>
+        </Section>
+
+        <Section title="Your languages" intro="Public languages can be viewed and copied by anyone with the link. AI help sends a language's reference and questions to the AI provider.">
+          {mine.length === 0 && <p className="py-3 text-sm text-muted-foreground">You haven&rsquo;t made a language yet.</p>}
+          {mine.map((l) => (
+            <div key={l.id} className="flex flex-wrap items-center gap-x-6 gap-y-2 py-3">
+              <Link href={`/languages/${l.id}`} className="min-w-0 flex-1 basis-40 truncate text-sm font-medium hover:underline">{l.name}</Link>
+              <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Switch checked={!!l.isPublic} onCheckedChange={(v) => setLang(l.id, { isPublic: v })} aria-label={`${l.name} is public`} />
+                {l.isPublic ? "Public" : "Private"}
+              </label>
+              <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Switch checked={!!l.aiEnabled} onCheckedChange={(v) => setLang(l.id, { aiEnabled: v })} aria-label={`AI help for ${l.name}`} />
+                AI help
+              </label>
+            </div>
+          ))}
+        </Section>
+
+        <AiKeyCard />
+
+        <Section title="Practice">
+          <Row id="hide-chars" title="Hide the special-letter buttons" on={hideChars} onChange={setHidden}>
+            Keeps answer screens tidy if you type those letters with your keyboard. You can still show them from the practice screen. Kept in this browser only.
+          </Row>
+        </Section>
+
+        <Section title="Your data" intro="Languages, questions and references as one file. Load it again with Import on the Languages page. Pictures and audio are not included, only links to them.">
+          <div className="py-3">
+            <Button variant="outline" disabled={backingUp} onClick={backup}>
+              {backingUp ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+              Download backup
+            </Button>
+          </div>
+        </Section>
+
+        <Card className="border-destructive/40">
+          <CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+            <div className="flex items-start gap-3">
+              <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
+              <div>
+                <h2 className="font-semibold">Delete account</h2>
+                <p className="mt-1 text-sm text-muted-foreground">Permanently remove your account and everything in it. Download a backup first if you might want your languages later.</p>
+              </div>
+            </div>
+            <Button variant="destructive" className="shrink-0" onClick={() => setDeleting(true)}>Delete account</Button>
           </CardContent>
         </Card>
-
-        {isAuthenticated ? (
-          <AiKeyCard />
-        ) : (
-          !isLoading && (
-            <Card>
-              <CardContent className="flex items-center justify-between gap-4 p-5 sm:p-6">
-                <p className="text-sm text-muted-foreground">Sign in to set up AI help.</p>
-                <Button onClick={() => login("/settings")}>Sign in</Button>
-              </CardContent>
-            </Card>
-          )
-        )}
       </div>
+      {deleting && <DeleteAccount onClose={() => setDeleting(false)} />}
+      {confirmDialog}
     </Layout>
   );
 }

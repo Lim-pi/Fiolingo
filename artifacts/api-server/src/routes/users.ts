@@ -11,7 +11,7 @@ const router: IRouter = Router();
 router.get("/users/:id/profile", async (req, res): Promise<void> => {
   const id = String(req.params.id);
   const [user] = await db.select().from(usersTable).where(eq(usersTable.id, id));
-  if (!user) {
+  if (!user || (!user.profilePublic && !(req.isAuthenticated() && req.user.id === user.id))) {
     res.status(404).json({ error: "Profile not found" });
     return;
   }
