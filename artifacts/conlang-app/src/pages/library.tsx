@@ -15,6 +15,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import { addFileToLibrary, fetchLibrary, fileUrl, formatSize, libraryKey, type LibraryItem, type LibraryKind } from "@/lib/library";
+import { useConfirm } from "@/components/confirm-dialog";
 import { cn } from "@/lib/utils";
 
 const FILTERS: { id: "all" | LibraryKind; label: string }[] = [
@@ -178,6 +179,7 @@ export default function LibraryPage() {
   const [viewing, setViewing] = useState<LibraryItem | null>(null);
   const [using, setUsing] = useState<LibraryItem | null>(null);
   const [uploading, setUploading] = useState(false);
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const { data, isLoading } = useQuery({ queryKey: libraryKey, queryFn: fetchLibrary, enabled: isAuthenticated, refetchOnMount: "always" });
 
   const remove = useMutation({
@@ -312,8 +314,8 @@ export default function LibraryPage() {
                         className="ml-auto h-7 w-7 text-muted-foreground hover:text-destructive"
                         aria-label={`Delete ${i.title}`}
                         disabled={remove.isPending}
-                        onClick={() => {
-                          if (window.confirm(`Delete "${i.title}"?${i.objectPath ? " If a question still uses this file, it is kept." : ""}`)) remove.mutate(i);
+                        onClick={async () => {
+                          if (await confirm({ title: `Delete "${i.title}"?`, description: i.objectPath ? "If a question still uses this file, it is kept." : undefined })) remove.mutate(i);
                         }}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -336,6 +338,7 @@ export default function LibraryPage() {
       {dialog === "link" && <LinkDialog onClose={() => setDialog(null)} />}
       {dialog === "note" && <NoteDialog item={null} onClose={() => setDialog(null)} />}
       {viewing && <NoteDialog item={viewing} onClose={() => setViewing(null)} />}
+      {confirmDialog}
       {using && <UseDialog item={using} userId={user?.id} onClose={() => setUsing(null)} />}
     </Layout>
   );

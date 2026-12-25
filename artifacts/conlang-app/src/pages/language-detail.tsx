@@ -1,3 +1,4 @@
+import { useConfirm } from "@/components/confirm-dialog";
 import { BookText, PenLine } from "lucide-react";
 import { NewQuestionButton, NewQuestionDialog } from "@/components/new-question-dialog";
 import { Layout } from "@/components/layout";
@@ -126,6 +127,7 @@ export default function LanguageDetailPage() {
   };
 
   const deleteQuestion = useDeleteQuestion();
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const toggleStar = useToggleStar();
   const copyLanguage = useCopyLanguage();
   const copyQuestion = useCopyQuestion();
@@ -210,7 +212,8 @@ export default function LanguageDetailPage() {
     }
   };
 
-  const handleDelete = (id: number) => {
+  const handleDelete = async (id: number) => {
+    if (!(await confirm({ title: "Delete this question?", description: "Its review history is deleted too." }))) return;
     deleteQuestion.mutate(
       { id },
       {
@@ -555,6 +558,7 @@ export default function LanguageDetailPage() {
           )}
         </div>
       </div>
+      {confirmDialog}
     </Layout>
   );
 }

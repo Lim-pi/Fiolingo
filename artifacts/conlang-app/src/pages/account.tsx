@@ -5,7 +5,6 @@ import { useAuth } from "@workspace/auth-web";
 import { Link } from "wouter";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { AiKeyCard } from "@/components/ai-key-card";
 import { ProgressInsights } from "@/components/progress-insights";
 import { Download, Loader2, LogIn, LogOut, ShieldCheck, UserRound } from "lucide-react";
 
@@ -50,9 +49,9 @@ export default function AccountPage() {
       <div className="mx-auto max-w-3xl space-y-6">
         <header>
           <p className="text-sm font-medium text-primary">Account</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight">Your account</h1>
+          <h1 className="mt-1 font-serif text-3xl font-bold tracking-tight">Your account</h1>
           <p className="mt-2 text-muted-foreground">
-            View your sign-in details and account access.
+            Your sign-in details, backup and public profile. Preferences live in Settings.
           </p>
         </header>
 
@@ -112,8 +111,6 @@ export default function AccountPage() {
             </Card>
 
             <ProgressInsights userId={user.id} />
-
-            <AiKeyCard />
 
             <Card>
               <CardContent className="p-5 sm:p-6">

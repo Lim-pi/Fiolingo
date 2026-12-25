@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { browserTimeZone } from "@/components/daily-goal";
 import { api } from "@/lib/api";
+import { useConfirm } from "@/components/confirm-dialog";
 
 type Card =
   | { userId: string; displayName: string; profileImageUrl: string | null; shared: false }
@@ -41,6 +42,7 @@ export default function FriendsPage() {
   const { user, isAuthenticated, isLoading: authLoading, login } = useAuth();
   const qc = useQueryClient();
   const { toast } = useToast();
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const [code, setCode] = useState("");
   const { data, isLoading } = useQuery({
     queryKey: key(user?.id),
@@ -200,7 +202,9 @@ export default function FriendsPage() {
                             aria-label={`Remove ${c.displayName}`}
                             title="Remove friend"
                             className="cursor-pointer text-muted-foreground hover:text-destructive"
-                            onClick={() => window.confirm(`Remove ${c.displayName} from your friends?`) && remove.mutate(friend.friendshipId)}
+                            onClick={async () => {
+                              if (await confirm({ title: `Remove ${c.displayName} from your friends?`, confirmLabel: "Remove" })) remove.mutate(friend.friendshipId);
+                            }}
                           >
                             <UserMinus className="h-4 w-4" />
                           </button>
@@ -225,6 +229,7 @@ export default function FriendsPage() {
           </>
         )}
       </div>
+      {confirmDialog}
     </Layout>
   );
 }

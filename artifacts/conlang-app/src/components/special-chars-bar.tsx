@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 
-const HIDDEN_KEY = "fiolingo-special-chars-hidden";
-const readHidden = () => {
+export const HIDDEN_KEY = "fiolingo-special-chars-hidden";
+export const readHidden = () => {
   try {
     return localStorage.getItem(HIDDEN_KEY) === "1";
   } catch {

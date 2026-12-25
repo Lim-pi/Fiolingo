@@ -364,7 +364,7 @@ export default function LanguagesPage() {
       <div className="space-y-6 animate-in fade-in duration-500">
         <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight text-foreground flex items-center gap-2">
+            <h1 className="font-serif text-3xl font-bold tracking-tight text-foreground flex items-center gap-2">
               <Globe className="h-8 w-8 text-primary" />
               Languages
             </h1>

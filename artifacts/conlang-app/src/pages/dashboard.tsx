@@ -45,7 +45,7 @@ export default function Dashboard() {
       <div className="space-y-8 animate-in fade-in duration-500">
         <header className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
-            <h1 className="text-4xl font-bold tracking-tight text-foreground">Dashboard</h1>
+            <h1 className="font-serif text-4xl font-bold tracking-tight text-foreground">Dashboard</h1>
             <p className="text-muted-foreground mt-2 text-lg">Your linguistic command center.</p>
           </div>
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">

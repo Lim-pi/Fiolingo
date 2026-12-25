@@ -1,3 +1,4 @@
+import { useConfirm } from "@/components/confirm-dialog";
 import { NewQuestionButton } from "@/components/new-question-dialog";
 import { Layout } from "@/components/layout";
 import { Link, useLocation } from "wouter";
@@ -114,6 +115,7 @@ export default function QuestionsList() {
   );
 
   const deleteQuestion = useDeleteQuestion();
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const toggleStar = useToggleStar();
   const deleteAll = useDeleteAllQuestions();
   const copyQuestion = useCopyQuestion();
@@ -121,7 +123,8 @@ export default function QuestionsList() {
   const personalQuestions = questions?.filter((question) => question.ownerId !== null) ?? [];
   const sharedQuestions = questions?.filter((question) => question.ownerId === null) ?? [];
 
-  const handleDelete = (id: number) => {
+  const handleDelete = async (id: number) => {
+    if (!(await confirm({ title: "Delete this question?", description: "Its review history is deleted too." }))) return;
     deleteQuestion.mutate({ id }, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getListQuestionsQueryKey() });
@@ -252,7 +255,7 @@ export default function QuestionsList() {
       <div className="space-y-6 animate-in fade-in duration-500">
         <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight text-foreground">Questions</h1>
+            <h1 className="font-serif text-3xl font-bold tracking-tight text-foreground">Questions</h1>
             <p className="text-muted-foreground mt-1">Manage your vocabulary and grammar drills.</p>
           </div>
           <div className="flex items-center gap-2">
@@ -375,6 +378,7 @@ export default function QuestionsList() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {confirmDialog}
     </Layout>
   );
 }

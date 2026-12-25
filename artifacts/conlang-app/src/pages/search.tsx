@@ -51,7 +51,7 @@ export default function SearchPage() {
     <Layout>
       <div className="mx-auto max-w-3xl space-y-6">
         <header>
-          <h1 className="text-3xl font-bold tracking-tight">Search</h1>
+          <h1 className="font-serif text-3xl font-bold tracking-tight">Search</h1>
           <p className="mt-2 text-muted-foreground">Look up a word across your questions and reference texts. Accents are ignored.</p>
         </header>
         <div className="relative">

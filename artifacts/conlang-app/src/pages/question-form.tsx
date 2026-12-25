@@ -30,6 +30,7 @@ import { QUESTION_TYPES } from "@/components/new-question-dialog";
 import { uploadToStorage } from "@/lib/upload";
 import { QuestionPreview } from "@/components/question-preview";
 import { AudioRecorder } from "@/components/audio-recorder";
+import { LibraryFilePicker } from "@/components/library-picker";
 import { useConlangFont } from "@/lib/conlang-font";
 import { IMAGE_TYPES } from "@/lib/upload";
 import { LangHintsProvider, LangInput, LangSwitch, useLangHints, langName, otherSide, type LangSide } from "@/components/lang-input";
@@ -810,7 +811,7 @@ function QuestionForm({
         </Button>
 
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">
+          <h1 className="font-serif text-3xl font-bold tracking-tight text-foreground">
             {isEditing ? "Edit Question" : "New Question"}
           </h1>
           <p className="text-muted-foreground mt-1">
@@ -1041,6 +1042,7 @@ function QuestionForm({
                       ? "Upload from device"
                       : "Sign in to upload"}
                   </Button>
+                  {isAuthenticated && <LibraryFilePicker kind="image" disabled={isUploadingImage} onPick={(imagePath) => set({ imagePath, imageUrl: "" })} />}
                   {state.imagePath && (
                     <Button
                       type="button"
@@ -1115,6 +1117,7 @@ function QuestionForm({
                       onError={(message) => toast({ title: "Recording failed", description: message, variant: "destructive" })}
                     />
                   )}
+                  {isAuthenticated && <LibraryFilePicker kind="audio" disabled={isUploadingAudio} onPick={(audioPath) => set({ audioPath })} />}
                   {state.audioPath && (
                     <Button type="button" variant="ghost" onClick={() => set({ audioPath: "" })}>
                       Remove audio

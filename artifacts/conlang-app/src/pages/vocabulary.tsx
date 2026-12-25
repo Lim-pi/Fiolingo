@@ -181,7 +181,7 @@ export default function VocabularyPage() {
           <ArrowLeft className="h-4 w-4" /> {language.name}
         </Link>
         <header>
-          <h1 className="text-3xl font-bold tracking-tight">{language.name} vocabulary</h1>
+          <h1 className="font-serif text-3xl font-bold tracking-tight">{language.name} vocabulary</h1>
           <p className="mt-2 text-muted-foreground">
             Words, phrases and forms from your typed-answer, multiple-choice, fill-in, matching, word-order and paradigm questions.
           </p>

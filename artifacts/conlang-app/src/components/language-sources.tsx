@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
+import { useConfirm } from "@/components/confirm-dialog";
 import { fetchLibrary, libraryKey, readTextFile } from "@/lib/library";
 
 const MAX = 150000;
@@ -253,6 +254,7 @@ function SourceRow({ languageId, s, canEdit }: { languageId: number; s: Source; 
   const [open, setOpen] = useState(false);
   const [content, setContent] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const Icon = ICON[s.kind];
   const del = useMutation({
     mutationFn: () => api(`/languages/${languageId}/sources/${s.id}`, { method: "DELETE" }),
@@ -281,7 +283,7 @@ function SourceRow({ languageId, s, canEdit }: { languageId: number; s: Source; 
           </span>
         </button>
         {s.kind === "link" && s.url && (
-          <a href={s.url} target="_blank" rel="noopener noreferrer nofollow" className="text-muted-foreground hover:text-foreground" title="Open the original page (new tab)" onClick={(e) => { if (!window.confirm(`Open ${s.url} in a new tab?\\nOnly continue if you trust this site.`)) e.preventDefault(); }}>
+          <a href={s.url} target="_blank" rel="noopener noreferrer nofollow" className="text-muted-foreground hover:text-foreground" title="Open the original page (new tab)" onClick={async (e) => { e.preventDefault(); if (await confirm({ title: "Open this page in a new tab?", description: `${s.url} \u2014 only continue if you trust this site.`, confirmLabel: "Open" })) window.open(s.url!, "_blank", "noopener,noreferrer"); }}>
             <Link2 className="h-4 w-4" />
           </a>
         )}
@@ -291,12 +293,13 @@ function SourceRow({ languageId, s, canEdit }: { languageId: number; s: Source; 
           </button>
         )}
         {canEdit && (
-          <button type="button" aria-label={`Remove ${s.title}`} className="cursor-pointer text-muted-foreground hover:text-destructive" onClick={() => window.confirm(`Remove “${s.title}”?`) && del.mutate()}>
+          <button type="button" aria-label={`Remove ${s.title}`} className="cursor-pointer text-muted-foreground hover:text-destructive" onClick={async () => { if (await confirm({ title: `Remove “${s.title}”?`, description: "The text is no longer used for AI help. Your library copy, if any, stays.", confirmLabel: "Remove" })) del.mutate(); }}>
             <Trash2 className="h-4 w-4" />
           </button>
         )}
       </div>
       {editing && <EditDialog languageId={languageId} s={s} onClose={() => setEditing(false)} />}
+      {confirmDialog}
       {open && (
         <pre className="mx-3 mb-3 max-h-80 overflow-auto whitespace-pre-wrap rounded-md bg-muted/50 p-3 font-sans text-sm">{content ?? "Loading…"}</pre>
       )}
