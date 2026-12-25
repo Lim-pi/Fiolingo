@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Home, List, Play, BookOpen, Globe, Menu, Search, Trophy, Users, X, LogIn, LogOut, UserRound } from "lucide-react";
+import { Home, LibraryBig, List, Play, BookOpen, Globe, Menu, Search, Trophy, Users, X, LogIn, LogOut, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { useAuth } from "@workspace/auth-web";
@@ -17,6 +17,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { href: "/languages", label: "Languages", icon: Globe },
     { href: "/practice", label: "Practice", icon: Play },
     { href: "/questions", label: "Questions", icon: List },
+    { href: "/library", label: "Library", icon: LibraryBig },
     { href: "/search", label: "Search", icon: Search },
     { href: "/badges", label: "Badges", icon: Trophy },
     { href: "/friends", label: "Friends", icon: Users },

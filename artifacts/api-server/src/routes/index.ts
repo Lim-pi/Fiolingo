@@ -13,6 +13,7 @@ import badgesRouter from "./badges";
 import friendsRouter from "./friends";
 import scriptRouter from "./script";
 import sourcesRouter from "./sources";
+import libraryRouter from "./library";
 
 const router: IRouter = Router();
 
@@ -30,5 +31,6 @@ router.use(badgesRouter);
 router.use(friendsRouter);
 router.use(scriptRouter);
 router.use(sourcesRouter);
+router.use(libraryRouter);
 
 export default router;

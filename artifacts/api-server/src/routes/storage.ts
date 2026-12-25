@@ -7,7 +7,7 @@ import {
   RequestUploadUrlResponse,
 } from '@workspace/api-zod';
 import { db, imageBlobsTable, imageUploadsTable } from '@workspace/db';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import express, { Router, type IRouter, type Request, type Response } from 'express';
 
 // Images and short audio clips are stored in Postgres (table image_blobs). The three-step flow below
@@ -20,6 +20,10 @@ const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 const MAX_AUDIO_SIZE = 5 * 1024 * 1024;
 const MAX_SVG_SIZE = 1024 * 1024;
 const MAX_FONT_SIZE = 4 * 1024 * 1024;
+const MAX_PDF_SIZE = 15 * 1024 * 1024;
+const PDF_TYPE = 'application/pdf';
+// Total stored per person (the free database is small)
+const USER_QUOTA = 100 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set([
   'image/avif',
   'image/gif',
@@ -46,6 +50,7 @@ const ALLOWED_AUDIO_TYPES = new Set([
 function maxSizeFor(contentType: string): number | null {
   if (ALLOWED_IMAGE_TYPES.has(contentType)) return MAX_IMAGE_SIZE;
   if (contentType === SVG_TYPE) return MAX_SVG_SIZE;
+  if (contentType === PDF_TYPE) return MAX_PDF_SIZE;
   if (ALLOWED_FONT_TYPES.has(contentType)) return MAX_FONT_SIZE;
   if (ALLOWED_AUDIO_TYPES.has(contentType)) return MAX_AUDIO_SIZE;
   return null;
@@ -96,8 +101,16 @@ router.post(
       const maxSize = maxSizeFor(contentType.toLowerCase());
       if (maxSize === null || size > maxSize || size <= 0) {
         res.status(400).json({
-          error: 'Use a supported image (up to 10 MiB), SVG (up to 1 MiB), audio (up to 5 MiB) or font file (up to 4 MiB)',
+          error: 'Use a supported image (up to 10 MiB), SVG (up to 1 MiB), PDF (up to 15 MiB), audio (up to 5 MiB) or font file (up to 4 MiB)',
         });
+        return;
+      }
+      const [used] = await db
+        .select({ n: sql<number>`coalesce(sum(${imageUploadsTable.fileSize}), 0)` })
+        .from(imageUploadsTable)
+        .where(eq(imageUploadsTable.ownerId, req.user.id));
+      if (Number(used?.n ?? 0) + size > USER_QUOTA) {
+        res.status(400).json({ error: 'Your storage is full (100 MB). Delete files in your Library to make room.' });
         return;
       }
 
@@ -133,7 +146,7 @@ router.post(
  */
 router.put(
   '/storage/uploads/:id/data',
-  express.raw({ type: () => true, limit: MAX_FONT_SIZE }),
+  express.raw({ type: () => true, limit: MAX_PDF_SIZE }),
   async (req: Request, res: Response): Promise<void> => {
     if (!req.isAuthenticated()) {
       res.status(401).json({ error: 'Unauthorized' });
@@ -178,6 +191,10 @@ router.put(
 
       if (upload.contentType === SVG_TYPE && !svgIsSafe(body)) {
         res.status(400).json({ error: 'That SVG is invalid or contains scripts or external links. Export a plain SVG (paths and shapes only).' });
+        return;
+      }
+      if (upload.contentType === PDF_TYPE && body.subarray(0, 5).toString('latin1') !== '%PDF-') {
+        res.status(400).json({ error: 'That does not look like a PDF file.' });
         return;
       }
       if (ALLOWED_FONT_TYPES.has(upload.contentType) && !fontMatches(body, upload.contentType)) {
@@ -285,6 +302,7 @@ router.get('/storage/objects/uploads/:id', async (req: Request, res: Response) =
     res.setHeader('Accept-Ranges', 'bytes');
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (row.contentType === PDF_TYPE) res.setHeader('Content-Disposition', 'attachment');
     if (row.contentType === SVG_TYPE) {
       // Even if opened directly, an SVG may not run scripts or load anything.
       res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox");

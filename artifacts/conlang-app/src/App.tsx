@@ -15,6 +15,7 @@ import AccountPage from "@/pages/account";
 import ProfilePage from "@/pages/profile";
 import LoginPage from "@/pages/login";
 import BadgesPage from "@/pages/badges";
+import LibraryPage from "@/pages/library";
 import FriendsPage from "@/pages/friends";
 import ScriptPage from "@/pages/script";
 
@@ -39,6 +40,7 @@ function Router() {
       <Route path="/search" component={SearchPage} />
       <Route path="/questions/new" component={QuestionForm} />
       <Route path="/questions/:id/edit" component={QuestionForm} />
+      <Route path="/library" component={LibraryPage} />
       <Route path="/badges" component={BadgesPage} />
       <Route path="/friends" component={FriendsPage} />
       <Route path="/account" component={AccountPage} />

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, FileText, FileUp, Globe, Link2, Loader2, Pencil, Plus, ShieldAlert, Trash2 } from "lucide-react";
+import { Library, BookOpen, FileText, FileUp, Globe, Link2, Loader2, Pencil, Plus, ShieldAlert, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
+import { fetchLibrary, libraryKey, readTextFile } from "@/lib/library";
 
 const MAX = 150000;
 const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
@@ -33,23 +34,6 @@ const ICON = { text: FileText, pdf: FileUp, link: Globe } as const;
 
 type Step = "choose" | "edit";
 type Kind = "text" | "pdf" | "link";
-
-/** Read a text file whatever its encoding: UTF-8/16, else Windows-1252. */
-async function readTextFile(file: File): Promise<string> {
-  const buf = await file.arrayBuffer();
-  const b = new Uint8Array(buf);
-  let text: string;
-  if (b[0] === 0xff && b[1] === 0xfe) text = new TextDecoder("utf-16le").decode(buf);
-  else if (b[0] === 0xfe && b[1] === 0xff) text = new TextDecoder("utf-16be").decode(buf);
-  else {
-    try {
-      text = new TextDecoder("utf-8", { fatal: true }).decode(buf);
-    } catch {
-      text = new TextDecoder("windows-1252").decode(buf);
-    }
-  }
-  return text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").normalize("NFC");
-}
 
 function AddDialog({ languageId, mode, isPublic, onClose }: { languageId: number; mode: Kind | "file"; isPublic: boolean; onClose: () => void }) {
   const { toast } = useToast();
@@ -324,6 +308,7 @@ function SourceRow({ languageId, s, canEdit }: { languageId: number; s: Source; 
 export function LanguageSources({ languageId, isOwner, isPublic, extra }: { languageId: number; isOwner: boolean; isPublic: boolean; extra?: React.ReactNode }) {
   const { data } = useSources(languageId);
   const [adding, setAdding] = useState<Kind | "file" | null>(null);
+  const [fromLibrary, setFromLibrary] = useState(false);
   const sources = data?.sources ?? [];
   return (
     <div className="space-y-3">
@@ -343,6 +328,7 @@ export function LanguageSources({ languageId, isOwner, isPublic, extra }: { lang
                 <DropdownMenuItem onSelect={() => setAdding("text")}><FileText className="mr-2 h-4 w-4" />Write or paste text</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setAdding("file")}><FileUp className="mr-2 h-4 w-4" />PDF or text file</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setAdding("link")}><Globe className="mr-2 h-4 w-4" />Web page</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setFromLibrary(true)}><Library className="mr-2 h-4 w-4" />From your library</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           )}
@@ -355,7 +341,54 @@ export function LanguageSources({ languageId, isOwner, isPublic, extra }: { lang
           {sources.map((s) => <SourceRow key={s.id} languageId={languageId} s={s} canEdit={isOwner} />)}
         </ul>
       )}
+      {fromLibrary && <LibraryPicker languageId={languageId} onClose={() => setFromLibrary(false)} />}
       {adding && <AddDialog languageId={languageId} mode={adding} isPublic={isPublic} onClose={() => setAdding(null)} />}
     </div>
+  );
+}
+
+
+/** Pick notes, links and PDFs from the personal library and add them as references. */
+function LibraryPicker({ languageId, onClose }: { languageId: number; onClose: () => void }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const { data, isLoading } = useQuery({ queryKey: libraryKey, queryFn: fetchLibrary });
+  const usable = (data?.items ?? []).filter((i) => i.saved && i.id !== null && i.chars > 0);
+  const add = useMutation({
+    mutationFn: (id: number) => api(`/library/${id}/to-reference`, { method: "POST", body: { languageId } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: sourcesKey(languageId) });
+      toast({ title: "Reference added" });
+      onClose();
+    },
+    onError: (e) => toast({ title: e instanceof Error ? e.message : "Could not add it", variant: "destructive" }),
+  });
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Add from your library</DialogTitle>
+          <DialogDescription>Notes, saved web pages and PDFs with readable text.</DialogDescription>
+        </DialogHeader>
+        <div className="max-h-80 space-y-1 overflow-y-auto">
+          {isLoading && <p className="py-6 text-center text-sm text-muted-foreground">Loading&hellip;</p>}
+          {!isLoading && usable.length === 0 && (
+            <p className="py-6 text-center text-sm text-muted-foreground">Nothing here yet. Add notes, links or PDFs on the Library page first.</p>
+          )}
+          {usable.map((i) => (
+            <button
+              key={i.key}
+              type="button"
+              disabled={add.isPending}
+              onClick={() => add.mutate(i.id!)}
+              className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left text-sm hover:bg-secondary"
+            >
+              <span className="min-w-0 truncate font-medium">{i.title}</span>
+              <span className="shrink-0 text-xs capitalize text-muted-foreground">{i.kind}</span>
+            </button>
+          ))}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
