@@ -5,6 +5,7 @@
  * Conlang Practice App API
  * OpenAPI spec version: 0.1.0
  */
+import type { LanguageInputCourseMode } from './languageInputCourseMode';
 
 export interface LanguageInput {
   /** @minLength 1 */
@@ -16,5 +17,6 @@ export interface LanguageInput {
   nativeLanguage?: string;
   /** @nullable */
   fontPath?: string | null;
+  courseMode?: LanguageInputCourseMode;
   aiEnabled?: boolean;
 }

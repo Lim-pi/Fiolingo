@@ -75,6 +75,18 @@ export interface ErrorEnvelope {
   error: string;
 }
 
+/**
+ * How units unlock for the learner. off means everything is open.
+ */
+export type LanguageCourseMode = typeof LanguageCourseMode[keyof typeof LanguageCourseMode];
+
+
+export const LanguageCourseMode = {
+  off: 'off',
+  completion: 'completion',
+  accuracy: 'accuracy',
+} as const;
+
 export interface Language {
   id: number;
   /**
@@ -99,6 +111,8 @@ export interface Language {
      * @nullable
      */
   fontPath?: string | null;
+  /** How units unlock for the learner. off means everything is open. */
+  courseMode?: LanguageCourseMode;
   /** Owner allows sending this language's reference and questions to the AI provider. */
   aiEnabled?: boolean;
   /** Number of questions in this language */
@@ -187,6 +201,15 @@ export interface AiDraftResult {
   remaining: number;
 }
 
+export type LanguageInputCourseMode = typeof LanguageInputCourseMode[keyof typeof LanguageInputCourseMode];
+
+
+export const LanguageInputCourseMode = {
+  off: 'off',
+  completion: 'completion',
+  accuracy: 'accuracy',
+} as const;
+
 export interface LanguageInput {
   /** @minLength 1 */
   name: string;
@@ -197,6 +220,7 @@ export interface LanguageInput {
   nativeLanguage?: string;
   /** @nullable */
   fontPath?: string | null;
+  courseMode?: LanguageInputCourseMode;
   aiEnabled?: boolean;
 }
 
@@ -204,6 +228,15 @@ export interface LanguageImportInput {
   language: LanguageInput;
   questions: QuestionInput[];
 }
+
+export type LanguageUpdateCourseMode = typeof LanguageUpdateCourseMode[keyof typeof LanguageUpdateCourseMode];
+
+
+export const LanguageUpdateCourseMode = {
+  off: 'off',
+  completion: 'completion',
+  accuracy: 'accuracy',
+} as const;
 
 export interface LanguageUpdate {
   /** @minLength 1 */
@@ -215,6 +248,7 @@ export interface LanguageUpdate {
   nativeLanguage?: string;
   /** @nullable */
   fontPath?: string | null;
+  courseMode?: LanguageUpdateCourseMode;
   aiEnabled?: boolean;
 }
 

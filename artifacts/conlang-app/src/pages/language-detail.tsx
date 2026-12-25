@@ -1,3 +1,4 @@
+import { CoursePath, useCourse } from "@/components/course-path";
 import { useConfirm } from "@/components/confirm-dialog";
 import { BookText, PenLine } from "lucide-react";
 import { NewQuestionButton, NewQuestionDialog } from "@/components/new-question-dialog";
@@ -42,6 +43,7 @@ import {
   Share2,
   ChevronDown,
   ListPlus,
+  Lock,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -242,6 +244,8 @@ export default function LanguageDetailPage() {
     });
   const hasUnits = !!filteredQuestions?.some((q) => q.unit);
   const canPractice = !!user && (language?.ownerId === user.id || language?.ownerId === null);
+  const { data: course } = useCourse(languageId, user?.id, canPractice && language?.ownerId === user?.id);
+  const lockedUnits = new Set((course?.units ?? []).filter((u) => !u.unlocked).map((u) => u.name));
 
   if (languageLoading) {
     return (
@@ -397,6 +401,8 @@ export default function LanguageDetailPage() {
           </div>
         </Card>
 
+        {course && <CoursePath languageId={language.id} course={course} />}
+
         <NewQuestionDialog open={pickerOpen} onOpenChange={setPickerOpen} languageId={language.id} />
         {language.ownerId === user?.id && (
           <BulkAdd languageId={language.id} open={bulkOpen} onOpenChange={setBulkOpen} />
@@ -453,7 +459,10 @@ export default function LanguageDetailPage() {
                   {showHeader && (
                     <div className="flex items-center justify-between gap-3 pt-3">
                       <h2 className="text-lg font-semibold tracking-tight">{q.unit ?? "No unit"}</h2>
-                      {q.unit && canPractice && (
+                      {q.unit && canPractice && lockedUnits.has(q.unit) && (
+                        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><Lock className="h-3.5 w-3.5" /> Locked</span>
+                      )}
+                      {q.unit && canPractice && !lockedUnits.has(q.unit) && (
                         <Link href={`/practice?languageId=${language.id}&unit=${encodeURIComponent(q.unit)}`}>
                           <Button size="sm" variant="outline" className="bg-background">
                             <Play className="mr-1.5 h-3.5 w-3.5" /> Practice unit

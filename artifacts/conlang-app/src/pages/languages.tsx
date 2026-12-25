@@ -79,7 +79,7 @@ export default function LanguagesPage() {
   const importInputRef = useRef<HTMLInputElement>(null);
 
   const [fontBusy, setFontBusy] = useState(false);
-  const [formData, setFormData] = useState({ name: "", description: "", isPublic: false, specialChars: "", aiEnabled: false, nativeLanguage: "English", fontPath: "" });
+  const [formData, setFormData] = useState({ name: "", description: "", isPublic: false, specialChars: "", aiEnabled: false, nativeLanguage: "English", fontPath: "", courseMode: "off" as "off" | "completion" | "accuracy" });
 
   const { data: languages, isLoading, isError, refetch } = useListLanguages({
     query: {
@@ -107,12 +107,12 @@ export default function LanguagesPage() {
       login(`${window.location.pathname}${window.location.search}`);
       return;
     }
-    setFormData({ name: "", description: "", isPublic: false, specialChars: "", aiEnabled: false, nativeLanguage: "English", fontPath: "" });
+    setFormData({ name: "", description: "", isPublic: false, specialChars: "", aiEnabled: false, nativeLanguage: "English", fontPath: "", courseMode: "off" as "off" | "completion" | "accuracy" });
     setIsCreateOpen(true);
   };
 
   const handleOpenEdit = (lang: Language) => {
-    setFormData({ name: lang.name, description: lang.description || "", isPublic: !!lang.isPublic, specialChars: lang.specialChars ?? "", aiEnabled: !!lang.aiEnabled, nativeLanguage: lang.nativeLanguage || "English", fontPath: lang.fontPath ?? "" });
+    setFormData({ name: lang.name, description: lang.description || "", isPublic: !!lang.isPublic, specialChars: lang.specialChars ?? "", aiEnabled: !!lang.aiEnabled, nativeLanguage: lang.nativeLanguage || "English", fontPath: lang.fontPath ?? "", courseMode: (lang.courseMode ?? "off") as "off" | "completion" | "accuracy" });
     setEditingLanguage(lang);
   };
 
@@ -125,7 +125,7 @@ export default function LanguagesPage() {
 
     if (editingLanguage) {
       updateLanguage.mutate(
-        { id: editingLanguage.id, data: { name: formData.name.trim(), description: formData.description.trim(), isPublic: formData.isPublic, specialChars: formData.specialChars, aiEnabled: formData.aiEnabled, nativeLanguage: formData.nativeLanguage.trim() || "English", fontPath: formData.fontPath || null } },
+        { id: editingLanguage.id, data: { name: formData.name.trim(), description: formData.description.trim(), isPublic: formData.isPublic, specialChars: formData.specialChars, aiEnabled: formData.aiEnabled, nativeLanguage: formData.nativeLanguage.trim() || "English", fontPath: formData.fontPath || null, courseMode: formData.courseMode } },
         {
           onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: getListLanguagesQueryKey() });
@@ -137,7 +137,7 @@ export default function LanguagesPage() {
       );
     } else {
       createLanguage.mutate(
-        { data: { name: formData.name.trim(), description: formData.description.trim(), isPublic: formData.isPublic, specialChars: formData.specialChars, aiEnabled: formData.aiEnabled, nativeLanguage: formData.nativeLanguage.trim() || "English", fontPath: formData.fontPath || null } },
+        { data: { name: formData.name.trim(), description: formData.description.trim(), isPublic: formData.isPublic, specialChars: formData.specialChars, aiEnabled: formData.aiEnabled, nativeLanguage: formData.nativeLanguage.trim() || "English", fontPath: formData.fontPath || null, courseMode: formData.courseMode } },
         {
           onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: getListLanguagesQueryKey() });
@@ -504,6 +504,20 @@ export default function LanguagesPage() {
                   placeholder="English"
                 />
                 <p className="text-xs text-muted-foreground">The language you translate to and from. Used for hints in the question form and the vocabulary list.</p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="courseMode">Course path</Label>
+                <select
+                  id="courseMode"
+                  value={formData.courseMode}
+                  onChange={(e) => setFormData({ ...formData, courseMode: e.target.value as "off" | "completion" | "accuracy" })}
+                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                >
+                  <option value="off">Off: all units are open</option>
+                  <option value="completion">Unlock the next unit after answering every question</option>
+                  <option value="accuracy">Unlock the next unit at 80% correct</option>
+                </select>
+                <p className="text-xs text-muted-foreground">Units follow their names in order, so number them: &ldquo;1. Greetings&rdquo;, &ldquo;2. Family&rdquo;. Locked units stay out of your practice queue.</p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="fontFile">Font for your writing system (optional)</Label>

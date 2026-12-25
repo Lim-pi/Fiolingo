@@ -83,6 +83,7 @@ router.post("/languages", async (req, res): Promise<void> => {
       aiEnabled: parsed.data.aiEnabled ?? false,
       nativeLanguage: cleanNative(parsed.data.nativeLanguage),
       fontPath: cleanFont(parsed.data.fontPath),
+      courseMode: parsed.data.courseMode ?? "off",
     })
     .returning();
   res.status(201).json({ ...lang, questionCount: 0 });
@@ -255,6 +256,7 @@ router.post("/languages/:id/copy", async (req, res): Promise<void> => {
         specialChars: source.specialChars,
         nativeLanguage: source.nativeLanguage,
         fontPath: source.fontPath,
+        courseMode: source.courseMode,
       })
       .returning();
     copied = newLang;
@@ -349,6 +351,7 @@ router.patch("/languages/:id", async (req, res): Promise<void> => {
   }
   if (parsed.data.isPublic !== undefined) updateData.isPublic = parsed.data.isPublic;
   if (parsed.data.nativeLanguage !== undefined) updateData.nativeLanguage = cleanNative(parsed.data.nativeLanguage);
+  if (parsed.data.courseMode !== undefined) updateData.courseMode = parsed.data.courseMode;
   if (parsed.data.fontPath !== undefined) updateData.fontPath = cleanFont(parsed.data.fontPath);
   if (parsed.data.aiEnabled !== undefined) updateData.aiEnabled = parsed.data.aiEnabled;
   if (parsed.data.specialChars !== undefined) {

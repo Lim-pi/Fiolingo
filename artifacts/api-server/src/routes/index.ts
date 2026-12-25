@@ -15,6 +15,7 @@ import scriptRouter from "./script";
 import sourcesRouter from "./sources";
 import libraryRouter from "./library";
 import privacyRouter from "./privacy";
+import courseRouter from "./course";
 
 const router: IRouter = Router();
 
@@ -34,5 +35,6 @@ router.use(scriptRouter);
 router.use(sourcesRouter);
 router.use(libraryRouter);
 router.use(privacyRouter);
+router.use(courseRouter);
 
 export default router;

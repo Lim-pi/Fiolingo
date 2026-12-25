@@ -5,6 +5,7 @@
  * Conlang Practice App API
  * OpenAPI spec version: 0.1.0
  */
+import type { LanguageCourseMode } from './languageCourseMode';
 
 export interface Language {
   id: number;
@@ -30,6 +31,8 @@ export interface Language {
      * @nullable
      */
   fontPath?: string | null;
+  /** How units unlock for the learner. off means everything is open. */
+  courseMode?: LanguageCourseMode;
   /** Owner allows sending this language's reference and questions to the AI provider. */
   aiEnabled?: boolean;
   /** Number of questions in this language */

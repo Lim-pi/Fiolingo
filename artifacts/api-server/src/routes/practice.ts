@@ -21,6 +21,7 @@ import { ensureAllUserProgress, ensureUserProgress } from "../lib/practice-progr
 import { sm2 } from "../lib/srs";
 import { parseTimeZone } from "../lib/timezone";
 import { getStreak } from "../lib/streak";
+import { lockedUnitsCondition } from "../lib/course";
 import {
   awardXp,
   hasRecentXp,
@@ -57,6 +58,10 @@ router.get("/practice/due", async (req, res): Promise<void> => {
     conditions.push(eq(questionsTable.languageId, query.data.languageId));
   }
   if (query.data.unit) conditions.push(eq(questionsTable.unit, query.data.unit));
+  if (req.user) {
+    const locked = await lockedUnitsCondition(req.user.id);
+    if (locked) conditions.push(locked);
+  }
 
   const dueCards = await db
     .select({

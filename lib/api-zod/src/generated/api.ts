@@ -175,6 +175,7 @@ export const ListLanguagesResponseItem = zod.object({
   "specialChars": zod.string().nullish().describe('Space-separated letters offered as buttons under answer inputs.'),
   "nativeLanguage": zod.string().optional().describe('Language that meanings and translations are written in, e.g. English.'),
   "fontPath": zod.string().nullish().describe('Storage path of an uploaded font used to show and type this language\'s own script.'),
+  "courseMode": zod.enum(['off', 'completion', 'accuracy']).optional().describe('How units unlock for the learner. off means everything is open.'),
   "aiEnabled": zod.boolean().optional().describe('Owner allows sending this language\'s reference and questions to the AI provider.'),
   "questionCount": zod.number().optional().describe('Number of questions in this language'),
   "createdAt": zod.coerce.date()
@@ -198,6 +199,7 @@ export const CreateLanguageBody = zod.object({
   "specialChars": zod.string().optional(),
   "nativeLanguage": zod.string().max(createLanguageBodyNativeLanguageMax).optional(),
   "fontPath": zod.string().nullish(),
+  "courseMode": zod.enum(['off', 'completion', 'accuracy']).optional(),
   "aiEnabled": zod.boolean().optional()
 })
 
@@ -220,6 +222,7 @@ export const ImportLanguageBody = zod.object({
   "specialChars": zod.string().optional(),
   "nativeLanguage": zod.string().max(importLanguageBodyLanguageNativeLanguageMax).optional(),
   "fontPath": zod.string().nullish(),
+  "courseMode": zod.enum(['off', 'completion', 'accuracy']).optional(),
   "aiEnabled": zod.boolean().optional()
 }),
   "questions": zod.array(zod.object({
@@ -249,6 +252,7 @@ export const GetLanguageResponse = zod.object({
   "specialChars": zod.string().nullish().describe('Space-separated letters offered as buttons under answer inputs.'),
   "nativeLanguage": zod.string().optional().describe('Language that meanings and translations are written in, e.g. English.'),
   "fontPath": zod.string().nullish().describe('Storage path of an uploaded font used to show and type this language\'s own script.'),
+  "courseMode": zod.enum(['off', 'completion', 'accuracy']).optional().describe('How units unlock for the learner. off means everything is open.'),
   "aiEnabled": zod.boolean().optional().describe('Owner allows sending this language\'s reference and questions to the AI provider.'),
   "questionCount": zod.number().optional().describe('Number of questions in this language'),
   "createdAt": zod.coerce.date()
@@ -274,6 +278,7 @@ export const UpdateLanguageBody = zod.object({
   "specialChars": zod.string().optional(),
   "nativeLanguage": zod.string().max(updateLanguageBodyNativeLanguageMax).optional(),
   "fontPath": zod.string().nullish(),
+  "courseMode": zod.enum(['off', 'completion', 'accuracy']).optional(),
   "aiEnabled": zod.boolean().optional()
 })
 
@@ -286,6 +291,7 @@ export const UpdateLanguageResponse = zod.object({
   "specialChars": zod.string().nullish().describe('Space-separated letters offered as buttons under answer inputs.'),
   "nativeLanguage": zod.string().optional().describe('Language that meanings and translations are written in, e.g. English.'),
   "fontPath": zod.string().nullish().describe('Storage path of an uploaded font used to show and type this language\'s own script.'),
+  "courseMode": zod.enum(['off', 'completion', 'accuracy']).optional().describe('How units unlock for the learner. off means everything is open.'),
   "aiEnabled": zod.boolean().optional().describe('Owner allows sending this language\'s reference and questions to the AI provider.'),
   "questionCount": zod.number().optional().describe('Number of questions in this language'),
   "createdAt": zod.coerce.date()
@@ -861,6 +867,7 @@ export const GetUserProfileResponse = zod.object({
   "specialChars": zod.string().nullish().describe('Space-separated letters offered as buttons under answer inputs.'),
   "nativeLanguage": zod.string().optional().describe('Language that meanings and translations are written in, e.g. English.'),
   "fontPath": zod.string().nullish().describe('Storage path of an uploaded font used to show and type this language\'s own script.'),
+  "courseMode": zod.enum(['off', 'completion', 'accuracy']).optional().describe('How units unlock for the learner. off means everything is open.'),
   "aiEnabled": zod.boolean().optional().describe('Owner allows sending this language\'s reference and questions to the AI provider.'),
   "questionCount": zod.number().optional().describe('Number of questions in this language'),
   "createdAt": zod.coerce.date()

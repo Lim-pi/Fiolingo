@@ -5,6 +5,7 @@
  * Conlang Practice App API
  * OpenAPI spec version: 0.1.0
  */
+import type { LanguageUpdateCourseMode } from './languageUpdateCourseMode';
 
 export interface LanguageUpdate {
   /** @minLength 1 */
@@ -16,5 +17,6 @@ export interface LanguageUpdate {
   nativeLanguage?: string;
   /** @nullable */
   fontPath?: string | null;
+  courseMode?: LanguageUpdateCourseMode;
   aiEnabled?: boolean;
 }
