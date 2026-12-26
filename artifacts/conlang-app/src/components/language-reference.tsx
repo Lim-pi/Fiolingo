@@ -26,6 +26,7 @@ function describe(q: QuestionInput): string {
     const o = (c.options as string[]) ?? [];
     return `Options: ${o.join(" / ")} (correct: ${o[Number(c.correctIndex)]})`;
   }
+  if (q.type === "arrange") return `Build: ${((c.answer as string[]) ?? []).join(" ")}`;
   return `${c.sentence} → ${c.answer}`;
 }
 

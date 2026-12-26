@@ -144,7 +144,7 @@ router.post("/ai/explain", async (req, res): Promise<void> => {
   if (result) res.json({ explanation: result.value, remaining: result.remaining });
 });
 
-const DRAFT_TYPES = ["type_answer", "multiple_choice", "cloze"] as const;
+const DRAFT_TYPES = ["type_answer", "multiple_choice", "cloze", "arrange"] as const;
 
 type Draft = { type: (typeof DRAFT_TYPES)[number]; prompt: string; content: Record<string, unknown>; tags: string[] };
 
@@ -177,6 +177,12 @@ export function cleanDraft(raw: unknown): Draft | null {
     const idx = Number(c.correctIndex);
     if (options.length < 2 || !Number.isInteger(idx) || idx < 0 || idx >= options.length) return null;
     return { type, prompt, content: { options, correctIndex: idx, ...sourceFields(c) }, tags: ["ai-draft"] };
+  }
+  if (type === "arrange") {
+    const tiles = Array.isArray(c.answer) ? c.answer.map(str).filter(Boolean).slice(0, 14) : [];
+    if (tiles.length < 2) return null;
+    const distractors = Array.isArray(c.distractors) ? c.distractors.map(str).filter(Boolean).slice(0, 4) : [];
+    return { type, prompt, content: { answer: tiles, distractors, ...sourceFields(c) }, tags: ["ai-draft"] };
   }
   const sentence = str(c.sentence);
   const answer = str(c.answer);
@@ -237,8 +243,8 @@ router.post("/ai/draft", async (req, res): Promise<void> => {
         parsed.data.topic ? `Focus on: ${parsed.data.topic}` : "",
         existing.length ? `Questions that already exist (avoid duplicates):\n${existing.map(e => `- ${e.prompt}`).join("\n")}` : "",
         `Write ${count} varied practice questions using only words and rules found in the reference.`,
-        `Return a JSON object {"questions": [...]}. Each item: {"type": "type_answer"|"multiple_choice"|"cloze", "prompt": string, "content": ...}.`,
-        `type_answer content: {"answer": string, "acceptedVariants": string[], "source": string, "sourceLang": "conlang"|"native"}. multiple_choice content: {"options": string[], "correctIndex": number, "source": string, "sourceLang": "conlang"|"native"}. For these two, "source" is the bare word or phrase the learner is shown (without "Translate:"), and "sourceLang" says whether it is written in ${lang.name} ("conlang") or in the learner's own language ("native"); the answer is in the other language. cloze content: {"sentence": string containing ___ once for the blank, "answer": string, "translation": string}.`,
+        `Return a JSON object {"questions": [...]}. Each item: {"type": "type_answer"|"multiple_choice"|"cloze"|"arrange", "prompt": string, "content": ...}.`,
+        `type_answer content: {"answer": string, "acceptedVariants": string[], "source": string, "sourceLang": "conlang"|"native"}. multiple_choice content: {"options": string[], "correctIndex": number, "source": string, "sourceLang": "conlang"|"native"}. For these two, "source" is the bare word or phrase the learner is shown (without "Translate:"), and "sourceLang" says whether it is written in ${lang.name} ("conlang") or in the learner's own language ("native"); the answer is in the other language. arrange content (a sentence the learner builds from word tiles): {"answer": the words of a correct sentence in ${lang.name}, in order, as a string array (one word per tile), "distractors": up to 3 extra wrong words from the reference, "source": the sentence in the learner's own language, "sourceLang": "native"}. Include a few arrange items when the reference has enough words to form sentences. cloze content: {"sentence": string containing ___ once for the blank, "answer": string, "translation": string}.`,
         "Prompts are shown to the learner in English, for example: Translate: \"water\".",
       ]
         .filter(Boolean)
