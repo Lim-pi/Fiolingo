@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { useAuth } from "@workspace/auth-web";
 import { BadgeToaster } from "@/components/badge-toaster";
+import { ReminderNotifier } from "@/components/reminder-notifier";
 
 function AccountMenu({ onNavigate, compact = false }: { onNavigate?: () => void; compact?: boolean }) {
   const [, setLocation] = useLocation();
@@ -61,6 +62,7 @@ function AccountMenu({ onNavigate, compact = false }: { onNavigate?: () => void;
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {
+  const { user, isAuthenticated } = useAuth();
   const [location] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -100,6 +102,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen w-full bg-background text-foreground">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground">Skip to content</a>
       <BadgeToaster />
+      {isAuthenticated && user && <ReminderNotifier userId={user.id} />}
       {/* Desktop sidebar */}
       <aside className="hidden md:sticky md:top-0 md:flex md:h-screen w-64 border-r border-border bg-sidebar flex-col shrink-0">
         <div className="flex items-center gap-3 p-6 text-sidebar-foreground">

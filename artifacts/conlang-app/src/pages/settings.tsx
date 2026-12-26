@@ -17,6 +17,7 @@ import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import { downloadBackup } from "@/lib/backup";
+import { loadReminder, reminderSupported, saveReminder } from "@/lib/reminder";
 
 interface Privacy {
   profilePublic: boolean;
@@ -90,6 +91,19 @@ export default function SettingsPage() {
   const qc = useQueryClient();
   const { confirm, dialog: confirmDialog } = useConfirm();
   const [hideChars, setHideChars] = useState(readHidden);
+  const [reminder, setReminder] = useState(loadReminder);
+  const updateReminder = async (next: { enabled?: boolean; time?: string }) => {
+    const merged = { ...reminder, ...next };
+    if (next.enabled && Notification.permission !== "granted") {
+      const p = await Notification.requestPermission();
+      if (p !== "granted") {
+        toast({ title: "Notifications are blocked", description: "Allow notifications for this site in your browser settings, then try again.", variant: "destructive" });
+        return;
+      }
+    }
+    setReminder(merged);
+    saveReminder(merged);
+  };
   const [backingUp, setBackingUp] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -217,6 +231,20 @@ export default function SettingsPage() {
             Keeps answer screens tidy if you type those letters with your keyboard. You can still show them from the practice screen. Kept in this browser only.
           </Row>
         </Section>
+
+        {reminderSupported() && (
+          <Section title="Daily reminder" intro="A browser notification if you haven't reached your daily goal by the time you choose. It appears while Fiolingo is open in a tab, and is kept in this browser only.">
+            <Row id="reminder" title="Remind me to practice" on={reminder.enabled} onChange={(v) => updateReminder({ enabled: v })}>
+              Needs your browser's permission to show notifications.
+            </Row>
+            {reminder.enabled && (
+              <div className="flex items-center gap-3 py-3">
+                <Label htmlFor="reminder-time" className="text-sm">Remind me after</Label>
+                <Input id="reminder-time" type="time" className="w-32" value={reminder.time} onChange={(e) => e.target.value && updateReminder({ time: e.target.value })} />
+              </div>
+            )}
+          </Section>
+        )}
 
         <Section title="Your data" intro="Languages, questions and references as one file. Load it again with Import on the Languages page. Pictures and audio are not included, only links to them.">
           <div className="py-3">
