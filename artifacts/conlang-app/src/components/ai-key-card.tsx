@@ -22,12 +22,18 @@ export function AiKeyCard() {
         <div className="flex items-start gap-3">
           <KeyRound className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
           <div className="min-w-0 flex-1">
-            <h2 className="font-semibold">Your own AI key (optional)</h2>
+            <h2 className="font-semibold">{status?.available ? "Your own AI key (optional)" : "Your AI key"}</h2>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">
-              AI help normally runs on Fiolingo's shared allowance
-              {status?.provider ? ` (${providerName(status.provider)})` : ""}, with a daily limit. If you add your own free key,
-              your requests go through your own account instead, with no Fiolingo limit. Your key is kept only in this
-              browser and is sent with your AI requests, never saved on the server. Don't use this on a shared computer.
+              {status?.available
+                ? `AI help runs on Fiolingo's shared allowance (${providerName(status.provider)}), with a daily limit. If you add your own key, your requests go through your own account instead.`
+                : "AI help runs on your own account with an AI provider, so Fiolingo never pays for or shares anyone's usage. Add a key to switch it on."}{" "}
+              Your key is kept only in this browser and is sent with your AI requests, never saved on the server. Don't
+              use this on a shared computer.
+            </p>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              You accept the provider's terms yourself. Check them first: free plans often let the provider use your
+              requests to improve its models, and Google only allows its paid tier for users in the EEA, UK and
+              Switzerland. The reference text and questions you send go to that provider.
             </p>
             {saved ? (
               <div className="mt-3 flex flex-wrap items-center gap-3">

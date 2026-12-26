@@ -3,7 +3,8 @@ import { aiUsageTable, db } from "@workspace/db";
 
 /*
  * Thin Gemini client plus a per-user daily allowance.
- * Configure on the server with GEMINI_API_KEY (required), GEMINI_MODEL (optional),
+ * Personal keys (sent per request) are the default. A shared server key is used only with AI_SHARED=on,
+ * plus GEMINI_API_KEY and/or MISTRAL_API_KEY; GEMINI_MODEL is optional.
  * AI_DAILY_LIMIT (optional, default 20 requests per user per UTC day).
  */
 
@@ -12,8 +13,13 @@ export type UserKey = { provider: Provider; key: string };
 
 const serverKey = (p: Provider) => (p === "mistral" ? process.env.MISTRAL_API_KEY : process.env.GEMINI_API_KEY);
 
-/** The provider the server itself pays for: AI_PROVIDER, else whichever key is set (Mistral first). */
+/**
+ * The provider the server itself pays for. Off unless AI_SHARED=on: a shared free key can break the
+ * provider's terms (Google, for one, only allows paid use for apps with users in the EEA, UK and
+ * Switzerland), so by default everyone brings their own key.
+ */
 export function serverProvider(): Provider | null {
+  if (process.env.AI_SHARED !== "on") return null;
   const wanted = process.env.AI_PROVIDER;
   if ((wanted === "mistral" || wanted === "gemini") && serverKey(wanted)) return wanted;
   if (serverKey("mistral")) return "mistral";
@@ -81,7 +87,7 @@ export async function generate(opts: GenOpts, own?: UserKey | null): Promise<str
   } catch (err) {
     // The server's own key failed (billing, quota, bad key): try the other provider if it is configured.
     const other: Provider = provider === "mistral" ? "gemini" : "mistral";
-    const otherKey = serverKey(other);
+    const otherKey = process.env.AI_SHARED === "on" ? serverKey(other) : undefined;
     if (!own && otherKey && err instanceof AiError) {
       console.error(`[ai] ${provider} failed, falling back to ${other}`);
       return run(other, otherKey);

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
-import { useQueries } from "@tanstack/react-query";
-import { BookOpen, Search as SearchIcon } from "lucide-react";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { BookOpen, LibraryBig, Search as SearchIcon } from "lucide-react";
 import {
   getGetLanguageReferenceQueryKey,
   getLanguageReference,
@@ -11,6 +11,7 @@ import {
 import { Layout } from "@/components/layout";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
+import { api } from "@/lib/api";
 
 const norm = (v: string) => v.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -28,6 +29,12 @@ export default function SearchPage() {
   });
 
   const needle = norm(q.trim());
+  const { data: libHits } = useQuery({
+    queryKey: ["library-search", needle],
+    queryFn: () => api<{ id: number; kind: string; title: string; snippet: string }[]>(`/library/search?q=${encodeURIComponent(q.trim())}`),
+    enabled: needle.length >= 2,
+    retry: false,
+  });
   const results = useMemo(() => {
     if (needle.length < 2) return null;
     const qs = (questions ?? [])
@@ -52,7 +59,7 @@ export default function SearchPage() {
       <div className="mx-auto max-w-3xl space-y-6">
         <header>
           <h1 className="font-serif text-3xl font-bold tracking-tight">Search</h1>
-          <p className="mt-2 text-muted-foreground">Look up a word across your questions and reference texts. Accents are ignored.</p>
+          <p className="mt-2 text-muted-foreground">Look up a word across your questions, reference texts and library. Accents are ignored.</p>
         </header>
         <div className="relative">
           <SearchIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -73,6 +80,19 @@ export default function SearchPage() {
                 </Link>
               ))}
             </section>
+            {libHits && libHits.length > 0 && (
+              <section className="space-y-2">
+                <h2 className="text-sm font-semibold text-muted-foreground">Library ({libHits.length})</h2>
+                {libHits.map((h) => (
+                  <Link key={h.id} href="/library">
+                    <Card className="cursor-pointer p-3 text-sm hover:border-primary/50">
+                      <p className="mb-0.5 flex items-center gap-1.5 text-xs font-medium text-primary"><LibraryBig className="h-3.5 w-3.5" />{h.title}</p>
+                      {h.snippet && <p className="whitespace-pre-wrap">{h.snippet}</p>}
+                    </Card>
+                  </Link>
+                ))}
+              </section>
+            )}
             <section className="space-y-2">
               <h2 className="text-sm font-semibold text-muted-foreground">Questions ({results.qs.length})</h2>
               {results.qs.length === 0 && <p className="text-sm text-muted-foreground">No matching questions.</p>}

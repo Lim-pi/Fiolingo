@@ -42,6 +42,38 @@ async function fileInUse(path: string): Promise<boolean> {
   return !!l;
 }
 
+const fold = (v: string) => v.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+// Search the titles and saved text (notes, web pages, PDF text) of the user's library.
+router.get("/library/search", async (req, res): Promise<void> => {
+  res.setHeader("Cache-Control", "no-store, private");
+  const uid = needUser(req, res);
+  if (!uid) return;
+  const needle = fold(String(req.query.q ?? "").trim()).slice(0, 100);
+  if (needle.length < 2) {
+    res.json([]);
+    return;
+  }
+  const rows = await db
+    .select({ id: libraryItemsTable.id, kind: libraryItemsTable.kind, title: libraryItemsTable.title, content: libraryItemsTable.content })
+    .from(libraryItemsTable)
+    .where(eq(libraryItemsTable.ownerId, uid));
+  const hits: { id: number; kind: string; title: string; snippet: string }[] = [];
+  for (const r of rows) {
+    const inTitle = fold(r.title).includes(needle);
+    let snippet = "";
+    for (const line of r.content.split("\n")) {
+      if (line.trim() && fold(line).includes(needle)) {
+        snippet = line.trim().slice(0, 240);
+        break;
+      }
+    }
+    if (inTitle || snippet) hits.push({ id: r.id, kind: r.kind, title: r.title, snippet });
+    if (hits.length >= 30) break;
+  }
+  res.json(hits);
+});
+
 router.get("/library", async (req, res): Promise<void> => {
   const uid = needUser(req, res);
   if (!uid) return;
