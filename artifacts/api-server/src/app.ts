@@ -55,6 +55,12 @@ const staticDir = path.resolve(
 );
 
 if (fs.existsSync(path.join(staticDir, "index.html"))) {
+  // The service worker must always be revalidated so updates reach installed copies.
+  app.get("/sw.js", (_req, res) => {
+    res.setHeader("Cache-Control", "no-cache");
+    res.setHeader("Service-Worker-Allowed", "/");
+    res.type("application/javascript").sendFile(path.join(staticDir, "sw.js"));
+  });
   app.use(express.static(staticDir, { index: false, maxAge: "1h" }));
   // Single-page app: any non-API GET falls back to index.html.
   const indexHtml = fs.readFileSync(path.join(staticDir, "index.html"), "utf8");
