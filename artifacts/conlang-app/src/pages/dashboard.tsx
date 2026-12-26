@@ -1,3 +1,4 @@
+import { GettingStarted } from "@/components/getting-started";
 import { Layout } from "@/components/layout";
 import { QueryError } from "@/components/query-error";
 import { 
@@ -101,6 +102,8 @@ export default function Dashboard() {
             {[1,2,3,4].map(i => <Skeleton key={i} className="h-32 rounded-xl" />)}
           </div>
         ) : stats ? (
+          <>
+          {user && stats.totalQuestions === 0 && <GettingStarted />}
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             {user && (
               <div className="col-span-2 lg:col-span-1 [&>*]:h-full">
@@ -161,6 +164,7 @@ export default function Dashboard() {
               </CardContent>
             </Card>
           </div>
+          </>
         ) : null}
 
         {/* Today's activity strip */}

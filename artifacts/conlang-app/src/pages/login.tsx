@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "wouter";
 import { BookOpen, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -66,6 +67,9 @@ export default function LoginPage() {
             <h1 className="text-xl font-semibold">Sign in</h1>
             <p className="mt-1 text-sm text-muted-foreground">
               Sign in to keep your own languages and practice progress.
+            </p>
+            <p className="mt-2 text-xs text-muted-foreground">
+              By continuing you agree to the <Link href="/privacy" className="underline">privacy notice</Link> and <Link href="/terms" className="underline">terms</Link>.
             </p>
           </div>
 

@@ -21,6 +21,7 @@ import LibraryPage from "@/pages/library";
 import SettingsPage from "@/pages/settings";
 import FriendsPage from "@/pages/friends";
 import ScriptPage from "@/pages/script";
+import { PrivacyPage, TermsPage } from "@/pages/legal";
 
 // Fail fast enough that an error message appears within a few seconds, with one automatic retry.
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, retryDelay: 1000 } } });
@@ -53,6 +54,8 @@ function Router() {
       <Route path="/account" component={AccountPage} />
       <Route path="/u/:id" component={ProfilePage} />
       <Route path="/login" component={LoginPage} />
+      <Route path="/privacy" component={PrivacyPage} />
+      <Route path="/terms" component={TermsPage} />
       <Route component={NotFound} />
     </Switch>
   );
