@@ -1,3 +1,5 @@
+import { useUnitNotes } from "@/components/unit-notes";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useConlangFont } from "@/lib/conlang-font";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -135,7 +137,46 @@ type PracticeMode = "srs" | "all" | "starred" | "tag" | "language" | "mistakes";
 // Main Practice component
 // ---------------------------------------------------------------------------
 
+/** Shows a unit's lesson once per browser session before practising that unit. */
+function LessonIntro() {
+  const params = new URLSearchParams(useSearch());
+  const languageId = params.get("languageId") ? parseInt(params.get("languageId")!, 10) : undefined;
+  const unit = params.get("unit") || undefined;
+  const { data: notes } = useUnitNotes(languageId ?? 0, !!languageId && !!unit);
+  const note = notes?.find((n) => n.unit === unit);
+  const seenKey = `fiolingo.lesson.${languageId}.${unit}`;
+  const [closed, setClosed] = useState(() => {
+    try { return sessionStorage.getItem(seenKey) === "1"; } catch { return false; }
+  });
+  if (!note || closed) return null;
+  const close = () => {
+    setClosed(true);
+    try { sessionStorage.setItem(seenKey, "1"); } catch { /* ignore */ }
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && close()}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="font-serif">{unit}</DialogTitle>
+          <DialogDescription>Before you start</DialogDescription>
+        </DialogHeader>
+        <p className="whitespace-pre-wrap text-sm leading-relaxed">{note.body}</p>
+        <DialogFooter><Button onClick={close}>Start practising</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export default function Practice() {
+  return (
+    <>
+      <LessonIntro />
+      <PracticeSession />
+    </>
+  );
+}
+
+function PracticeSession() {
   const [, setLocation] = useLocation();
   const { user, isAuthenticated, isLoading: authLoading, login } = useAuth();
   const userCacheScope = user?.id ?? "anonymous";

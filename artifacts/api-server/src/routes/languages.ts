@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { and, count, eq, isNull, ne, notInArray, or } from "drizzle-orm";
 import { cleanScript } from "./script";
-import { db, languagesTable, languageSourcesTable, scriptCharactersTable, questionsTable, cardProgressTable } from "@workspace/db";
+import { db, languagesTable, languageSourcesTable, scriptCharactersTable, unitNotesTable, questionsTable, cardProgressTable } from "@workspace/db";
 import {
   CopyLanguageParams,
   CreateLanguageBody,
@@ -272,6 +272,10 @@ router.post("/languages/:id/copy", async (req, res): Promise<void> => {
       await tx.insert(languageSourcesTable).values(
         sourceExtras.map((x) => ({ languageId: newLang.id, kind: x.kind, title: x.title, url: x.url, content: x.content })),
       );
+    }
+    const sourceNotes = await tx.select().from(unitNotesTable).where(eq(unitNotesTable.languageId, source.id));
+    if (sourceNotes.length) {
+      await tx.insert(unitNotesTable).values(sourceNotes.map((n) => ({ languageId: newLang.id, unit: n.unit, body: n.body })));
     }
     const sourceScript = await tx
       .select()

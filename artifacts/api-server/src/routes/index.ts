@@ -16,6 +16,7 @@ import sourcesRouter from "./sources";
 import libraryRouter from "./library";
 import privacyRouter from "./privacy";
 import courseRouter from "./course";
+import unitNotesRouter from "./unit-notes";
 
 const router: IRouter = Router();
 
@@ -36,5 +37,6 @@ router.use(sourcesRouter);
 router.use(libraryRouter);
 router.use(privacyRouter);
 router.use(courseRouter);
+router.use(unitNotesRouter);
 
 export default router;

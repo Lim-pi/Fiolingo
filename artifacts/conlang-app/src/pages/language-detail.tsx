@@ -1,6 +1,7 @@
 import { LanguageShowcase } from "@/components/language-showcase";
 import { CoursePath, useCourse } from "@/components/course-path";
 import { SyncBanner } from "@/components/sync-banner";
+import { UnitNotes } from "@/components/unit-notes";
 import { useConfirm } from "@/components/confirm-dialog";
 import { BookText, PenLine } from "lucide-react";
 import { NewQuestionButton, NewQuestionDialog } from "@/components/new-question-dialog";
@@ -407,6 +408,11 @@ export default function LanguageDetailPage() {
           <LanguageShowcase language={language} questions={questions ?? []} signedIn={!!user} copying={copyLanguage.isPending} onStart={handleCopyLanguage} />
         )}
         {language.ownerId === user?.id && language.sourceLanguageId != null && <SyncBanner languageId={language.id} />}
+        <UnitNotes
+          languageId={language.id}
+          isOwner={!!user && language.ownerId === user.id}
+          units={[...new Set((questions ?? []).map((q) => q.unit).filter((u): u is string => !!u))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))}
+        />
         {course && <CoursePath languageId={language.id} course={course} />}
 
         <NewQuestionDialog open={pickerOpen} onOpenChange={setPickerOpen} languageId={language.id} />
