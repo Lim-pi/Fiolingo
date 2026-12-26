@@ -1,3 +1,4 @@
+import { DrawPad } from "@/components/draw-pad";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { useConlangFont } from "@/lib/conlang-font";
 import { Link, useParams } from "wouter";
@@ -49,7 +50,7 @@ const MODES: { id: Mode; title: string; hint: string }[] = [
   { id: "read", title: "Read it", hint: "How is this pronounced? Type the reading." },
   { id: "meaning", title: "What does it say?", hint: "See a character or word, type its meaning." },
   { id: "pick", title: "Pick it", hint: "See a reading, choose the right character." },
-  { id: "write", title: "Write it", hint: "See a reading, write the character on paper, then check." },
+  { id: "write", title: "Write it", hint: "See a reading, draw the character, then compare it with the real one." },
 ];
 
 const strip = (v: string) => v.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
@@ -205,11 +206,12 @@ function Session({ chars, mode, count, onExit }: { chars: Char[]; mode: Mode; co
 
       {mode === "write" && (
         <div className="space-y-4 text-center">
+          <DrawPad key={`${done}-${card.reading}-${card.glyph}`} reference={<Glyph c={card} size="xl" />} revealed={revealed} />
           {!revealed ? (
             <Button variant="outline" onClick={() => setRevealed(true)}><Eye className="mr-2 h-4 w-4" />Show the character</Button>
           ) : (
             <>
-              <Glyph c={card} size="xl" />
+              <p className="text-sm text-muted-foreground">Your drawing is in red over the character. How close was it?</p>
               {!result && (
                 <div className="flex justify-center gap-2">
                   <Button onClick={() => finish(true)}><Check className="mr-2 h-4 w-4" />I got it</Button>
