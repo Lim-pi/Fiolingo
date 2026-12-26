@@ -18,5 +18,6 @@ export interface LanguageInput {
   /** @nullable */
   fontPath?: string | null;
   courseMode?: LanguageInputCourseMode;
+  shareWithFriends?: boolean;
   aiEnabled?: boolean;
 }

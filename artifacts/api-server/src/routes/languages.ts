@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, count, eq, isNull, ne, or } from "drizzle-orm";
+import { and, count, eq, isNull, ne, notInArray, or } from "drizzle-orm";
 import { cleanScript } from "./script";
 import { db, languagesTable, languageSourcesTable, scriptCharactersTable, questionsTable, cardProgressTable } from "@workspace/db";
 import {
@@ -15,6 +15,7 @@ import {
   browsableQuestionsCondition,
   sourceQuestionsCondition,
   visibleLanguagesCondition,
+  friendSharedCondition,
 } from "../lib/content-access";
 
 const router: IRouter = Router();
@@ -79,6 +80,7 @@ router.post("/languages", async (req, res): Promise<void> => {
       name: parsed.data.name,
       description: parsed.data.description ?? null,
       isPublic: parsed.data.isPublic ?? false,
+      shareWithFriends: parsed.data.shareWithFriends ?? false,
       specialChars: cleanSpecialChars(parsed.data.specialChars),
       aiEnabled: parsed.data.aiEnabled ?? false,
       nativeLanguage: cleanNative(parsed.data.nativeLanguage),
@@ -226,7 +228,10 @@ router.post("/languages/:id/copy", async (req, res): Promise<void> => {
         eq(languagesTable.id, params.data.id),
         or(
           isNull(languagesTable.ownerId),
-          and(eq(languagesTable.isPublic, true), ne(languagesTable.ownerId, req.user.id)),
+          and(
+            or(eq(languagesTable.isPublic, true), friendSharedCondition(req.user.id)),
+            ne(languagesTable.ownerId, req.user.id),
+          ),
         ),
       ),
     );
@@ -257,6 +262,7 @@ router.post("/languages/:id/copy", async (req, res): Promise<void> => {
         nativeLanguage: source.nativeLanguage,
         fontPath: source.fontPath,
         courseMode: source.courseMode,
+        sourceLanguageId: source.id,
       })
       .returning();
     copied = newLang;
@@ -288,6 +294,7 @@ router.post("/languages/:id/copy", async (req, res): Promise<void> => {
           content: question.content,
           tags: question.tags,
           unit: question.unit,
+          sourceQuestionId: question.id,
           isStarred: false,
         })
         .returning();
@@ -304,6 +311,94 @@ router.post("/languages/:id/copy", async (req, res): Promise<void> => {
     }
   });
   res.status(201).json({ ...copied!, questionCount: sharedQuestions.length });
+});
+
+/** Source questions of a copied language that the copy does not have yet. */
+async function pendingSyncQuestions(copy: typeof languagesTable.$inferSelect, userId: string) {
+  if (copy.ownerId !== userId || copy.sourceLanguageId == null) return null;
+  const [source] = await db
+    .select()
+    .from(languagesTable)
+    .where(and(eq(languagesTable.id, copy.sourceLanguageId), visibleLanguagesCondition(userId)));
+  if (!source || source.ownerId === userId) return null;
+  const have = await db
+    .select({ id: questionsTable.sourceQuestionId })
+    .from(questionsTable)
+    .where(eq(questionsTable.languageId, copy.id));
+  const haveIds = have.map((r) => r.id).filter((x): x is number => x != null);
+  const rows = await db
+    .select()
+    .from(questionsTable)
+    .where(
+      and(
+        eq(questionsTable.languageId, source.id),
+        sourceQuestionsCondition(source),
+        haveIds.length ? notInArray(questionsTable.id, haveIds) : undefined,
+      ),
+    );
+  return { source, rows };
+}
+
+async function ownCopy(req: any, res: any) {
+  const id = Number(req.params.id);
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Sign in first." });
+    return null;
+  }
+  const [copy] = Number.isInteger(id)
+    ? await db.select().from(languagesTable).where(and(eq(languagesTable.id, id), eq(languagesTable.ownerId, req.user!.id)))
+    : [];
+  if (!copy) {
+    res.status(404).json({ error: "Language not found" });
+    return null;
+  }
+  return copy as typeof languagesTable.$inferSelect;
+}
+
+router.get("/languages/:id/sync-status", async (req, res): Promise<void> => {
+  const copy = await ownCopy(req, res);
+  if (!copy) return;
+  const pending = await pendingSyncQuestions(copy, req.user!.id);
+  res.json({ available: pending?.rows.length ?? 0, sourceName: pending?.source.name ?? null });
+});
+
+router.post("/languages/:id/sync", async (req, res): Promise<void> => {
+  const copy = await ownCopy(req, res);
+  if (!copy) return;
+  const pending = await pendingSyncQuestions(copy, req.user!.id);
+  if (!pending) {
+    res.status(404).json({ error: "The original language is no longer available." });
+    return;
+  }
+  await db.transaction(async (tx) => {
+    for (const q of pending.rows) {
+      const [nq] = await tx
+        .insert(questionsTable)
+        .values({
+          ownerId: req.user!.id,
+          languageId: copy.id,
+          type: q.type,
+          prompt: q.prompt,
+          content: q.content,
+          tags: q.tags,
+          unit: q.unit,
+          sourceQuestionId: q.id,
+          isStarred: false,
+        })
+        .returning();
+      await tx.insert(cardProgressTable).values({
+        questionId: nq.id,
+        ownerId: req.user!.id,
+        interval: 1,
+        easeFactor: 2.5,
+        reviewCount: 0,
+        correctCount: 0,
+        nextReview: new Date(),
+        lastReviewed: null,
+      });
+    }
+  });
+  res.json({ added: pending.rows.length });
 });
 
 router.get("/languages/:id", async (req, res): Promise<void> => {
@@ -350,6 +445,7 @@ router.patch("/languages/:id", async (req, res): Promise<void> => {
     updateData.description = parsed.data.description ?? null;
   }
   if (parsed.data.isPublic !== undefined) updateData.isPublic = parsed.data.isPublic;
+  if (parsed.data.shareWithFriends !== undefined) updateData.shareWithFriends = parsed.data.shareWithFriends;
   if (parsed.data.nativeLanguage !== undefined) updateData.nativeLanguage = cleanNative(parsed.data.nativeLanguage);
   if (parsed.data.courseMode !== undefined) updateData.courseMode = parsed.data.courseMode;
   if (parsed.data.fontPath !== undefined) updateData.fontPath = cleanFont(parsed.data.fontPath);

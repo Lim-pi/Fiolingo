@@ -33,6 +33,13 @@ export interface Language {
   fontPath?: string | null;
   /** How units unlock for the learner. off means everything is open. */
   courseMode?: LanguageCourseMode;
+  /** Accepted friends of the owner can open and copy this language even when it is private. */
+  shareWithFriends?: boolean;
+  /**
+     * The language this one was copied from, if any.
+     * @nullable
+     */
+  sourceLanguageId?: number | null;
   /** Owner allows sending this language's reference and questions to the AI provider. */
   aiEnabled?: boolean;
   /** Number of questions in this language */

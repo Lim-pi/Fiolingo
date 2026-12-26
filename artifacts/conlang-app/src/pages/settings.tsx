@@ -113,7 +113,7 @@ export default function SettingsPage() {
     },
     onError: fail,
   });
-  const setLang = (id: number, data: { isPublic?: boolean; aiEnabled?: boolean }) =>
+  const setLang = (id: number, data: { isPublic?: boolean; shareWithFriends?: boolean; aiEnabled?: boolean }) =>
     updateLanguage.mutate(
       { id, data },
       { onSuccess: () => qc.invalidateQueries({ queryKey: getListLanguagesQueryKey() }), onError: fail },
@@ -189,7 +189,7 @@ export default function SettingsPage() {
           </div>
         </Section>
 
-        <Section title="Your languages" intro="Public languages can be viewed and copied by anyone with the link. AI help sends a language's reference and questions to the AI provider.">
+        <Section title="Your languages" intro="Public languages can be viewed and copied by anyone with the link; “Friends” lets only your accepted friends see and copy a private language. AI help sends a language's reference and questions to the AI provider.">
           {mine.length === 0 && <p className="py-3 text-sm text-muted-foreground">You haven&rsquo;t made a language yet.</p>}
           {mine.map((l) => (
             <div key={l.id} className="flex flex-wrap items-center gap-x-6 gap-y-2 py-3">
@@ -197,6 +197,10 @@ export default function SettingsPage() {
               <label className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Switch checked={!!l.isPublic} onCheckedChange={(v) => setLang(l.id, { isPublic: v })} aria-label={`${l.name} is public`} />
                 {l.isPublic ? "Public" : "Private"}
+              </label>
+              <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Switch checked={!!l.isPublic || !!l.shareWithFriends} disabled={!!l.isPublic} onCheckedChange={(v) => setLang(l.id, { shareWithFriends: v })} aria-label={`Share ${l.name} with friends`} title={l.isPublic ? "Public languages are already visible to friends" : undefined} />
+                Friends
               </label>
               <label className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Switch checked={!!l.aiEnabled} onCheckedChange={(v) => setLang(l.id, { aiEnabled: v })} aria-label={`AI help for ${l.name}`} />

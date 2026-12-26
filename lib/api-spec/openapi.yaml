@@ -1151,6 +1151,12 @@ components:
           type: string
           enum: [off, completion, accuracy]
           description: How units unlock for the learner. off means everything is open.
+        shareWithFriends:
+          type: boolean
+          description: Accepted friends of the owner can open and copy this language even when it is private.
+        sourceLanguageId:
+          type: ["integer", "null"]
+          description: The language this one was copied from, if any.
         aiEnabled:
           type: boolean
           description: Owner allows sending this language's reference and questions to the AI provider.
@@ -1261,6 +1267,8 @@ components:
         courseMode:
           type: string
           enum: [off, completion, accuracy]
+        shareWithFriends:
+          type: boolean
         aiEnabled:
           type: boolean
 
@@ -1295,6 +1303,8 @@ components:
         courseMode:
           type: string
           enum: [off, completion, accuracy]
+        shareWithFriends:
+          type: boolean
         aiEnabled:
           type: boolean
 

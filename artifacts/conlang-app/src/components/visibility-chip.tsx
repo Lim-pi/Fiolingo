@@ -1,7 +1,7 @@
-import { Globe, Library, Lock } from "lucide-react";
+import { Globe, Library, Lock, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-type Kind = "public" | "private" | "shared";
+type Kind = "public" | "private" | "shared" | "friends";
 
 const STYLES: Record<Kind, { label: string; hint: string; className: string; Icon: typeof Globe }> = {
   public: {
@@ -15,6 +15,12 @@ const STYLES: Record<Kind, { label: string; hint: string; className: string; Ico
     hint: "Only you can see this language.",
     className: "bg-muted text-muted-foreground",
     Icon: Lock,
+  },
+  friends: {
+    label: "Friends",
+    hint: "Only your friends can view and copy this language.",
+    className: "bg-violet-500/10 text-violet-700 dark:text-violet-300",
+    Icon: Users,
   },
   shared: {
     label: "Shared collection",

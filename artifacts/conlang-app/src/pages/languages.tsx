@@ -299,9 +299,9 @@ export default function LanguagesPage() {
                   {lang.ownerId === null ? (
                     <VisibilityChip kind="shared" />
                   ) : isMine(lang) ? (
-                    <VisibilityChip kind={lang.isPublic ? "public" : "private"} />
+                    <VisibilityChip kind={lang.isPublic ? "public" : lang.shareWithFriends ? "friends" : "private"} />
                   ) : (
-                    <VisibilityChip kind="public" />
+                    <VisibilityChip kind={lang.isPublic ? "public" : "friends"} label={lang.isPublic ? undefined : "Shared by a friend"} />
                   )}
                 </div>
               </div>

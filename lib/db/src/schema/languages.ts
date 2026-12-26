@@ -1,4 +1,4 @@
-import { boolean, pgTable, serial, text, timestamp, varchar } from "drizzle-orm/pg-core";
+import { boolean, integer, pgTable, serial, text, timestamp, varchar } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { usersTable } from "./auth";
@@ -16,6 +16,10 @@ export const languagesTable = pgTable("languages", {
   // optional uploaded font so the language can be typed and shown in its own script
   fontPath: text("font_path"),
   // Course path: units unlock in order. off | completion (answer every question once) | accuracy (80% right)
+  // Friends of the owner may open (read-only) and copy this language, without it being public.
+  shareWithFriends: boolean("share_with_friends").notNull().default(false),
+  // The language this one was copied from, so new questions can be pulled in later.
+  sourceLanguageId: integer("source_language_id"),
   courseMode: text("course_mode").notNull().default("off"),
   nativeLanguage: text("native_language").notNull().default("English"),
   // Owner opted in to sending this language's reference and questions to an AI provider.

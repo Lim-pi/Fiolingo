@@ -18,5 +18,6 @@ export interface LanguageUpdate {
   /** @nullable */
   fontPath?: string | null;
   courseMode?: LanguageUpdateCourseMode;
+  shareWithFriends?: boolean;
   aiEnabled?: boolean;
 }
