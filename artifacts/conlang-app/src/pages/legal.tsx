@@ -28,6 +28,7 @@ export function PrivacyPage() {
         <li><strong>Your sign-in profile.</strong> When you sign in with GitHub or Google, we receive your name, email address and profile picture from that provider. We never see your password.</li>
         <li><strong>What you create.</strong> Languages, questions, reference texts, vocabulary, writing-system characters, lessons, library items, and files you upload (images, audio, fonts, PDFs).</li>
         <li><strong>Your progress.</strong> Review history, streaks, daily goals, XP and badges.</li>
+        <li><strong>Email preferences.</strong> If you turn on the weekly summary, we use your sign-in email address to send it through our email provider, and keep your time zone and the date of the last email. Every email has an unsubscribe link.</li>
         <li><strong>Social features.</strong> Your friend code, friend requests and friendships, and your privacy choices.</li>
         <li><strong>A session cookie</strong> that keeps you signed in. There are no advertising or analytics cookies and no trackers.</li>
       </ul>

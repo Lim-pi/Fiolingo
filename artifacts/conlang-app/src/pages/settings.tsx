@@ -91,6 +91,12 @@ export default function SettingsPage() {
   const qc = useQueryClient();
   const { confirm, dialog: confirmDialog } = useConfirm();
   const [hideChars, setHideChars] = useState(readHidden);
+  const { data: emailPrefs } = useQuery({ queryKey: ["email-prefs"], queryFn: () => api<{ weeklyEmail: boolean; available: boolean; hasEmail: boolean }>("/me/email"), enabled: isAuthenticated });
+  const setWeeklyEmail = useMutation({
+    mutationFn: (v: boolean) => api("/me/email", { method: "PUT", body: { weeklyEmail: v, tz: Intl.DateTimeFormat().resolvedOptions().timeZone } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["email-prefs"] }),
+    onError: (e: Error) => toast({ title: "Could not save", description: e.message, variant: "destructive" }),
+  });
   const [reminder, setReminder] = useState(loadReminder);
   const updateReminder = async (next: { enabled?: boolean; time?: string }) => {
     const merged = { ...reminder, ...next };
@@ -229,6 +235,18 @@ export default function SettingsPage() {
         <Section title="Practice">
           <Row id="hide-chars" title="Hide the special-letter buttons" on={hideChars} onChange={setHidden}>
             Keeps answer screens tidy if you type those letters with your keyboard. You can still show them from the practice screen. Kept in this browser only.
+          </Row>
+        </Section>
+
+        <Section title="Weekly email" intro="A short summary of your week by email, sent on Sundays only if you practised. It goes to the address on your sign-in account, and every email has an unsubscribe link.">
+          <Row
+            id="weekly-email"
+            title="Email me my week"
+            on={!!emailPrefs?.weeklyEmail}
+            onChange={(v) => setWeeklyEmail.mutate(v)}
+            disabled={!emailPrefs?.available || !emailPrefs?.hasEmail || setWeeklyEmail.isPending}
+          >
+            {!emailPrefs?.available ? "Email is not set up on this server yet." : !emailPrefs?.hasEmail ? "Your sign-in account has no email address." : "Practice totals, accuracy, XP and your trickiest questions."}
           </Row>
         </Section>
 

@@ -1,0 +1,21 @@
+name: Weekly email
+
+# Sends the opt-in weekly summary emails. Needs two repository secrets:
+#   APP_URL      e.g. https://conlingo.onrender.com
+#   CRON_SECRET  the same value as the CRON_SECRET environment variable on Render
+on:
+  schedule:
+    - cron: "0 8 * * 0" # Sundays 08:00 UTC
+  workflow_dispatch:
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the app (it may need a minute to wake up)
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 180 --retry 3 --retry-delay 20 --retry-all-errors \
+            -X POST -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/internal/weekly-email"

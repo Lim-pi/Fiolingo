@@ -300,13 +300,7 @@ router.get("/stats/insights", async (req, res): Promise<void> => {
   });
 });
 
-router.get("/stats/weekly", async (req, res): Promise<void> => {
-  if (!req.isAuthenticated()) {
-    res.status(401).json({ error: "Sign in to see your weekly summary." });
-    return;
-  }
-  const userId = req.user.id;
-  const tz = parseTimeZone(req.query.tz);
+export async function weeklySummary(userId: string, tz: string) {
   const days = lastLocalDates(tz, 14); // oldest first: first 7 = last week, last 7 = this week
 
   const logDay = sql<string>`to_char(${reviewLogsTable.reviewedAt} AT TIME ZONE ${tz}, 'YYYY-MM-DD')`;
@@ -366,7 +360,7 @@ router.get("/stats/weekly", async (req, res): Promise<void> => {
     .orderBy(desc(missCount))
     .limit(3);
 
-  res.json({
+  return {
     thisWeek: totals(days.slice(7)),
     lastWeek: totals(days.slice(0, 7)),
     hardest: hardest.map((h) => ({
@@ -378,7 +372,17 @@ router.get("/stats/weekly", async (req, res): Promise<void> => {
       accuracy: 0,
     })),
     level: levelInfo(await totalXp(userId)),
-  });
+  };
+}
+
+
+
+router.get("/stats/weekly", async (req, res): Promise<void> => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Sign in to see your weekly summary." });
+    return;
+  }
+  res.json(await weeklySummary(req.user.id, parseTimeZone(req.query.tz)));
 });
 
 export default router;

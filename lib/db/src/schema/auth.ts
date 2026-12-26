@@ -18,6 +18,10 @@ export const usersTable = pgTable("users", {
   dailyGoal: integer("daily_goal").notNull().default(20),
   /** When false, the public profile page (/u/:id) is hidden from everyone but its owner. */
   profilePublic: boolean("profile_public").notNull().default(true),
+  /** Opt-in weekly progress email. */
+  weeklyEmail: boolean("weekly_email").notNull().default(false),
+  weeklyEmailTz: text("weekly_email_tz"),
+  weeklyEmailSentAt: timestamp("weekly_email_sent_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
