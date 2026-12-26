@@ -1,3 +1,4 @@
+import { SpeakBack } from "@/components/speak-back";
 import { useUnitNotes } from "@/components/unit-notes";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useConlangFont } from "@/lib/conlang-font";
@@ -553,6 +554,9 @@ function PracticeSession() {
             feedback={feedback}
             onAnswer={handleAnswer}
           />
+          {feedback && !!(currentCard.question.content as Record<string, unknown>)?.audioPath && (
+            <SpeakBack key={`speak-${currentCard.question.id}-${currentIndex}`} />
+          )}
         </div>
 
         {feedback && (
