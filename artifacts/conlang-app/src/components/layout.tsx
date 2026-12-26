@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Home, LibraryBig, List, Play, BookOpen, Globe, Menu, Search, Settings, Trophy, Users, X, LogIn, LogOut, UserRound, ChevronsUpDown } from "lucide-react";
+import { Compass, Home, LibraryBig, List, Play, BookOpen, Globe, Menu, Search, Settings, Trophy, Users, X, LogIn, LogOut, UserRound, ChevronsUpDown } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
@@ -69,6 +69,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const navItems = [
     { href: "/", label: "Dashboard", icon: Home },
     { href: "/languages", label: "Languages", icon: Globe },
+    { href: "/discover", label: "Discover", icon: Compass },
     { href: "/practice", label: "Practice", icon: Play },
     { href: "/questions", label: "Questions", icon: List },
     { href: "/library", label: "Library", icon: LibraryBig },

@@ -11,6 +11,7 @@ import LanguagesPage from "@/pages/languages";
 import LanguageDetailPage from "@/pages/language-detail";
 import VocabularyPage from "@/pages/vocabulary";
 import DictionaryPage from "@/pages/dictionary";
+import DiscoverPage from "@/pages/discover";
 import SearchPage from "@/pages/search";
 import AccountPage from "@/pages/account";
 import ProfilePage from "@/pages/profile";
@@ -37,6 +38,7 @@ function Router() {
       <Route path="/languages" component={LanguagesPage} />
       <Route path="/languages/:id/vocabulary" component={VocabularyPage} />
       <Route path="/languages/:id/dictionary" component={DictionaryPage} />
+      <Route path="/discover" component={DiscoverPage} />
       <Route path="/languages/:id/script" component={ScriptPage} />
       <Route path="/languages/:id" component={LanguageDetailPage} />
       <Route path="/practice" component={PracticeRoute} />

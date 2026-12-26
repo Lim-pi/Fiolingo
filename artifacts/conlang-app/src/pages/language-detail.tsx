@@ -3,7 +3,7 @@ import { CoursePath, useCourse } from "@/components/course-path";
 import { SyncBanner } from "@/components/sync-banner";
 import { UnitNotes } from "@/components/unit-notes";
 import { useConfirm } from "@/components/confirm-dialog";
-import { BookText, PenLine } from "lucide-react";
+import { BookText, PenLine, Shuffle } from "lucide-react";
 import { NewQuestionButton, NewQuestionDialog } from "@/components/new-question-dialog";
 import { Layout } from "@/components/layout";
 import { Link, useLocation, useParams } from "wouter";
@@ -340,6 +340,13 @@ export default function LanguageDetailPage() {
                     <Button size="default" className="shadow-sm" disabled={!questions || questions.length === 0}>
                       <Play className="mr-2 h-4 w-4" />
                       Practice
+                    </Button>
+                  </Link>
+                )}
+                {(language.ownerId === null || language.ownerId === user?.id) && (
+                  <Link href={`/practice?languageId=${language.id}&mix=1`}>
+                    <Button size="icon" variant="outline" className="bg-background" disabled={!questions || questions.length === 0} aria-label="Mixed practice: shuffled, both directions" title="Mixed practice: shuffled, both directions">
+                      <Shuffle className="h-4 w-4" />
                     </Button>
                   </Link>
                 )}

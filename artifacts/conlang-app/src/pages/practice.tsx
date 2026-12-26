@@ -196,6 +196,8 @@ function PracticeSession() {
     languageId ? "language" :
     "srs";
   const tagFilter = urlParams.get("tag") ?? undefined;
+  // Mixed practice: shuffled, and word questions are asked in a random direction.
+  const mix = urlParams.get("mix") === "1";
 
   const isSrs = mode === "srs" || (mode === "language" && !urlParams.get("all"));
   const isMistakes = mode === "mistakes";
@@ -283,12 +285,12 @@ function PracticeSession() {
     const processed = rawCards.map(card => {
       const c = card.question.content;
       if (card.question.type === "type_answer" && c.source) {
-        return { ...card, flipped: c.direction === "reverse" };
+        return { ...card, flipped: mix ? Math.random() < 0.5 : c.direction === "reverse" };
       }
       return card;
     });
 
-    setCards(isFiltered ? fisherYates(processed) : processed);
+    setCards(isFiltered || mix ? fisherYates(processed) : processed);
   }, [dueCardsData, listQuestionsData, mistakeCardsData, isSrs, isMistakes, isAuthenticated, authLoading, isFiltered, cards, dueFetching]);
 
   useEffect(() => {
