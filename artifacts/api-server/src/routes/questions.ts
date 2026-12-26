@@ -137,6 +137,62 @@ router.get("/questions", async (req, res): Promise<void> => {
   res.json(questions);
 });
 
+/** Make one "type the form" question per filled cell of a paradigm table the user owns. */
+router.post("/questions/:id/drills", async (req, res): Promise<void> => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Sign in first." });
+    return;
+  }
+  const id = Number(req.params.id);
+  const [src] = Number.isInteger(id)
+    ? await db.select().from(questionsTable).where(and(eq(questionsTable.id, id), eq(questionsTable.ownerId, req.user.id)))
+    : [];
+  if (!src || src.type !== "paradigm") {
+    res.status(404).json({ error: "Paradigm question not found" });
+    return;
+  }
+  const c = (src.content ?? {}) as { title?: string; columns?: string[]; rows?: { label: string; answers: string[] }[] };
+  const existing = await db
+    .select({ prompt: questionsTable.prompt })
+    .from(questionsTable)
+    .where(and(eq(questionsTable.ownerId, req.user.id), eq(questionsTable.type, "type_answer"), src.languageId === null ? isNull(questionsTable.languageId) : eq(questionsTable.languageId, src.languageId)));
+  const have = new Set(existing.map((e) => e.prompt));
+  const title = c.title?.trim();
+  let created = 0;
+  let skipped = 0;
+  await db.transaction(async (tx) => {
+    for (const row of c.rows ?? []) {
+      for (let k = 0; k < (row.answers?.length ?? 0); k++) {
+        const answer = (row.answers[k] ?? "").trim();
+        if (!answer) continue;
+        const col = (c.columns?.[k] ?? "").trim();
+        const prompt = `${title ? `${title}: ` : ""}${row.label}${col ? ` (${col})` : ""}`.slice(0, 300);
+        if (have.has(prompt)) {
+          skipped++;
+          continue;
+        }
+        have.add(prompt);
+        const [q] = await tx
+          .insert(questionsTable)
+          .values({
+            ownerId: req.user!.id,
+            languageId: src.languageId,
+            type: "type_answer",
+            prompt,
+            content: { answer, acceptedVariants: [] },
+            tags: [...new Set([...(src.tags ?? []), "drill"])],
+            unit: src.unit,
+            isStarred: false,
+          })
+          .returning({ id: questionsTable.id });
+        await tx.insert(cardProgressTable).values({ questionId: q.id, ownerId: req.user!.id });
+        created++;
+      }
+    }
+  });
+  res.status(201).json({ created, skipped });
+});
+
 router.post("/questions", async (req, res): Promise<void> => {
   if (!req.isAuthenticated()) {
     res.status(401).json({ error: "Sign in to create a personal question." });

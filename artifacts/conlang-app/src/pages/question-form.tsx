@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useEffect, useRef, useState } from "react";
+import { api } from "@/lib/api";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, Plus, X, Loader2, CheckSquare, Minus, Upload, Copy } from "lucide-react";
@@ -1304,6 +1305,28 @@ function QuestionForm({
               )}
             </CardContent>
           </Card>
+
+          {isEditing && questionId && state.type === "paradigm" && (
+            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed p-4 text-sm">
+              <p className="flex-1 basis-60 text-muted-foreground">Want to drill the forms one at a time? This adds a &ldquo;type the form&rdquo; question for every filled cell of the saved table. Run it again after editing and only new cells are added.</p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={async () => {
+                  try {
+                    const r = await api<{ created: number; skipped: number }>(`/questions/${questionId}/drills`, { method: "POST" });
+                    queryClient.invalidateQueries({ queryKey: getListQuestionsQueryKey() });
+                    queryClient.invalidateQueries({ queryKey: getGetDueCardsQueryKey() });
+                    toast({ title: `Added ${r.created} drill${r.created === 1 ? "" : "s"}`, description: r.skipped ? `${r.skipped} already existed.` : undefined });
+                  } catch (e) {
+                    toast({ title: "Could not add drills", description: (e as Error).message, variant: "destructive" });
+                  }
+                }}
+              >
+                Make a drill for every cell
+              </Button>
+            </div>
+          )}
 
           <div className="flex justify-end gap-3">
             <Button
