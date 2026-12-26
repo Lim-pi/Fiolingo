@@ -122,6 +122,7 @@ interface FormState {
   glossText: string;
   glossTranslation: string;
   glossAnswers: string[];
+  glossSegments: string[];
   glossMode: "type" | "pick";
   glossDistractors: string;
 }
@@ -171,6 +172,7 @@ function defaultState(): FormState {
     glossText: "",
     glossTranslation: "",
     glossAnswers: [],
+    glossSegments: [],
     glossMode: "type",
     glossDistractors: "",
   };
@@ -239,6 +241,7 @@ function stateFromQuestion(q: Question): FormState {
     glossText: typeof c.text === "string" && Array.isArray(c.glosses) ? c.text : "",
     glossTranslation: typeof c.translation === "string" ? c.translation : "",
     glossAnswers: Array.isArray(c.glosses) ? (c.glosses as unknown[]).map((g) => String(g)) : [],
+    glossSegments: Array.isArray(c.segments) ? (c.segments as unknown[]).map((g) => String(g)) : [],
     glossMode: c.glossMode === "pick" ? "pick" : "type",
     glossDistractors: Array.isArray(c.distractors) ? (c.distractors as string[]).join(", ") : "",
   };
@@ -402,11 +405,23 @@ function buildContent(state: FormState, report: (msg: string) => void): Record<s
       report("Give every word a gloss");
       return null;
     }
+    const segments = words.map((_, i) => (state.glossSegments[i] ?? "").trim());
+    for (let i = 0; i < words.length; i++) {
+      const n = segments[i]!.split("-").filter(x => x.trim()).length;
+      if (n > 1) {
+        const bad = glosses[i]!.split("|").some(f => f.split("-").filter(x => x.trim()).length !== n);
+        if (bad) {
+          report(`"${words[i]!.text}" is split into ${n} morphemes, so every accepted gloss needs ${n} parts joined by hyphens`);
+          return null;
+        }
+      }
+    }
     const distractors = state.glossDistractors.split(",").map(s => s.trim()).filter(Boolean);
     content = {
       text: state.glossText.trim(),
       ...(state.glossTranslation.trim() ? { translation: state.glossTranslation.trim() } : {}),
       glosses,
+      ...(segments.some(x => x.split("-").filter(y => y.trim()).length > 1) ? { segments } : {}),
       glossMode: state.glossMode,
       ...(state.glossMode === "pick" && distractors.length > 0 ? { distractors } : {}),
     };
@@ -1270,6 +1285,7 @@ function QuestionForm({
                   text={state.glossText}
                   translation={state.glossTranslation}
                   answers={state.glossAnswers}
+                  segments={state.glossSegments}
                   mode={state.glossMode}
                   distractors={state.glossDistractors}
                   onChange={patch => set(patch)}
@@ -2146,6 +2162,7 @@ function GlossFields({
   text,
   translation,
   answers,
+  segments,
   mode,
   distractors,
   onChange,
@@ -2153,11 +2170,13 @@ function GlossFields({
   text: string;
   translation: string;
   answers: string[];
+  segments: string[];
   mode: "type" | "pick";
   distractors: string;
   onChange: (patch: Partial<FormState>) => void;
 }) {
   const words = splitAnnotationText(text).filter(t => t.wordIndex !== null);
+  const [parse, setParse] = useState(() => segments.some(x => x.trim()));
   return (
     <div className="space-y-5">
       <div className="grid gap-2">
@@ -2172,11 +2191,32 @@ function GlossFields({
 
       {words.length > 0 && (
         <div className="grid gap-2">
-          <Label>Gloss of each word</Label>
+          <div className="flex items-center justify-between gap-3">
+            <Label>{parse ? "Morphemes and gloss of each word" : "Gloss of each word"}</Label>
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Switch checked={parse} onCheckedChange={v => { setParse(v); if (!v) onChange({ glossSegments: [] }); }} aria-label="Parse words into morphemes" />
+              Parse into morphemes
+            </label>
+          </div>
           <div className="grid gap-2 sm:grid-cols-2">
             {words.map((w, i) => (
-              <div key={`${w.wordIndex}`} className="flex items-center gap-2">
+              <div key={`${w.wordIndex}`} className="flex flex-wrap items-center gap-2">
                 <span className="w-24 shrink-0 truncate text-sm font-medium" title={w.text}>{w.text}</span>
+                {parse && (
+                  <LangInput
+                    lang="conlang"
+                    compact
+                    value={segments[i] ?? ""}
+                    aria-label={`Morphemes of ${w.text}`}
+                    onChange={e => {
+                      const next = words.map((_, j) => segments[j] ?? "");
+                      next[i] = e.target.value;
+                      onChange({ glossSegments: next });
+                    }}
+                    placeholder={w.text}
+                    className="w-32"
+                  />
+                )}
                 <LangInput
                   lang="native"
                   compact
@@ -2192,7 +2232,11 @@ function GlossFields({
               </div>
             ))}
           </div>
-          <p className="text-xs text-muted-foreground">Write morphemes with hyphens, like <span className="font-mono">dog-PL</span>. Accept more than one answer by separating them with <span className="font-mono"> | </span>.</p>
+          {parse ? (
+            <p className="text-xs text-muted-foreground">Split a word into its morphemes with hyphens, like <span className="font-mono">kata-ni</span>, then give one gloss per morpheme in the same order, like <span className="font-mono">house-LOC</span>. Learners fill in a box for each morpheme. Words you leave unsplit get a single gloss. Alternatives: <span className="font-mono"> | </span>.</p>
+          ) : (
+            <p className="text-xs text-muted-foreground">Write the whole word&rsquo;s gloss, like <span className="font-mono">dog-PL</span>. Accept more than one answer by separating them with <span className="font-mono"> | </span>.</p>
+          )}
         </div>
       )}
 

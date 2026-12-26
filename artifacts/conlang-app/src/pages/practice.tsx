@@ -1358,6 +1358,7 @@ export function QuestionDisplay({ question, flipped, specialChars, fontPath, fee
           text={(content.text as string) ?? ""}
           translation={content.translation as string | undefined}
           glosses={(content.glosses as string[] | undefined) ?? []}
+          segments={content.segments as string[] | undefined}
           pick={content.glossMode === "pick"}
           distractors={(content.distractors as string[] | undefined) ?? []}
           font={conlangFont}
@@ -1743,6 +1744,7 @@ function GlossInput({
   text,
   translation,
   glosses,
+  segments,
   pick,
   distractors,
   font,
@@ -1752,6 +1754,7 @@ function GlossInput({
   text: string;
   translation?: string;
   glosses: string[];
+  segments?: string[];
   pick: boolean;
   distractors: string[];
   font?: string;
@@ -1759,15 +1762,32 @@ function GlossInput({
   onAnswer: (correct: boolean, meta?: AnswerMeta) => void;
 }) {
   const words = splitAnnotationText(text).filter(t => t.wordIndex !== null).map(t => t.text);
-  const [values, setValues] = useState<string[]>(() => words.map(() => ""));
-  const [checked, setChecked] = useState<boolean[] | null>(null);
+  // A word with a segmentation ("kata-ni") is parsed morpheme by morpheme; others get one gloss.
+  const morphs = words.map((w, i) => {
+    const parts = (segments?.[i] ?? "").split("-").map(x => x.trim()).filter(Boolean);
+    return parts.length > 1 ? parts : [w];
+  });
+  const formsFor = (i: number) =>
+    glossForms(glosses[i] ?? "")
+      .map(f => (morphs[i]!.length > 1 ? f.split("-").map(x => x.trim()) : [f]))
+      .filter(parts => parts.length === morphs[i]!.length);
+  const [values, setValues] = useState<string[][]>(() => morphs.map(m => m.map(() => "")));
+  const [checked, setChecked] = useState<boolean[][] | null>(null);
   const options = useMemo(
-    () => fisherYates([...new Set([...glosses.map(g => glossForms(g)[0] ?? g), ...distractors])]),
+    () =>
+      fisherYates([
+        ...new Set([
+          ...words.flatMap((_, i) => formsFor(i)[0] ?? []),
+          ...distractors,
+        ]),
+      ]),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [glosses.join("\u0001"), distractors.join("\u0001")],
+    [glosses.join("\u0001"), (segments ?? []).join("\u0001"), distractors.join("\u0001")],
   );
+  const set = (i: number, k: number, v: string) =>
+    setValues(all => all.map((row, a) => (a === i ? row.map((x, b) => (b === k ? v : x)) : row)));
 
-  if (!words.length || glosses.length < words.length) {
+  if (!words.length || glosses.length < words.length || words.some((_, i) => formsFor(i).length === 0)) {
     return (
       <div className="mt-8 space-y-3 text-center text-muted-foreground">
         <p>This gloss question is missing its answer key.</p>
@@ -1776,58 +1796,77 @@ function GlossInput({
     );
   }
 
+  const empty = values.some(row => row.some(v => !v.trim()));
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (feedback || values.some(v => !v.trim())) return;
-    const marks = words.map((_, i) => glossForms(glosses[i]!).some(f => glossKey(f) === glossKey(values[i]!)));
+    if (feedback || empty) return;
+    // Alternatives are whole-word: the typed parts must match one alternative entirely.
+    const wordOk = words.map((_, i) => formsFor(i).some(parts => parts.every((f, k) => glossKey(f) === glossKey(values[i]![k]!))));
+    // Per-morpheme marks, judged against the closest alternative.
+    const marks = words.map((_, i) => {
+      const forms = formsFor(i);
+      const best = forms.reduce((a, f) => (f.filter((x, k) => glossKey(x) === glossKey(values[i]![k]!)).length > a.filter((x, k) => glossKey(x) === glossKey(values[i]![k]!)).length ? f : a), forms[0]!);
+      return best.map((f, k) => wordOk[i] || glossKey(f) === glossKey(values[i]![k]!));
+    });
     setChecked(marks);
-    const ok = marks.every(Boolean);
+    const ok = wordOk.every(Boolean);
     onAnswer(ok, {
       matchedVia: ok ? "answer" : null,
-      canonical: words.map((w, i) => `${w}: ${glossForms(glosses[i]!)[0] ?? glosses[i]}`).join("  "),
-      typed: values.join(" "),
+      canonical: words.map((w, i) => `${w}: ${formsFor(i)[0]!.join("-")}`).join("  "),
+      typed: values.map(r => r.join("-")).join(" "),
     });
   };
 
+  const cell = (i: number, k: number, label: string, mark: boolean | undefined) =>
+    pick ? (
+      <select
+        key={k}
+        value={values[i]![k]}
+        disabled={!!feedback}
+        aria-label={label}
+        onChange={e => set(i, k, e.target.value)}
+        className={cn("h-9 rounded-md border bg-background px-2 text-sm", mark === true && "border-emerald-500 ring-1 ring-emerald-500", mark === false && "border-destructive ring-1 ring-destructive")}
+      >
+        <option value="">Choose&hellip;</option>
+        {options.map(o => <option key={o} value={o}>{o}</option>)}
+      </select>
+    ) : (
+      <Input
+        key={k}
+        value={values[i]![k]}
+        disabled={!!feedback}
+        aria-label={label}
+        autoComplete="off"
+        autoCapitalize="off"
+        spellCheck={false}
+        onChange={e => set(i, k, e.target.value)}
+        className={cn("h-9 min-w-[4.5rem] text-center text-sm", mark === true && "border-emerald-500 ring-1 ring-emerald-500", mark === false && "border-destructive ring-1 ring-destructive")}
+      />
+    );
+
   return (
     <form onSubmit={submit} className="mt-6 w-full max-w-3xl mx-auto space-y-5">
-      <div className="flex flex-wrap items-start justify-center gap-x-4 gap-y-5">
+      <div className="flex flex-wrap items-start justify-center gap-x-5 gap-y-6">
         {words.map((w, i) => {
-          const mark = checked?.[i];
+          const parts = morphs[i]!;
           return (
-            <div key={i} className="flex min-w-[5.5rem] flex-col items-stretch gap-1.5 text-center">
-              <span className="text-xl font-medium" style={{ fontFamily: font }}>{w}</span>
-              {pick ? (
-                <select
-                  value={values[i]}
-                  disabled={!!feedback}
-                  aria-label={`Gloss of ${w}`}
-                  onChange={e => setValues(v => v.map((x, j) => (j === i ? e.target.value : x)))}
-                  className={cn("h-9 rounded-md border bg-background px-2 text-sm", mark === true && "border-emerald-500 ring-1 ring-emerald-500", mark === false && "border-destructive ring-1 ring-destructive")}
-                >
-                  <option value="">Choose&hellip;</option>
-                  {options.map(o => <option key={o} value={o}>{o}</option>)}
-                </select>
-              ) : (
-                <Input
-                  value={values[i]}
-                  disabled={!!feedback}
-                  aria-label={`Gloss of ${w}`}
-                  autoComplete="off"
-                  autoCapitalize="off"
-                  spellCheck={false}
-                  onChange={e => setValues(v => v.map((x, j) => (j === i ? e.target.value : x)))}
-                  className={cn("h-9 text-center text-sm", mark === true && "border-emerald-500 ring-1 ring-emerald-500", mark === false && "border-destructive ring-1 ring-destructive")}
-                />
-              )}
-              {feedback && mark === false && <span className="text-xs font-medium text-emerald-700">{glossForms(glosses[i]!)[0]}</span>}
+            <div key={i} className="flex flex-col items-stretch gap-1.5 text-center">
+              <div className="flex gap-1.5">
+                {parts.map((m, k) => (
+                  <div key={k} className="flex min-w-[4.5rem] flex-1 flex-col gap-1.5">
+                    <span className="text-xl font-medium" style={{ fontFamily: font }}>{k > 0 && <span className="text-muted-foreground">-</span>}{m}</span>
+                    {cell(i, k, parts.length > 1 ? `Gloss of ${m} in ${w}` : `Gloss of ${w}`, checked?.[i]?.[k])}
+                    {feedback && checked?.[i]?.[k] === false && <span className="text-xs font-medium text-emerald-700">{formsFor(i)[0]![k]}</span>}
+                  </div>
+                ))}
+              </div>
             </div>
           );
         })}
       </div>
       {translation && <p className="text-center text-sm italic text-muted-foreground">&lsquo;{translation}&rsquo;</p>}
       {!feedback && (
-        <Button type="submit" size="lg" className="w-full" disabled={values.some(v => !v.trim())} data-practice-enter-action="">
+        <Button type="submit" size="lg" className="w-full" disabled={empty} data-practice-enter-action="">
           Check
         </Button>
       )}
