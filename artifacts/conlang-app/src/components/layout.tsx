@@ -176,7 +176,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <footer className="mt-12 flex flex-wrap gap-x-4 gap-y-1 border-t pt-4 text-xs text-muted-foreground">
             <Link href="/privacy" className="hover:text-foreground hover:underline">Privacy</Link>
             <Link href="/terms" className="hover:text-foreground hover:underline">Terms</Link>
-            <a href="https://github.com/Lim-pi/Fiolingo/issues" target="_blank" rel="noreferrer" className="hover:text-foreground hover:underline">Contact</a>
+            <a href="mailto:fiolingo.dense598@dralias.com" className="hover:text-foreground hover:underline">Contact</a>
           </footer>
         </div>
       </main>

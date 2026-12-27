@@ -2,17 +2,17 @@ import { Link } from "wouter";
 import { Layout } from "@/components/layout";
 
 const UPDATED = "26 December 2026";
-const CONTACT = "https://github.com/Lim-pi/Fiolingo/issues";
+const EMAIL = "fiolingo.dense598@dralias.com";
 
 function Doc({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <Layout>
       <article className="mx-auto max-w-2xl space-y-5 text-sm leading-7 [&_h2]:mt-8 [&_h2]:font-serif [&_h2]:text-xl [&_h2]:font-semibold [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5">
         <h1 className="font-serif text-3xl font-bold tracking-tight">{title}</h1>
-        <p className="text-muted-foreground">Last updated {UPDATED}. Fiolingo is a hobby project run by Liam Nyéki, a private individual in Belgium (not a company). He is the person responsible for the data described here. This page is written in plain language and is not legal advice.</p>
+        <p className="text-muted-foreground">Last updated {UPDATED}. Fiolingo is a hobby project run by Liam Nyéki, a private individual in Belgium (not a company). He is the person responsible for the data described here and can be reached by email at the address at the bottom of this page. This page is written in plain language and is not legal advice.</p>
         {children}
         <p className="pt-4 text-muted-foreground">
-          Questions or requests: <a className="text-primary underline" href={CONTACT} target="_blank" rel="noreferrer">open an issue on GitHub</a>. See also the{" "}
+          Questions, requests or reports: <a className="text-primary underline" href={`mailto:${EMAIL}`}>{EMAIL}</a>. See also the{" "}
           <Link href={title === "Privacy" ? "/terms" : "/privacy"} className="text-primary underline">{title === "Privacy" ? "terms of use" : "privacy notice"}</Link>.
         </p>
       </article>
@@ -50,7 +50,7 @@ export function PrivacyPage() {
       <ul>
         <li><strong>Export:</strong> Settings &rarr; Your data &rarr; download a backup of your content.</li>
         <li><strong>Delete:</strong> Settings &rarr; Delete account removes your account, languages, questions, files and progress.</li>
-        <li><strong>Fix, ask or object:</strong> use the contact link below. Under the GDPR you may also complain to the Belgian Data Protection Authority.</li>
+        <li><strong>Fix, ask or object:</strong> email the address below. Under the GDPR you may also complain to the Belgian Data Protection Authority.</li>
       </ul>
       <p>We keep your data for as long as your account exists. Backups held by the hosting providers can take a short while to expire after a deletion.</p>
 
@@ -74,7 +74,7 @@ export function TermsPage() {
       </ul>
 
       <h2>Moderation</h2>
-      <p>Public languages can be reported through the contact link. We may remove content or accounts that break these terms or the law, and may do so without notice when needed.</p>
+      <p>Public languages can be reported by email (address below). We may remove content or accounts that break these terms or the law, and may do so without notice when needed.</p>
 
       <h2>No warranty</h2>
       <p>The service is provided &ldquo;as is&rdquo;. To the extent the law allows, we are not liable for lost data or other damage from using it. Nothing here limits rights you have under mandatory law.</p>
