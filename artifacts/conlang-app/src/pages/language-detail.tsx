@@ -289,7 +289,7 @@ export default function LanguageDetailPage() {
 
         {/* Computed inline so the page works for owned, shared and other people's public languages */}
         <Card className="border-l-4 border-l-primary shadow-sm bg-card overflow-hidden relative">
-          <div className="absolute top-0 right-0 p-8 opacity-5 pointer-events-none">
+          <div className="absolute top-0 right-0 hidden p-8 opacity-5 pointer-events-none md:block">
             <Globe className="w-48 h-48" />
           </div>
           <div className="p-6 md:p-8 relative z-10">

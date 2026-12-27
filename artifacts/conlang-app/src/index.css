@@ -166,7 +166,10 @@
 }
 
 /* A visible keyboard focus for anything that has no ring of its own. */
-:where(a, button, [role="button"], input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 2px solid hsl(var(--ring));
-  outline-offset: 2px;
+/* In the base layer so utilities such as focus-visible:outline-none (used where a component draws its own focus style) still win. */
+@layer base {
+  :where(a, button, [role="button"], input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
 }

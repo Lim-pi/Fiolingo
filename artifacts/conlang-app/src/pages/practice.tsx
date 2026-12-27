@@ -1637,10 +1637,10 @@ function TypeAnswerInput({ stimulus, inputValue, feedback, specialChars, stimulu
         onChange={(e) => onChange(e.target.value)}
         disabled={feedback !== null}
         className={cn(
-          "w-full text-center text-2xl sm:text-3xl font-medium border-b-2 border-t-0 border-x-0 rounded-none px-0 py-2 shadow-none focus:outline-none bg-transparent placeholder:text-foreground/25 placeholder:text-xl transition-colors duration-150",
+          "w-full text-center text-2xl sm:text-3xl font-medium border-b-2 border-t-0 border-x-0 rounded-none px-0 py-2 shadow-none focus:outline-none focus-visible:outline-none bg-transparent placeholder:text-foreground/25 placeholder:text-xl transition-colors duration-150",
           feedback === "correct" && "border-emerald-500 text-emerald-700",
           feedback === "incorrect" && "border-destructive text-destructive",
-          !feedback && "border-foreground/30 focus:border-primary"
+          !feedback && "border-foreground/30 focus:border-primary focus:border-b-[3px]"
         )}
       />
       {!feedback && <SpecialCharsBar chars={specialChars} onInsert={insertChar} />}

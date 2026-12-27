@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpen } from "lucide-react";
+import { BookOpen, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
@@ -32,12 +32,15 @@ export function UnitNotes({ languageId, units, isOwner }: { languageId: number; 
   if (list.length === 0) return null;
 
   return (
-    <section aria-labelledby="lessons-heading" className="space-y-3 rounded-xl border bg-card p-5">
-      <div>
-        <h2 id="lessons-heading" className="flex items-center gap-2 font-semibold"><BookOpen className="h-4 w-4" aria-hidden /> Lessons</h2>
-        <p className="text-sm text-muted-foreground">{isOwner ? "A short explanation shown before a unit is practised." : "Short explanations that come before each unit."}</p>
-      </div>
-      <ul className="space-y-2">
+    <details className="group rounded-xl border bg-card p-5" open={notes.length > 0 && !isOwner}>
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
+        <span>
+          <span className="flex items-center gap-2 font-semibold"><BookOpen className="h-4 w-4" aria-hidden /> Lessons <span className="text-sm font-normal text-muted-foreground">({notes.length} of {list.length} units)</span></span>
+          <span className="block text-sm text-muted-foreground">{isOwner ? "A short explanation shown before a unit is practised." : "Short explanations that come before each unit."}</span>
+        </span>
+        <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <ul className="mt-3 space-y-2">
         {list.map((u) => (
           <li key={u} className="rounded-lg border p-3">
             <div className="flex items-center justify-between gap-2">
@@ -60,6 +63,6 @@ export function UnitNotes({ languageId, units, isOwner }: { languageId: number; 
           </li>
         ))}
       </ul>
-    </section>
+    </details>
   );
 }
