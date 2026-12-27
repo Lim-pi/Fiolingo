@@ -9,7 +9,7 @@ function Doc({ title, children }: { title: string; children: React.ReactNode }) 
     <Layout>
       <article className="mx-auto max-w-2xl space-y-5 text-sm leading-7 [&_h2]:mt-8 [&_h2]:font-serif [&_h2]:text-xl [&_h2]:font-semibold [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5">
         <h1 className="font-serif text-3xl font-bold tracking-tight">{title}</h1>
-        <p className="text-muted-foreground">Last updated {UPDATED}. Fiolingo is a hobby project run by a private individual in Flanders, Belgium, not a company. This page is written in plain language and is not legal advice.</p>
+        <p className="text-muted-foreground">Last updated {UPDATED}. Fiolingo is a hobby project run by Liam Nyéki, a private individual in Belgium (not a company). He is the person responsible for the data described here. This page is written in plain language and is not legal advice.</p>
         {children}
         <p className="pt-4 text-muted-foreground">
           Questions or requests: <a className="text-primary underline" href={CONTACT} target="_blank" rel="noreferrer">open an issue on GitHub</a>. See also the{" "}
