@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { AudioClip } from "@/components/audio-clip";
 import { fileUrl } from "@/lib/library";
-import { normForm, tokenize, useWords, wordHintsOn, type Word } from "@/lib/words";
+import { normForm, POS_SHORT, sensesOf, tokenize, useWords, wordHintsOn, wordIndex, type Word } from "@/lib/words";
 
 function Hint({ word, shown }: { word: Word; shown: string }) {
   const [open, setOpen] = useState(false);
@@ -22,7 +22,13 @@ function Hint({ word, shown }: { word: Word; shown: string }) {
       </PopoverTrigger>
       <PopoverContent className="w-auto max-w-xs space-y-1 p-3 text-left font-sans text-sm" onOpenAutoFocus={(e) => e.preventDefault()} onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
         <p className="font-medium">{word.form}{word.pronunciation && <span className="ml-2 font-normal text-muted-foreground">/{word.pronunciation.replace(/^\/|\/$/g, "")}/</span>}</p>
-        {word.meaning && <p>{word.meaning}</p>}
+        {word.pos && <p className="text-xs italic text-muted-foreground">{POS_SHORT[word.pos] ?? word.pos}</p>}
+        {(() => {
+          const senses = sensesOf(word);
+          return senses.length === 1
+            ? <p>{senses[0].meaning}{senses[0].note && <span className="text-muted-foreground"> ({senses[0].note})</span>}</p>
+            : <ol className="list-decimal space-y-0.5 pl-4">{senses.map((x, i) => <li key={i}>{x.meaning}{x.note && <span className="text-muted-foreground"> ({x.note})</span>}</li>)}</ol>;
+        })()}
         {word.audioPath && <AudioClip src={fileUrl(word.audioPath)} label={`Hear ${word.form}`} compact />}
       </PopoverContent>
     </Popover>
@@ -38,7 +44,7 @@ export function GlossText({ text, languageId }: { text: string; languageId: numb
     return () => window.removeEventListener("fiolingo-word-hints", h);
   }, []);
   const { data: words } = useWords(languageId, on);
-  const byForm = useMemo(() => new Map((words ?? []).map((w) => [normForm(w.form), w])), [words]);
+  const byForm = useMemo(() => wordIndex(words ?? []), [words]);
   if (!on || !byForm.size) return <>{text}</>;
   return (
     <>

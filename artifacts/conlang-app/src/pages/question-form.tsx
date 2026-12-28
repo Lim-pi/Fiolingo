@@ -1807,6 +1807,26 @@ function ArrangeFields({
 // ParadigmFields component
 // ---------------------------------------------------------------------------
 
+/** Arrow keys and Enter move between the cells of the paradigm table (Tab already does). */
+function paradigmGridKeys(e: React.KeyboardEvent<HTMLElement>) {
+  const el = e.target as HTMLInputElement;
+  const cell = el.dataset?.pgCell;
+  if (!cell) return;
+  const [r, c] = cell.split("-").map(Number);
+  let dr = 0, dc = 0;
+  if (e.key === "ArrowDown") dr = 1;
+  else if (e.key === "ArrowUp") dr = -1;
+  else if (e.key === "ArrowRight" && el.selectionStart === el.value.length && el.selectionEnd === el.value.length) dc = 1;
+  else if (e.key === "ArrowLeft" && el.selectionStart === 0 && el.selectionEnd === 0) dc = -1;
+  else if (e.key === "Enter") dc = 1;
+  else return;
+  const root = e.currentTarget;
+  let target = root.querySelector<HTMLInputElement>(`[data-pg-cell="${r + dr}-${c + dc}"]`);
+  if (!target && e.key === "Enter") target = root.querySelector<HTMLInputElement>(`[data-pg-cell="${r + 1}-0"]`);
+  if (e.key === "Enter") e.preventDefault();
+  if (target) { e.preventDefault(); target.focus(); target.select(); }
+}
+
 function ParadigmFields({
   title,
   columns,
@@ -1899,17 +1919,19 @@ function ParadigmFields({
           {columns.map((col, i) => <span key={i}>{col.trim() || (numCols > 1 ? `Answer ${i + 1}` : "Answer")}</span>)}
           <span />
         </div>
+        <div className="space-y-3" onKeyDown={paradigmGridKeys}>
         {rows.map((row, i) => (
           <div key={i} className="grid items-center gap-2" style={{ gridTemplateColumns: colTemplate }}>
-            <LangInput compact lang={h.native} value={row.label} onChange={e => updateRowLabel(i, e.target.value)} placeholder="e.g. 1sg" />
+            <LangInput compact lang={h.native} data-pg-cell={`${i}-0`} value={row.label} onChange={e => updateRowLabel(i, e.target.value)} placeholder="e.g. 1sg" />
             {Array(numCols).fill(0).map((_, ci) => (
-              <LangInput compact lang={h.conlang} key={ci} value={row.answers[ci] ?? ""} onChange={e => updateRowAnswer(i, ci, e.target.value)} placeholder="e.g. rīn" />
+              <LangInput compact lang={h.conlang} key={ci} data-pg-cell={`${i}-${ci + 1}`} value={row.answers[ci] ?? ""} onChange={e => updateRowAnswer(i, ci, e.target.value)} placeholder="e.g. rīn" />
             ))}
             <Button aria-label="Remove row" type="button" variant="ghost" size="icon" onClick={() => removeRow(i)} disabled={rows.length <= 1} className="h-8 w-8">
               <X className="h-4 w-4" />
             </Button>
           </div>
         ))}
+        </div>
       </div>
 
       <div className="space-y-3">

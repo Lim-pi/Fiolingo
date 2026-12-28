@@ -274,7 +274,7 @@ router.post("/languages/:id/copy", async (req, res): Promise<void> => {
       );
     }
     const sourceWords = await tx.select().from(wordsTable).where(eq(wordsTable.languageId, source.id));
-    if (sourceWords.length) await tx.insert(wordsTable).values(sourceWords.map((w) => ({ languageId: newLang.id, form: w.form, meaning: w.meaning, pronunciation: w.pronunciation, audioPath: w.audioPath, notes: w.notes })));
+    if (sourceWords.length) await tx.insert(wordsTable).values(sourceWords.map((w) => ({ languageId: newLang.id, form: w.form, meaning: w.meaning, senses: w.senses, pos: w.pos, variants: w.variants, pronunciation: w.pronunciation, audioPath: w.audioPath, notes: w.notes })));
     const [sourceMeta] = await tx.select().from(languageMetaTable).where(eq(languageMetaTable.languageId, source.id));
     if (sourceMeta?.tags.length) await tx.insert(languageMetaTable).values({ languageId: newLang.id, tags: sourceMeta.tags });
     const sourceNotes = await tx.select().from(unitNotesTable).where(eq(unitNotesTable.languageId, source.id));

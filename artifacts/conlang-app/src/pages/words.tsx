@@ -3,7 +3,7 @@ import { Link, useParams } from "wouter";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@workspace/auth-web";
 import { getGetLanguageQueryKey, getListQuestionsQueryKey, useGetLanguage, useListQuestions } from "@workspace/api-client-react";
-import { ArrowLeft, DownloadCloud, Pencil, Search, Trash2 } from "lucide-react";
+import { ArrowLeft, DownloadCloud, Pencil, Plus, Printer, Search, Trash2, X } from "lucide-react";
 import { Layout } from "@/components/layout";
 import { AudioClip } from "@/components/audio-clip";
 import { AudioRecorder } from "@/components/audio-recorder";
@@ -17,33 +17,61 @@ import { api } from "@/lib/api";
 import { useConlangFont } from "@/lib/conlang-font";
 import { fileUrl } from "@/lib/library";
 import { uploadToStorage } from "@/lib/upload";
-import { normForm, useWords, wordsKey, type Word } from "@/lib/words";
-import { rowsFor } from "@/pages/vocabulary";
+import { cn } from "@/lib/utils";
+import { normForm, POS_LIST, POS_SHORT, sensesOf, tokenize, useWords, wordsKey, type Sense, type Word } from "@/lib/words";
+import { rowsFor, type Row } from "@/pages/vocabulary";
 
-const norm = (v: string) => v.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-type Draft = { form: string; meaning: string; pronunciation: string; audioPath: string };
-const EMPTY: Draft = { form: "", meaning: "", pronunciation: "", audioPath: "" };
+const fold = (v: string) => v.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-function WordForm({ draft, onChange, onSubmit, onCancel, submitLabel, busy, font }: {
-  draft: Draft; onChange: (d: Draft) => void; onSubmit: () => void; onCancel?: () => void; submitLabel: string; busy: boolean; font?: string;
+type Draft = { form: string; pos: string; pronunciation: string; senses: Sense[]; variants: string; audioPath: string };
+const EMPTY: Draft = { form: "", pos: "", pronunciation: "", senses: [{ meaning: "" }], variants: "", audioPath: "" };
+const toDraft = (w: Word): Draft => ({
+  form: w.form, pos: w.pos ?? "", pronunciation: w.pronunciation ?? "",
+  senses: sensesOf(w).length ? sensesOf(w).map((s) => ({ ...s })) : [{ meaning: "" }],
+  variants: (w.variants ?? []).join(", "), audioPath: w.audioPath ?? "",
+});
+const toBody = (d: Draft) => ({
+  form: d.form.trim(), pos: d.pos, pronunciation: d.pronunciation.trim(), audioPath: d.audioPath,
+  senses: d.senses.filter((s) => s.meaning.trim()).map((s) => ({ meaning: s.meaning.trim(), note: s.note?.trim() || undefined })),
+  variants: d.variants.split(/\s*,\s*/).map((v) => v.trim()).filter(Boolean),
+});
+
+function EntryForm({ draft, onChange, onSubmit, onCancel, submitLabel, busy, font, existing }: {
+  draft: Draft; onChange: (d: Draft) => void; onSubmit: () => void; onCancel?: () => void; submitLabel: string; busy: boolean; font?: string; existing?: Word;
 }) {
   const { toast } = useToast();
   const [uploading, setUploading] = useState(false);
   const upload = async (file: File) => {
     setUploading(true);
-    try {
-      onChange({ ...draft, audioPath: await uploadToStorage(file, file.type || "audio/webm") });
-    } catch (e) {
-      toast({ title: "Audio upload failed", description: e instanceof Error ? e.message : "Please try again.", variant: "destructive" });
-    } finally { setUploading(false); }
+    try { onChange({ ...draft, audioPath: await uploadToStorage(file, file.type || "audio/webm") }); }
+    catch (e) { toast({ title: "Audio upload failed", description: e instanceof Error ? e.message : "Please try again.", variant: "destructive" }); }
+    finally { setUploading(false); }
   };
+  const setSense = (i: number, patch: Partial<Sense>) => onChange({ ...draft, senses: draft.senses.map((s, k) => (k === i ? { ...s, ...patch } : s)) });
   return (
     <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="grid gap-2 sm:grid-cols-[1fr_1fr_9rem]">
         <Input value={draft.form} onChange={(e) => onChange({ ...draft, form: e.target.value })} placeholder="Word" aria-label="Word" style={font ? { fontFamily: font } : undefined} maxLength={80} />
-        <Input value={draft.meaning} onChange={(e) => onChange({ ...draft, meaning: e.target.value })} placeholder="Meaning" aria-label="Meaning" maxLength={300} />
-        <Input value={draft.pronunciation} onChange={(e) => onChange({ ...draft, pronunciation: e.target.value })} placeholder="Pronunciation (optional)" aria-label="Pronunciation" maxLength={120} />
+        <Input value={draft.pronunciation} onChange={(e) => onChange({ ...draft, pronunciation: e.target.value })} placeholder="Pronunciation" aria-label="Pronunciation" maxLength={120} />
+        <select value={draft.pos} onChange={(e) => onChange({ ...draft, pos: e.target.value })} aria-label="Part of speech" className="h-9 rounded-md border bg-background px-2 text-sm">
+          <option value="">Type…</option>
+          {POS_LIST.map((p) => <option key={p} value={p}>{p}</option>)}
+        </select>
       </div>
+      {existing && <p className="text-xs text-amber-600 dark:text-amber-400">“{draft.form}” is already in the list.</p>}
+      <div className="space-y-2">
+        <p className="text-xs font-medium text-muted-foreground">Meanings</p>
+        {draft.senses.map((s, i) => (
+          <div key={i} className="flex gap-2">
+            <span className="w-4 pt-2 text-right text-xs text-muted-foreground">{i + 1}</span>
+            <Input value={s.meaning} onChange={(e) => setSense(i, { meaning: e.target.value })} placeholder={i === 0 ? "Main meaning" : "Another meaning"} aria-label={`Meaning ${i + 1}`} maxLength={200} />
+            <Input value={s.note ?? ""} onChange={(e) => setSense(i, { note: e.target.value })} placeholder="When? (optional)" aria-label={`Note for meaning ${i + 1}`} className="max-w-48" maxLength={200} />
+            {draft.senses.length > 1 && <button type="button" aria-label={`Remove meaning ${i + 1}`} className="cursor-pointer rounded p-1.5 text-muted-foreground hover:text-foreground" onClick={() => onChange({ ...draft, senses: draft.senses.filter((_, k) => k !== i) })}><X className="h-4 w-4" /></button>}
+          </div>
+        ))}
+        {draft.senses.length < 12 && <Button type="button" variant="ghost" size="sm" onClick={() => onChange({ ...draft, senses: [...draft.senses, { meaning: "" }] })}><Plus className="mr-1 h-3.5 w-3.5" />Add a meaning</Button>}
+      </div>
+      <Input value={draft.variants} onChange={(e) => onChange({ ...draft, variants: e.target.value })} placeholder="Other forms, separated by commas (inflections, spellings)" aria-label="Other forms" style={font ? { fontFamily: font } : undefined} />
       <div className="flex flex-wrap items-center gap-2">
         <AudioRecorder disabled={uploading} onRecorded={upload} onError={(m) => toast({ title: m, variant: "destructive" })} />
         {draft.audioPath && (
@@ -54,14 +82,20 @@ function WordForm({ draft, onChange, onSubmit, onCancel, submitLabel, busy, font
         )}
         <div className="ml-auto flex gap-2">
           {onCancel && <Button type="button" variant="ghost" size="sm" onClick={onCancel}>Cancel</Button>}
-          <Button type="submit" size="sm" disabled={!draft.form.trim() || busy || uploading}>{submitLabel}</Button>
+          <Button type="submit" size="sm" disabled={!draft.form.trim() || !draft.senses.some((s) => s.meaning.trim()) || busy || uploading}>{submitLabel}</Button>
         </div>
       </div>
     </form>
   );
 }
 
-/** The word list of a language: forms with meanings, pronunciation and audio. */
+/** Example rows (from questions) in which a word or one of its variants appears. */
+function examplesFor(w: Word, rows: Row[]): Row[] {
+  const keys = new Set([w.form, ...(w.variants ?? [])].map(normForm));
+  return rows.filter((r) => r.known && tokenize(r.conlang).some((t) => t.word && keys.has(normForm(t.text))) && normForm(r.conlang) !== normForm(w.form));
+}
+
+/** The dictionary of a language: entries with several meanings, parts of speech, other forms and examples. */
 export default function WordsPage() {
   const params = useParams<{ id: string }>();
   const languageId = Number(params.id);
@@ -70,54 +104,125 @@ export default function WordsPage() {
   const qc = useQueryClient();
   const { confirm, dialog: confirmDialog } = useConfirm();
   const [search, setSearch] = useState("");
+  const [reverse, setReverse] = useState(false);
+  const [posFilter, setPosFilter] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [editing, setEditing] = useState<{ id: number; draft: Draft } | null>(null);
+  const [open, setOpen] = useState<number | null>(null);
   const { data: language, isLoading: loadingLang } = useGetLanguage(languageId, { query: { enabled: !isNaN(languageId), queryKey: getGetLanguageQueryKey(languageId) } });
   const { data: words, isLoading } = useWords(languageId);
   const listParams = { languageId };
   const { data: questions } = useListQuestions(listParams, { query: { enabled: !isNaN(languageId), queryKey: getListQuestionsQueryKey(listParams) } });
   const font = useConlangFont(language?.fontPath, language?.id);
   const isOwner = !!user && !!language && language.ownerId === user.id;
+  const native = language?.nativeLanguage || "English";
 
   const refresh = () => qc.invalidateQueries({ queryKey: wordsKey(languageId) });
   const fail = (e: unknown) => toast({ title: "That didn't save", description: e instanceof Error ? e.message : "Please try again.", variant: "destructive" });
-  const add = useMutation({
-    mutationFn: (d: Draft) => api(`/languages/${languageId}/words`, { method: "POST", body: d }),
-    onSuccess: () => { setDraft(EMPTY); refresh(); }, onError: fail,
-  });
-  const update = useMutation({
-    mutationFn: ({ id, d }: { id: number; d: Draft }) => api(`/words/${id}`, { method: "PATCH", body: d }),
-    onSuccess: () => { setEditing(null); refresh(); }, onError: fail,
-  });
+  const add = useMutation({ mutationFn: (d: Draft) => api(`/languages/${languageId}/words`, { method: "POST", body: toBody(d) }), onSuccess: () => { setDraft(EMPTY); setAdding(false); refresh(); }, onError: fail });
+  const update = useMutation({ mutationFn: ({ id, d }: { id: number; d: Draft }) => api(`/words/${id}`, { method: "PATCH", body: toBody(d) }), onSuccess: () => { setEditing(null); refresh(); }, onError: fail });
   const remove = useMutation({ mutationFn: (id: number) => api(`/words/${id}`, { method: "DELETE" }), onSuccess: refresh, onError: fail });
 
-  // Words that questions already mention but the list does not have yet (short conlang forms only).
+  const allRows = useMemo(() => (questions ?? []).filter((q) => q.type !== "paradigm").flatMap(rowsFor), [questions]);
+
+  // Words the questions mention but the dictionary lacks. "a/b" is two words; equal forms share their meanings.
   const suggestions = useMemo(() => {
-    const have = new Set((words ?? []).map((w) => normForm(w.form)));
-    const seen = new Set<string>();
-    return (questions ?? []).flatMap(rowsFor)
-      .filter((r) => r.known && r.conlang && r.native && r.conlang.split(/\s+/).length <= 2)
-      .filter((r) => {
-        const k = normForm(r.conlang);
-        if (have.has(k) || seen.has(k)) return false;
-        seen.add(k);
-        return true;
-      })
-      .map((r) => ({ form: r.conlang, meaning: r.native, pronunciation: "", audioPath: "" }));
-  }, [questions, words]);
+    const have = new Set((words ?? []).flatMap((w) => [w.form, ...(w.variants ?? [])].map(normForm)));
+    const found = new Map<string, { form: string; meanings: string[] }>();
+    for (const r of allRows) {
+      if (!r.known || !r.conlang || !r.native) continue;
+      for (const form of r.conlang.split(/\s*\/\s*/).map((f) => f.trim()).filter(Boolean)) {
+        if (form.split(/\s+/).length > 2) continue;
+        const k = normForm(form);
+        if (have.has(k)) continue;
+        const e = found.get(k) ?? { form, meanings: [] };
+        for (const m of r.native.split(/\s*[;/]\s*/).map((x) => x.trim()).filter(Boolean)) if (!e.meanings.includes(m)) e.meanings.push(m);
+        found.set(k, e);
+      }
+    }
+    return [...found.values()].map((e) => ({ form: e.form, meaning: e.meanings.join("; ") }));
+  }, [allRows, words]);
   const importAll = useMutation({
     mutationFn: () => api<{ added: number }>(`/languages/${languageId}/words/bulk`, { method: "POST", body: { words: suggestions } }),
     onSuccess: (r) => { refresh(); toast({ title: `${r.added} word${r.added === 1 ? "" : "s"} added` }); }, onError: fail,
   });
+  const unknownDirection = allRows.filter((r) => !r.known).length;
 
-  const shown = useMemo(() => {
-    const needle = norm(search.trim());
-    return (words ?? []).filter((w) => !needle || norm(`${w.form} ${w.meaning} ${w.pronunciation ?? ""}`).includes(needle));
-  }, [words, search]);
+  const posUsed = useMemo(() => POS_LIST.filter((p) => (words ?? []).some((w) => w.pos === p)), [words]);
+  const filtered = useMemo(() => {
+    const needle = fold(search.trim());
+    return (words ?? [])
+      .filter((w) => !posFilter || w.pos === posFilter)
+      .filter((w) => !needle || fold([w.form, w.pronunciation ?? "", ...(w.variants ?? []), ...sensesOf(w).flatMap((s) => [s.meaning, s.note ?? ""])].join(" ")).includes(needle));
+  }, [words, search, posFilter]);
+
+  // Entries grouped under a letter (forward) or an English headword (reverse).
+  const groups = useMemo(() => {
+    if (!reverse) {
+      const sorted = [...filtered].sort((a, b) => fold(a.form).localeCompare(fold(b.form)));
+      const m = new Map<string, Word[]>();
+      for (const w of sorted) { const L = fold(w.form).charAt(0).toUpperCase() || "#"; m.set(L, [...(m.get(L) ?? []), w]); }
+      return [...m.entries()].map(([label, entries]) => ({ label, entries }));
+    }
+    const m = new Map<string, { gloss: string; words: { w: Word; note?: string }[] }>();
+    for (const w of filtered) for (const s of sensesOf(w)) {
+      const k = fold(s.meaning);
+      const e = m.get(k) ?? { gloss: s.meaning, words: [] };
+      if (!e.words.some((x) => x.w.id === w.id)) e.words.push({ w, note: s.note });
+      m.set(k, e);
+    }
+    return [...m.values()].sort((a, b) => fold(a.gloss).localeCompare(fold(b.gloss))).map((e) => ({ label: e.gloss, reverse: e.words }));
+  }, [filtered, reverse]);
 
   if (loadingLang) return <Layout><Skeleton className="h-40 w-full rounded-xl" /></Layout>;
   if (!language) return <Layout><p className="text-muted-foreground">Language not found.</p></Layout>;
-  const toDraft = (w: Word): Draft => ({ form: w.form, meaning: w.meaning, pronunciation: w.pronunciation ?? "", audioPath: w.audioPath ?? "" });
+  const dupe = adding ? (words ?? []).find((w) => normForm(w.form) === normForm(draft.form.trim())) : undefined;
+
+  const entryView = (w: Word) => {
+    const examples = open === w.id ? examplesFor(w, allRows).slice(0, 4) : [];
+    const senses = sensesOf(w);
+    return editing?.id === w.id ? (
+      <EntryForm draft={editing.draft} onChange={(d) => setEditing({ id: w.id, draft: d })} onSubmit={() => update.mutate({ id: w.id, d: editing.draft })} onCancel={() => setEditing(null)} submitLabel="Save" busy={update.isPending} font={font} />
+    ) : (
+      <div>
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="flex flex-wrap items-baseline gap-x-2">
+              <span className="text-lg font-semibold" style={font ? { fontFamily: font } : undefined}>{w.form}</span>
+              {w.pronunciation && <span className="text-sm text-muted-foreground">/{w.pronunciation.replace(/^\/|\/$/g, "")}/</span>}
+              {w.pos && <span className="text-xs italic text-muted-foreground">{POS_SHORT[w.pos] ?? w.pos}</span>}
+            </p>
+            {(w.variants ?? []).length > 0 && <p className="text-xs text-muted-foreground">also <span style={font ? { fontFamily: font } : undefined}>{w.variants.join(", ")}</span></p>}
+            {senses.length === 1 ? (
+              <p className="text-sm">{senses[0].meaning}{senses[0].note && <span className="text-muted-foreground"> ({senses[0].note})</span>}</p>
+            ) : (
+              <ol className="mt-0.5 list-decimal space-y-0.5 pl-5 text-sm">
+                {senses.map((s, i) => <li key={i}>{s.meaning}{s.note && <span className="text-muted-foreground"> ({s.note})</span>}</li>)}
+              </ol>
+            )}
+          </div>
+          {w.audioPath && <AudioClip src={fileUrl(w.audioPath)} label={`Hear ${w.form}`} compact />}
+          {isOwner && (
+            <>
+              <button type="button" aria-label={`Edit ${w.form}`} className="cursor-pointer rounded p-1.5 text-muted-foreground hover:text-foreground" onClick={() => setEditing({ id: w.id, draft: toDraft(w) })}><Pencil className="h-4 w-4" /></button>
+              <button type="button" aria-label={`Delete ${w.form}`} className="cursor-pointer rounded p-1.5 text-muted-foreground hover:text-destructive" onClick={async () => { if (await confirm({ title: `Delete “${w.form}”?`, confirmLabel: "Delete" })) remove.mutate(w.id); }}><Trash2 className="h-4 w-4" /></button>
+            </>
+          )}
+        </div>
+        {examplesFor(w, allRows).length > 0 && (
+          <button type="button" className="mt-1 cursor-pointer text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline" onClick={() => setOpen(open === w.id ? null : w.id)}>
+            {open === w.id ? "Hide examples" : `Examples (${examplesFor(w, allRows).length})`}
+          </button>
+        )}
+        {examples.length > 0 && (
+          <ul className="mt-1 space-y-0.5 border-l-2 pl-3 text-sm">
+            {examples.map((r) => <li key={r.key}><span style={font ? { fontFamily: font } : undefined}>{r.conlang}</span> <span className="text-muted-foreground">— {r.native}</span></li>)}
+          </ul>
+        )}
+      </div>
+    );
+  };
 
   return (
     <Layout>
@@ -125,64 +230,80 @@ export default function WordsPage() {
         <Link href={`/languages/${language.id}`} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> Back to {language.name}
         </Link>
-        <header>
-          <h1 className="font-serif text-3xl font-bold tracking-tight">Word list</h1>
-          <p className="mt-2 text-muted-foreground">
-            {language.name} words with meaning, pronunciation and audio. Known words show their meaning when you hover or tap them in questions.
-          </p>
+        <header className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="font-serif text-3xl font-bold tracking-tight">Dictionary</h1>
+            <p className="mt-2 text-muted-foreground">
+              {words?.length ?? 0} {language.name} {words?.length === 1 ? "entry" : "entries"}. Known words show their meanings when you hover or tap them in questions.
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <Button asChild variant="outline" size="sm"><Link href={`/languages/${language.id}/dictionary`}><Printer className="mr-2 h-4 w-4" />Print</Link></Button>
+            {isOwner && <Button size="sm" onClick={() => { setAdding((a) => !a); setDraft(EMPTY); }}><Plus className="mr-2 h-4 w-4" />Add a word</Button>}
+          </div>
         </header>
 
-        {isOwner && (
+        {isOwner && adding && (
           <section className="space-y-3 rounded-xl border bg-card p-4">
-            <h2 className="font-semibold">Add a word</h2>
-            <WordForm draft={draft} onChange={setDraft} onSubmit={() => add.mutate(draft)} submitLabel="Add word" busy={add.isPending} font={font} />
-            {suggestions.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-sm text-muted-foreground">
-                <span>{suggestions.length} word{suggestions.length === 1 ? "" : "s"} from your questions {suggestions.length === 1 ? "is" : "are"} not in the list yet.</span>
-                <Button type="button" size="sm" variant="outline" disabled={importAll.isPending} onClick={() => importAll.mutate()}>
-                  <DownloadCloud className="mr-2 h-4 w-4" />Add them
-                </Button>
-              </div>
-            )}
+            <EntryForm draft={draft} onChange={setDraft} onSubmit={() => add.mutate(draft)} onCancel={() => setAdding(false)} submitLabel="Add word" busy={add.isPending || !!dupe} font={font} existing={dupe} />
           </section>
         )}
+        {isOwner && suggestions.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed p-3 text-sm text-muted-foreground">
+            <span>{suggestions.length} word{suggestions.length === 1 ? "" : "s"} from your questions {suggestions.length === 1 ? "is" : "are"} not in the dictionary yet.</span>
+            <Button type="button" size="sm" variant="outline" disabled={importAll.isPending} onClick={() => importAll.mutate()}><DownloadCloud className="mr-2 h-4 w-4" />Add them</Button>
+          </div>
+        )}
+        {isOwner && unknownDirection > 0 && (
+          <p className="text-xs text-muted-foreground">{unknownDirection} question{unknownDirection === 1 ? "" : "s"} don&rsquo;t say which language their text is in, so they can&rsquo;t be imported. <Link href={`/languages/${language.id}/vocabulary`} className="underline">Set the direction</Link>.</p>
+        )}
 
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search words…" aria-label="Search words" className="pl-9" />
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative min-w-48 flex-1">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={`Search in ${language.name} or ${native}…`} aria-label="Search the dictionary" className="pl-9" />
+          </div>
+          <div className="flex gap-1.5" role="group" aria-label="Direction">
+            {([[false, `${language.name} → ${native}`], [true, `${native} → ${language.name}`]] as const).map(([r, label]) => (
+              <button key={String(r)} type="button" aria-pressed={reverse === r} onClick={() => setReverse(r)} className={cn("cursor-pointer rounded-full border px-3 py-1.5 text-sm", reverse === r ? "border-primary bg-primary text-primary-foreground" : "hover:bg-secondary")}>{label}</button>
+            ))}
+          </div>
         </div>
+        {posUsed.length > 1 && (
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by type">
+            {posUsed.map((p) => (
+              <button key={p} type="button" aria-pressed={posFilter === p} onClick={() => setPosFilter(posFilter === p ? null : p)} className={cn("cursor-pointer rounded-full border px-2.5 py-1 text-xs", posFilter === p ? "border-primary bg-primary/10 text-foreground" : "text-muted-foreground hover:bg-secondary")}>{p}</button>
+            ))}
+          </div>
+        )}
 
         {isLoading ? (
           <Skeleton className="h-40 w-full rounded-xl" />
-        ) : shown.length === 0 ? (
+        ) : groups.length === 0 ? (
           <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
             <Illustration name="library" className="mb-3" />
-            {search ? "No word matches." : isOwner ? "No words yet. Add one above." : "No words yet."}
+            {search || posFilter ? "No entry matches." : isOwner ? "The dictionary is empty. Add a word, or import the ones from your questions." : "No entries yet."}
           </div>
         ) : (
-          <ul className="divide-y rounded-xl border bg-card">
-            {shown.map((w) => (
-              <li key={w.id} className="p-3">
-                {editing?.id === w.id ? (
-                  <WordForm draft={editing.draft} onChange={(d) => setEditing({ id: w.id, draft: d })} onSubmit={() => update.mutate({ id: w.id, d: editing.draft })} onCancel={() => setEditing(null)} submitLabel="Save" busy={update.isPending} font={font} />
-                ) : (
-                  <div className="flex items-center gap-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate"><span className="text-lg font-medium" style={font ? { fontFamily: font } : undefined}>{w.form}</span>{w.pronunciation && <span className="ml-2 text-sm text-muted-foreground">/{w.pronunciation.replace(/^\/|\/$/g, "")}/</span>}</p>
-                      <p className="truncate text-sm text-muted-foreground">{w.meaning || "No meaning yet"}</p>
-                    </div>
-                    {w.audioPath && <AudioClip src={fileUrl(w.audioPath)} label={`Hear ${w.form}`} compact />}
-                    {isOwner && (
-                      <>
-                        <button type="button" aria-label={`Edit ${w.form}`} className="cursor-pointer rounded p-1.5 text-muted-foreground hover:text-foreground" onClick={() => setEditing({ id: w.id, draft: toDraft(w) })}><Pencil className="h-4 w-4" /></button>
-                        <button type="button" aria-label={`Delete ${w.form}`} className="cursor-pointer rounded p-1.5 text-muted-foreground hover:text-destructive" onClick={async () => { if (await confirm({ title: `Delete “${w.form}”?`, confirmLabel: "Delete" })) remove.mutate(w.id); }}><Trash2 className="h-4 w-4" /></button>
-                      </>
-                    )}
-                  </div>
-                )}
-              </li>
+          <div className="space-y-5">
+            {groups.map((g) => (
+              <section key={g.label}>
+                <h2 className={cn("mb-1.5 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground", reverse && "normal-case tracking-normal text-sm text-foreground")}>{g.label}</h2>
+                <ul className="divide-y rounded-xl border bg-card">
+                  {"entries" in g
+                    ? g.entries.map((w) => <li key={w.id} className="p-3">{entryView(w)}</li>)
+                    : g.reverse.map(({ w, note }) => (
+                        <li key={w.id} className="flex flex-wrap items-baseline gap-x-2 p-3">
+                          <span className="text-lg font-semibold" style={font ? { fontFamily: font } : undefined}>{w.form}</span>
+                          {w.pronunciation && <span className="text-sm text-muted-foreground">/{w.pronunciation.replace(/^\/|\/$/g, "")}/</span>}
+                          {w.pos && <span className="text-xs italic text-muted-foreground">{POS_SHORT[w.pos] ?? w.pos}</span>}
+                          {note && <span className="text-sm text-muted-foreground">({note})</span>}
+                        </li>
+                      ))}
+                </ul>
+              </section>
             ))}
-          </ul>
+          </div>
         )}
       </div>
       {confirmDialog}

@@ -94,7 +94,7 @@ export function LanguageShowcase({
         <div>
           <div className="mb-2 flex items-baseline justify-between">
             <h2 className="text-sm font-semibold">A taste</h2>
-            <Link href={`/languages/${language.id}/vocabulary`} className="text-xs text-muted-foreground underline">Full vocabulary</Link>
+            <Link href={`/languages/${language.id}/words`} className="text-xs text-muted-foreground underline">Full word list</Link>
           </div>
           <ul className="divide-y rounded-lg border">
             {samples.map((r) => (

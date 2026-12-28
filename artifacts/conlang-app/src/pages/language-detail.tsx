@@ -367,9 +367,14 @@ export default function LanguageDetailPage() {
                         <Plus className="mr-2 h-4 w-4" /> Add a question
                       </DropdownMenuItem>
                       {language.ownerId === user?.id && (
+                        <>
+                        <DropdownMenuItem onSelect={() => setLocation(`/languages/${language.id}/words`)}>
+                          <BookText className="mr-2 h-4 w-4" /> Add a dictionary word
+                        </DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => setBulkOpen(true)}>
                           <ListPlus className="mr-2 h-4 w-4" /> Add many words at once
                         </DropdownMenuItem>
+                        </>
                       )}
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -380,16 +385,10 @@ export default function LanguageDetailPage() {
                     Writing system
                   </Button>
                 </Link>
-                <Link href={`/languages/${language.id}/vocabulary`}>
-                  <Button size="default" variant="outline" className="bg-background">
-                    <BookText className="mr-2 h-4 w-4" />
-                    Vocabulary
-                  </Button>
-                </Link>
                 <Link href={`/languages/${language.id}/words`}>
                   <Button size="default" variant="outline" className="bg-background">
-                    <ListPlus className="mr-2 h-4 w-4" />
-                    Word list
+                    <BookText className="mr-2 h-4 w-4" />
+                    Dictionary
                   </Button>
                 </Link>
                 {language.ownerId === null && (

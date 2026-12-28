@@ -6,7 +6,7 @@ import { getGetLanguageQueryKey, getListQuestionsQueryKey, useGetLanguage, useLi
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { useConlangFont } from "@/lib/conlang-font";
-import { rowsFor } from "@/pages/vocabulary";
+import { sensesOf, useWords, POS_SHORT } from "@/lib/words";
 import { useUnitNotes } from "@/components/unit-notes";
 
 const appBase = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
@@ -23,14 +23,10 @@ export default function DictionaryPage() {
   const { data: script } = useQuery({ queryKey: ["script-preview", id], queryFn: () => api<{ characters: ScriptChar[] }>(`/languages/${id}/script`), enabled: !isNaN(id) });
   const { data: notes = [] } = useUnitNotes(id, !isNaN(id));
 
+  const { data: wordList } = useWords(id);
   const words = useMemo(
-    () =>
-      (questions ?? [])
-        .filter((q) => q.type !== "paradigm")
-        .flatMap(rowsFor)
-        .filter((r) => r.conlang)
-        .sort((a, b) => a.conlang.localeCompare(b.conlang, undefined, { sensitivity: "base" })),
-    [questions],
+    () => [...(wordList ?? [])].sort((a, b) => a.form.localeCompare(b.form, undefined, { sensitivity: "base" })),
+    [wordList],
   );
   const tables = (questions ?? []).filter((q) => q.type === "paradigm");
 
@@ -40,7 +36,7 @@ export default function DictionaryPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-8 bg-background p-6 text-foreground print:max-w-none print:p-0">
       <div className="flex items-center justify-between print:hidden">
-        <Link href={`/languages/${language.id}/vocabulary`} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+        <Link href={`/languages/${language.id}/words`} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> Back
         </Link>
         <Button onClick={() => window.print()}><Printer className="mr-2 h-4 w-4" /> Print or save as PDF</Button>
@@ -71,9 +67,15 @@ export default function DictionaryPage() {
           <h2 className="mb-3 font-serif text-2xl font-semibold">Words and phrases</h2>
           <dl className="columns-1 gap-8 sm:columns-2">
             {words.map((w) => (
-              <div key={w.key} className="mb-2 break-inside-avoid">
-                <dt className="font-semibold" style={{ fontFamily: font }}>{w.conlang}</dt>
-                <dd className="text-sm text-muted-foreground">{w.native || "\u2014"}</dd>
+              <div key={w.id} className="mb-2 break-inside-avoid">
+                <dt>
+                  <span className="font-semibold" style={{ fontFamily: font }}>{w.form}</span>
+                  {w.pronunciation && <span className="ml-2 text-sm text-muted-foreground">/{w.pronunciation.replace(/^\/|\/$/g, "")}/</span>}
+                  {w.pos && <span className="ml-2 text-xs italic text-muted-foreground">{POS_SHORT[w.pos] ?? w.pos}</span>}
+                </dt>
+                <dd className="text-sm text-muted-foreground">
+                  {sensesOf(w).map((s, i, all) => <span key={i}>{all.length > 1 && `${i + 1}. `}{s.meaning}{s.note && ` (${s.note})`}{i < all.length - 1 && " "}</span>)}
+                </dd>
               </div>
             ))}
           </dl>

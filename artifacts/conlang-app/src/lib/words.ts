@@ -1,11 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
+export interface Sense { meaning: string; note?: string }
+
 export interface Word {
   id: number;
   languageId: number;
   form: string;
   meaning: string;
+  senses: Sense[];
+  pos: string | null;
+  variants: string[];
   pronunciation: string | null;
   audioPath: string | null;
   notes: string | null;
@@ -57,4 +62,18 @@ export function wordHintsOn(): boolean {
 export function setWordHints(on: boolean) {
   try { localStorage.setItem(HINTS_KEY, on ? "on" : "off"); } catch { /* not critical */ }
   window.dispatchEvent(new Event("fiolingo-word-hints"));
+}
+
+export const POS_LIST = ["noun", "verb", "adjective", "adverb", "pronoun", "adposition", "conjunction", "particle", "numeral", "interjection", "affix", "phrase", "other"] as const;
+export const POS_SHORT: Record<string, string> = { noun: "n.", verb: "v.", adjective: "adj.", adverb: "adv.", pronoun: "pron.", adposition: "adp.", conjunction: "conj.", particle: "part.", numeral: "num.", interjection: "interj.", affix: "affix", phrase: "phrase", other: "other" };
+
+/** The senses of a word; older entries only have a plain meaning. */
+export const sensesOf = (w: Word): Sense[] => (w.senses?.length ? w.senses : w.meaning ? [{ meaning: w.meaning }] : []);
+
+/** Looks a written form up, including a word's variants. A word's own form wins over another's variant. */
+export function wordIndex(words: Word[]): Map<string, Word> {
+  const m = new Map<string, Word>();
+  for (const w of words) for (const v of w.variants ?? []) m.set(normForm(v), w);
+  for (const w of words) m.set(normForm(w.form), w);
+  return m;
 }

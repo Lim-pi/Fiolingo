@@ -9,10 +9,30 @@ const MAX_WORDS = 5000;
 const clip = (v: unknown, max: number): string => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const optional = (v: unknown, max: number): string | null => clip(v, max) || null;
 
+const POS = ["noun", "verb", "adjective", "adverb", "pronoun", "adposition", "conjunction", "particle", "numeral", "interjection", "affix", "phrase", "other"];
+
+type Sense = { meaning: string; note?: string };
+
+function parseSenses(body: Record<string, unknown> | undefined): Sense[] {
+  const raw = Array.isArray(body?.senses)
+    ? (body!.senses as unknown[]).map((s) => ({ meaning: clip((s as Sense)?.meaning, 200), note: clip((s as Sense)?.note, 200) }))
+    // A plain "meaning" text may list several translations: "to be tall; tall".
+    : clip(body?.meaning, 400).split(/\s*[;\/]\s*/).map((m) => ({ meaning: m, note: "" }));
+  return raw.filter((s) => s.meaning).slice(0, 12).map((s) => (s.note ? { meaning: s.meaning, note: s.note } : { meaning: s.meaning }));
+}
+
 function wordValues(body: Record<string, unknown> | undefined) {
+  const senses = parseSenses(body);
+  const pos = clip(body?.pos, 30).toLowerCase();
+  const variants = Array.isArray(body?.variants)
+    ? [...new Set((body!.variants as unknown[]).map((v) => clip(v, 80)).filter(Boolean))].slice(0, 20)
+    : [];
   return {
     form: clip(body?.form, 80),
-    meaning: clip(body?.meaning, 300),
+    meaning: senses.map((s) => s.meaning).join("; "),
+    senses,
+    pos: POS.includes(pos) ? pos : null,
+    variants,
     pronunciation: optional(body?.pronunciation, 120),
     audioPath: optional(body?.audioPath, 300),
     notes: optional(body?.notes, 1000),
@@ -44,9 +64,8 @@ router.post("/languages/:id/words", async (req, res): Promise<void> => {
   if (!v.form) { res.status(400).json({ error: "A word needs a form." }); return; }
   const count = (await db.select({ id: wordsTable.id }).from(wordsTable).where(eq(wordsTable.languageId, id))).length;
   if (count >= MAX_WORDS) { res.status(400).json({ error: "This word list is full." }); return; }
-  const [row] = await db.insert(wordsTable).values({ ...v, languageId: id })
-    .onConflictDoUpdate({ target: [wordsTable.languageId, wordsTable.form], set: { meaning: v.meaning, pronunciation: v.pronunciation, audioPath: v.audioPath, notes: v.notes } })
-    .returning();
+  const [row] = await db.insert(wordsTable).values({ ...v, languageId: id }).onConflictDoNothing().returning();
+  if (!row) { res.status(409).json({ error: "That word is already in the list." }); return; }
   res.status(201).json(row);
 });
 
