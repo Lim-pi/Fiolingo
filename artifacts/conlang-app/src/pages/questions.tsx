@@ -189,7 +189,7 @@ export default function QuestionsList() {
               </Badge>
               {!isPersonal && <Badge variant="outline">Shared</Badge>}
               {isStarred && (
-                <Badge variant="outline" className="border-yellow-400/60 bg-yellow-50 text-yellow-700 font-normal">
+                <Badge variant="outline" className="border-yellow-400/60 bg-yellow-50 dark:bg-yellow-950/50 text-yellow-700 dark:text-yellow-300 font-normal">
                   starred
                 </Badge>
               )}

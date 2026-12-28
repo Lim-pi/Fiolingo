@@ -47,7 +47,7 @@ export function CoursePath({ languageId, course }: { languageId: number; course:
           const pct = u.total ? Math.round((u.known / u.total) * 100) : 0;
           return (
             <li key={u.name} className={cn("flex items-center gap-3 rounded-lg border p-3", !u.unlocked && "bg-muted/40 text-muted-foreground")}>
-              <span aria-hidden="true" className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full", isDone ? "bg-emerald-500/15 text-emerald-700" : u.unlocked ? "bg-primary/15 text-primary" : "bg-muted")}>
+              <span aria-hidden="true" className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full", isDone ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : u.unlocked ? "bg-primary/15 text-primary" : "bg-muted")}>
                 {isDone ? <CheckCircle2 className="h-4 w-4" /> : u.unlocked ? <Play className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
               </span>
               <div className="min-w-0 flex-1">

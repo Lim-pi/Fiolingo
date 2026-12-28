@@ -438,9 +438,9 @@ function PracticeSession() {
     const isPerfect = score === 100 && cardsReviewed > 0;
     const isGreat = score >= 80;
     const trophy = isPerfect
-      ? { bg: "bg-yellow-100", icon: "text-yellow-500", score: "text-yellow-600", card: "bg-yellow-50" }
+      ? { bg: "bg-yellow-100 dark:bg-yellow-950/50", icon: "text-yellow-500", score: "text-yellow-600 dark:text-yellow-400", card: "bg-yellow-50 dark:bg-yellow-950/50" }
       : isGreat
-      ? { bg: "bg-emerald-100", icon: "text-emerald-500", score: "text-emerald-600", card: "bg-emerald-50" }
+      ? { bg: "bg-emerald-100 dark:bg-emerald-950/50", icon: "text-emerald-500", score: "text-emerald-600 dark:text-emerald-400", card: "bg-emerald-50 dark:bg-emerald-950/50" }
       : { bg: "bg-secondary", icon: "text-muted-foreground", score: "text-primary", card: "bg-secondary/50" };
 
     return (
@@ -571,14 +571,14 @@ function PracticeSession() {
             <div className="space-y-1">
               <div className={cn(
                 "flex items-center gap-3 font-semibold text-lg",
-                feedback === "correct" ? "text-emerald-800" : "text-destructive"
+                feedback === "correct" ? "text-emerald-800 dark:text-emerald-300" : "text-destructive"
               )}>
                 {feedback === "correct"
                   ? <><CheckCircle2 className="h-6 w-6 shrink-0" /> Correct!</>
                   : <><XCircle className="h-6 w-6 shrink-0" /> Incorrect</>}
               </div>
               {feedback === "correct" && feedbackMeta?.matchedVia === "variant" && (
-                <p className="text-sm text-emerald-700 pl-9">
+                <p className="text-sm text-emerald-700 dark:text-emerald-300 pl-9">
                   Also accepted: <span className="font-medium">{feedbackMeta.canonical}</span>
                 </p>
               )}
@@ -732,7 +732,7 @@ function ArrangeInput({ answer, distractors, alternatives = [], feedback, onAnsw
                 className={cn(
                   tileBase,
                   !feedback && "border-primary bg-primary/10 text-primary hover:bg-destructive/10 hover:border-destructive hover:text-destructive",
-                  isCorrect && "border-emerald-500 bg-emerald-50 text-emerald-800",
+                  isCorrect && "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300",
                   isIncorrect && "border-destructive/70 bg-destructive/10 text-destructive"
                 )}
               >
@@ -895,7 +895,7 @@ function ParadigmInput({ title, columns: colHeaders, rows: rawRows, mcOptions, f
             return (
               <tr key={ri} className={cn(
                 "border-b border-border last:border-b-0 transition-colors",
-                rowOk && "bg-emerald-50",
+                rowOk && "bg-emerald-50 dark:bg-emerald-950/50",
                 rowBad && !rowOk && "bg-destructive/5"
               )}>
                 <td className="px-4 py-3 font-medium text-foreground" style={{ width: `${Math.round(100 / (numCols + 1))}%` }}>
@@ -907,7 +907,7 @@ function ParadigmInput({ title, columns: colHeaders, rows: rawRows, mcOptions, f
                     <td key={ci} className="px-4 py-2">
                       {feedback ? (
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className={cn("font-medium", cellOk ? "text-emerald-700" : "text-destructive")}>
+                          <span className={cn("font-medium", cellOk ? "text-emerald-700 dark:text-emerald-300" : "text-destructive")}>
                             {isMcMode
                               ? (mcSelected[ri]?.[ci] !== null && mcSelected[ri]?.[ci] !== undefined
                                   ? mcOptions![mcSelected[ri]![ci]!]
@@ -1173,7 +1173,7 @@ function AnnotateInput({
                 className={cn(
                   "flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm",
                   item.correct
-                    ? "border-emerald-500/40 bg-emerald-50 text-emerald-900"
+                    ? "border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-300"
                     : "border-destructive/40 bg-destructive/5 text-destructive"
                 )}
               >
@@ -1445,7 +1445,7 @@ function MultipleChoiceInput({ options, correctIndex, selectedOption, feedback, 
         const isCorrectAnswer = i === correctIndex;
         let btnClass = "justify-start h-auto py-4 px-6 text-lg whitespace-normal text-left font-normal border-2 transition-all duration-150";
         if (feedback) {
-          if (isCorrectAnswer) btnClass = cn(btnClass, "border-emerald-500 bg-emerald-50 text-emerald-900");
+          if (isCorrectAnswer) btnClass = cn(btnClass, "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-300");
           else if (isSelected) btnClass = cn(btnClass, "border-destructive bg-destructive/10 text-destructive");
           else btnClass = cn(btnClass, "opacity-40");
         } else if (isSelected) {
@@ -1520,7 +1520,7 @@ function ClozeInput({
             isMcMode ? (
               <span className={cn(
                 "inline-block min-w-[6rem] px-3 border-b-2 text-center font-bold transition-colors duration-150",
-                feedback === "correct" && "border-emerald-500 text-emerald-700",
+                feedback === "correct" && "border-emerald-500 text-emerald-700 dark:text-emerald-300",
                 feedback === "incorrect" && "border-destructive text-destructive",
                 !feedback && "border-foreground/30"
               )}>
@@ -1534,7 +1534,7 @@ function ClozeInput({
                 disabled={feedback !== null}
                 className={cn(
                   "inline-block w-40 text-center text-2xl sm:text-3xl font-bold border-b-2 border-t-0 border-x-0 rounded-none px-0 shadow-none focus:outline-none bg-transparent transition-colors duration-150",
-                  feedback === "correct" && "border-emerald-500 text-emerald-700",
+                  feedback === "correct" && "border-emerald-500 text-emerald-700 dark:text-emerald-300",
                   feedback === "incorrect" && "border-destructive text-destructive",
                   !feedback && "border-foreground/40 focus:border-primary"
                 )}
@@ -1559,7 +1559,7 @@ function ClozeInput({
             const isCorrectAnswer = i === clozeCorrectIndex;
             let btnClass = "h-auto py-3 px-4 text-base whitespace-normal font-normal border-2 transition-all duration-150";
             if (feedback) {
-              if (isCorrectAnswer) btnClass = cn(btnClass, "border-emerald-500 bg-emerald-50 text-emerald-900");
+              if (isCorrectAnswer) btnClass = cn(btnClass, "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-300");
               else if (isSelected) btnClass = cn(btnClass, "border-destructive bg-destructive/10 text-destructive");
               else btnClass = cn(btnClass, "opacity-40");
             } else {
@@ -1638,7 +1638,7 @@ function TypeAnswerInput({ stimulus, inputValue, feedback, specialChars, stimulu
         disabled={feedback !== null}
         className={cn(
           "w-full text-center text-2xl sm:text-3xl font-medium border-b-2 border-t-0 border-x-0 rounded-none px-0 py-2 shadow-none focus:outline-none focus-visible:outline-none bg-transparent placeholder:text-foreground/25 placeholder:text-xl transition-colors duration-150",
-          feedback === "correct" && "border-emerald-500 text-emerald-700",
+          feedback === "correct" && "border-emerald-500 text-emerald-700 dark:text-emerald-300",
           feedback === "incorrect" && "border-destructive text-destructive",
           !feedback && "border-foreground/30 focus:border-primary focus:border-b-[3px]"
         )}
@@ -1741,7 +1741,7 @@ function ConnectInput({ pairs, feedback, onAnswer }: {
               data-practice-enter-action={!selectedLeft && !isMatched && i === safePairs.findIndex((_, index) => !matched.has(index)) ? "" : undefined}
               className={cn(
                 "w-full py-3 px-4 rounded-lg border-2 text-left font-medium transition-all duration-150 text-sm cursor-pointer",
-                isMatched && "border-emerald-500 bg-emerald-50 text-emerald-800 opacity-70 cursor-default",
+                isMatched && "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 opacity-70 cursor-default",
                 isSelected && !isMatched && "border-primary bg-primary/10 shadow-sm",
                 isWrong && "border-destructive bg-destructive/10 animate-pulse",
                 !isMatched && !isSelected && !isWrong && "border-border hover:border-primary/50 hover:bg-secondary/50"
@@ -1764,7 +1764,7 @@ function ConnectInput({ pairs, feedback, onAnswer }: {
               disabled={!!feedback || isMatched || selectedLeft === null}
               className={cn(
                 "w-full py-3 px-4 rounded-lg border-2 text-left font-medium transition-all duration-150 text-sm cursor-pointer",
-                isMatched && "border-emerald-500 bg-emerald-50 text-emerald-800 opacity-70 cursor-default",
+                isMatched && "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 opacity-70 cursor-default",
                 isWrong && "border-destructive bg-destructive/10 animate-pulse",
                 !isMatched && !isWrong && selectedLeft !== null && "border-border hover:border-primary/50 hover:bg-secondary/50",
                 !isMatched && !isWrong && selectedLeft === null && "border-border opacity-60 cursor-not-allowed"
@@ -1903,7 +1903,7 @@ function GlossInput({
                   <div key={k} className="flex min-w-[4.5rem] flex-1 flex-col gap-1.5">
                     <span className="text-xl font-medium" style={{ fontFamily: font }}>{k > 0 && <span className="text-muted-foreground">-</span>}{m}</span>
                     {cell(i, k, parts.length > 1 ? `Gloss of ${m} in ${w}` : `Gloss of ${w}`, checked?.[i]?.[k])}
-                    {feedback && checked?.[i]?.[k] === false && <span className="text-xs font-medium text-emerald-700">{formsFor(i)[0]![k]}</span>}
+                    {feedback && checked?.[i]?.[k] === false && <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">{formsFor(i)[0]![k]}</span>}
                   </div>
                 ))}
               </div>

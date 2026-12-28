@@ -505,7 +505,7 @@ export default function LanguageDetailPage() {
                       {isStarred && (
                         <Badge
                           variant="outline"
-                          className="border-yellow-400/60 bg-yellow-50 text-yellow-700 font-normal"
+                          className="border-yellow-400/60 bg-yellow-50 dark:bg-yellow-950/50 text-yellow-700 dark:text-yellow-300 font-normal"
                         >
                           starred
                         </Badge>

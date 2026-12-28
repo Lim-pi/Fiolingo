@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useTheme } from "next-themes";
 import { Link } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@workspace/auth-web";
 import { getListLanguagesQueryKey, useListLanguages, useUpdateLanguage } from "@workspace/api-client-react";
-import { Download, Loader2, RefreshCw, TriangleAlert } from "lucide-react";
+import { Monitor, Moon, Sun, Download, Loader2, RefreshCw, TriangleAlert } from "lucide-react";
 import { Layout } from "@/components/layout";
 import { AiKeyCard } from "@/components/ai-key-card";
 import { useConfirm } from "@/components/confirm-dialog";
@@ -24,6 +25,27 @@ interface Privacy {
   allowFriendRequests: boolean;
   shareActivity: boolean;
   friendCode: string;
+}
+
+function ThemePicker() {
+  const { theme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const current = mounted ? theme ?? "system" : "system";
+  const opts = [
+    { v: "system", label: "System", Icon: Monitor },
+    { v: "light", label: "Light", Icon: Sun },
+    { v: "dark", label: "Dark", Icon: Moon },
+  ];
+  return (
+    <div role="radiogroup" aria-label="Theme" className="flex flex-wrap gap-2">
+      {opts.map(({ v, label, Icon }) => (
+        <Button key={v} type="button" role="radio" aria-checked={current === v} variant={current === v ? "default" : "outline"} size="sm" onClick={() => setTheme(v)} data-testid={`theme-${v}`}>
+          <Icon className="w-4 h-4 mr-2" />{label}
+        </Button>
+      ))}
+    </div>
+  );
 }
 
 function Row({ id, title, children, on, onChange, disabled }: { id: string; title: string; children: React.ReactNode; on: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
@@ -236,6 +258,10 @@ export default function SettingsPage() {
           <Row id="hide-chars" title="Hide the special-letter buttons" on={hideChars} onChange={setHidden}>
             Keeps answer screens tidy if you type those letters with your keyboard. You can still show them from the practice screen. Kept in this browser only.
           </Row>
+        </Section>
+
+        <Section title="Appearance" intro="Choose a light or dark look, or follow your device. Kept in this browser only.">
+          <ThemePicker />
         </Section>
 
         <Section title="Weekly email" intro="A short summary of your week by email, sent on Sundays only if you practised. It goes to the address on your sign-in account, and every email has an unsubscribe link.">

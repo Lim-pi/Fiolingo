@@ -53,7 +53,7 @@ export function QuestionPreview({
           )}
         >
           <div>
-            <p className={cn("flex items-center gap-2 font-semibold", feedback === "correct" ? "text-emerald-800" : "text-destructive")}>
+            <p className={cn("flex items-center gap-2 font-semibold", feedback === "correct" ? "text-emerald-800 dark:text-emerald-300" : "text-destructive")}>
               {feedback === "correct" ? <CheckCircle2 className="h-5 w-5" /> : <XCircle className="h-5 w-5" />}
               {feedback === "correct" ? "Correct!" : "Incorrect"}
             </p>
@@ -63,7 +63,7 @@ export function QuestionPreview({
               </p>
             )}
             {feedback === "correct" && meta?.matchedVia === "variant" && (
-              <p className="mt-1 text-sm text-emerald-700">Accepted as an alternative: {meta.canonical}</p>
+              <p className="mt-1 text-sm text-emerald-700 dark:text-emerald-300">Accepted as an alternative: {meta.canonical}</p>
             )}
           </div>
           <Button type="button" variant="outline" onClick={retry}>

@@ -144,7 +144,7 @@ function AddDialog({ languageId, mode, isPublic, onClose }: { languageId: number
               <Input id="src-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://example.com/my-language-grammar" inputMode="url" autoFocus />
             </div>
             <p className="flex gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-foreground">
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
               <span>Only add pages you trust. You will see the text before anything is saved, but web pages can contain misleading content or hidden instructions aimed at AI tools.</span>
             </p>
             <DialogFooter>

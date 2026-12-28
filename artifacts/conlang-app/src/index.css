@@ -115,36 +115,52 @@
 }
 
 .dark {
-  --background: 40 33% 98%;
-  --foreground: 215 47% 11%;
-  --border: 215 20% 88%;
-  --card: 0 0% 100%;
-  --card-foreground: 215 47% 11%;
-  --card-border: 215 20% 90%;
-  --badge-outline: hsl(215 20% 85%);
-  --sidebar: 40 33% 96%;
-  --sidebar-foreground: 215 47% 11%;
-  --sidebar-border: 215 20% 88%;
-  --sidebar-primary: 11 63% 47%;
+  color-scheme: dark;
+  --background: 215 30% 8%;
+  --foreground: 40 20% 94%;
+  --border: 215 18% 20%;
+  --card: 215 28% 11%;
+  --card-foreground: 40 20% 94%;
+  --card-border: 215 18% 19%;
+  --badge-outline: hsl(215 18% 26%);
+  --sidebar: 215 30% 10%;
+  --sidebar-foreground: 40 20% 94%;
+  --sidebar-border: 215 18% 18%;
+  --sidebar-primary: 11 63% 52%;
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 40 25% 90%;
-  --sidebar-accent-foreground: 215 47% 11%;
-  --sidebar-ring: 11 63% 47%;
-  --popover: 0 0% 100%;
-  --popover-foreground: 215 47% 11%;
-  --popover-border: 215 20% 90%;
-  --primary: 11 63% 47%;
+  --sidebar-accent: 215 20% 17%;
+  --sidebar-accent-foreground: 40 20% 94%;
+  --sidebar-ring: 11 70% 60%;
+  --popover: 215 28% 12%;
+  --popover-foreground: 40 20% 94%;
+  --popover-border: 215 18% 22%;
+  --primary: 11 63% 50%;
   --primary-foreground: 0 0% 100%;
-  --secondary: 215 25% 92%;
-  --secondary-foreground: 215 47% 11%;
-  --muted: 215 20% 94%;
-  --muted-foreground: 215 15% 45%;
-  --accent: 40 25% 90%;
-  --accent-foreground: 215 47% 11%;
-  --destructive: 0 84% 60%;
+  --secondary: 215 20% 18%;
+  --secondary-foreground: 40 20% 94%;
+  --muted: 215 20% 16%;
+  --muted-foreground: 215 12% 66%;
+  --accent: 215 20% 18%;
+  --accent-foreground: 40 20% 94%;
+  --destructive: 0 70% 52%;
   --destructive-foreground: 0 0% 100%;
-  --input: 215 20% 88%;
-  --ring: 11 63% 47%;
+  --input: 215 18% 24%;
+  --ring: 11 70% 60%;
+
+  --primary-border: hsl(11 63% 52%);
+  --destructive-border: hsl(0 70% 48%);
+  --secondary-border: hsl(215 20% 24%);
+  --muted-border: hsl(215 20% 22%);
+  --accent-border: hsl(215 20% 24%);
+  --sidebar-primary-border: hsl(11 63% 52%);
+  --sidebar-accent-border: hsl(215 20% 22%);
+  --button-outline: hsl(215 18% 28%);
+
+  --chart-1: 11 70% 58%;
+  --chart-2: 215 50% 65%;
+  --chart-3: 142 45% 55%;
+  --chart-4: 40 75% 60%;
+  --chart-5: 270 50% 68%;
 }
 
 @layer base {

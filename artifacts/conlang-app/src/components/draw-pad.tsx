@@ -24,7 +24,8 @@ export function DrawPad({ reference, revealed, onDrawn }: { reference: React.Rea
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.lineWidth = 14;
-    ctx.strokeStyle = revealed ? "#e11d48" : "#111827";
+    const dark = document.documentElement.classList.contains("dark");
+    ctx.strokeStyle = revealed ? (dark ? "#fb7185" : "#e11d48") : (dark ? "#f3f4f6" : "#111827");
     for (const s of [...strokes.current, ...(current.current ? [current.current] : [])]) {
       if (s.length === 0) continue;
       ctx.beginPath();

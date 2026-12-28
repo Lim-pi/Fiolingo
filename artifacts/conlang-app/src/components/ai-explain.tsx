@@ -45,7 +45,7 @@ export function AiExplain({
         {onAccept && userAnswer && (
           <div className="mt-2">
             {accepted ? (
-              <p className="text-xs text-emerald-700">Added. “{userAnswer}” will count as correct next time.</p>
+              <p className="text-xs text-emerald-700 dark:text-emerald-300">Added. “{userAnswer}” will count as correct next time.</p>
             ) : (
               <Button type="button" size="sm" variant="outline" onClick={() => { onAccept(); setAccepted(true); }}>
                 Accept “{userAnswer}” as a correct answer in future

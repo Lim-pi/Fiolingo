@@ -181,7 +181,7 @@ export default function Dashboard() {
               </div>
               <div className="h-6 w-px bg-border hidden sm:block" />
               <div className="flex items-center gap-1.5">
-                <span className="text-2xl font-bold text-emerald-600">{stats.correctToday ?? 0}</span>
+                <span className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">{stats.correctToday ?? 0}</span>
                 <span className="text-sm text-muted-foreground">correct answers</span>
               </div>
               {(stats.sessionsToday ?? 0) === 0 && (
