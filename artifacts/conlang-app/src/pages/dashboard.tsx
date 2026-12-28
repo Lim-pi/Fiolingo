@@ -61,7 +61,7 @@ export default function Dashboard() {
               </Link>
             )}
             <Link href="/practice">
-              <Button size="lg" className="w-full sm:w-auto font-semibold shadow-sm hover:shadow-md transition-all duration-200">
+              <Button size="lg" className="w-full sm:w-auto font-semibold shadow-sm hover:shadow-md transition-shadow duration-200">
                 <BrainCircuit className="mr-2 h-5 w-5" />
                 Start Practice
                 {stats && stats.dueToday > 0 && (
@@ -119,10 +119,10 @@ export default function Dashboard() {
                 ) ?? false);
               const hasStreak = stats.streakDays > 0;
               return (
-                <Card className={`border-l-4 shadow-sm ${practicedToday ? "border-l-primary" : hasStreak ? "border-l-primary/50" : "border-l-border"}`}>
+                <Card className={`border-l-4 shadow-sm ${practicedToday ? "border-l-hue-sun" : hasStreak ? "border-l-hue-sun/50" : "border-l-border"}`}>
                   <CardHeader className="flex flex-row items-center justify-between pb-2">
                     <CardTitle className="text-sm font-medium text-muted-foreground">Streak</CardTitle>
-                    <Flame className={`h-4 w-4 ${practicedToday ? "text-primary" : hasStreak ? "text-primary/60" : "text-muted-foreground/40"}`} />
+                    <Flame className={`h-4 w-4 ${practicedToday ? "text-hue-sun" : hasStreak ? "text-hue-sun/60" : "text-muted-foreground/40"}`} />
                   </CardHeader>
                   <CardContent>
                     <div className={`text-3xl font-bold ${practicedToday ? "text-foreground" : "text-muted-foreground"}`}>
@@ -140,10 +140,10 @@ export default function Dashboard() {
               );
             })()}
 
-            <Card className="border-l-4 border-l-primary shadow-sm">
+            <Card className="border-l-4 border-l-hue-sage shadow-sm">
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <CardTitle className="text-sm font-medium text-muted-foreground">Accuracy</CardTitle>
-                <CheckCircle2 className="h-4 w-4 text-primary" />
+                <CheckCircle2 className="h-4 w-4 text-hue-sage" />
               </CardHeader>
               <CardContent>
                 <div className="text-3xl font-bold text-foreground">
@@ -153,10 +153,10 @@ export default function Dashboard() {
               </CardContent>
             </Card>
 
-            <Card className="col-span-2 lg:col-span-1 border-l-4 border-l-primary shadow-sm">
+            <Card className="col-span-2 lg:col-span-1 border-l-4 border-l-hue-ocean shadow-sm">
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <CardTitle className="text-sm font-medium text-muted-foreground">Collection</CardTitle>
-                <Library className="h-4 w-4 text-primary" />
+                <Library className="h-4 w-4 text-hue-ocean" />
               </CardHeader>
               <CardContent>
                 <div className="text-3xl font-bold text-foreground">{stats.totalQuestions}</div>
@@ -169,10 +169,10 @@ export default function Dashboard() {
 
         {/* Today's activity strip */}
         {stats && (
-          <Card className="shadow-sm border-l-4 border-l-primary">
+          <Card className="shadow-sm border-l-4 border-l-hue-lavender">
             <CardContent className="flex flex-wrap items-center gap-x-8 gap-y-3 py-4">
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Zap className="h-4 w-4 text-primary shrink-0" />
+                <Zap className="h-4 w-4 text-hue-lavender shrink-0" />
                 <span className="font-medium text-foreground uppercase tracking-wide text-xs">Today</span>
               </div>
               <div className="flex items-center gap-1.5">
@@ -181,7 +181,7 @@ export default function Dashboard() {
               </div>
               <div className="h-6 w-px bg-border hidden sm:block" />
               <div className="flex items-center gap-1.5">
-                <span className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">{stats.correctToday ?? 0}</span>
+                <span className="text-2xl font-bold text-hue-sage">{stats.correctToday ?? 0}</span>
                 <span className="text-sm text-muted-foreground">correct answers</span>
               </div>
               {(stats.sessionsToday ?? 0) === 0 && (
@@ -209,14 +209,14 @@ export default function Dashboard() {
                       <span className="font-medium text-foreground">Mastered ({stats.masteredCount})</span>
                       <span className="text-muted-foreground">{stats.totalQuestions > 0 ? Math.round((stats.masteredCount / stats.totalQuestions) * 100) : 0}%</span>
                     </div>
-                    <Progress value={stats.totalQuestions > 0 ? (stats.masteredCount / stats.totalQuestions) * 100 : 0} className="h-2 [&>div]:bg-primary" />
+                    <Progress value={stats.totalQuestions > 0 ? (stats.masteredCount / stats.totalQuestions) * 100 : 0} className="h-2 [&>div]:bg-hue-sage" />
                   </div>
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-sm">
                       <span className="font-medium text-foreground">Learning ({stats.learningCount})</span>
                       <span className="text-muted-foreground">{stats.totalQuestions > 0 ? Math.round((stats.learningCount / stats.totalQuestions) * 100) : 0}%</span>
                     </div>
-                    <Progress value={stats.totalQuestions > 0 ? (stats.learningCount / stats.totalQuestions) * 100 : 0} className="h-2 [&>div]:bg-primary/55" />
+                    <Progress value={stats.totalQuestions > 0 ? (stats.learningCount / stats.totalQuestions) * 100 : 0} className="h-2 [&>div]:bg-hue-ocean" />
                   </div>
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-sm">

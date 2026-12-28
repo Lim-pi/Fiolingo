@@ -190,7 +190,7 @@ export default function QuestionsList() {
               </Badge>
               {!isPersonal && <Badge variant="outline">Shared</Badge>}
               {isStarred && (
-                <Badge variant="outline" className="border-yellow-400/60 bg-yellow-50 dark:bg-yellow-950/50 text-yellow-700 dark:text-yellow-300 font-normal">
+                <Badge variant="outline" className="border-hue-sun/60 bg-hue-sun/12 text-hue-sun font-normal">
                   starred
                 </Badge>
               )}
@@ -217,11 +217,11 @@ export default function QuestionsList() {
                   title={isStarred ? "Unstar" : "Star this question"}
                   className={cn(
                     "opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity",
-                    isStarred && "opacity-100 text-yellow-500 hover:text-yellow-600",
+                    isStarred && "opacity-100 text-hue-sun hover:text-hue-sun",
                   )}
                   onClick={() => toggleStar.mutate({ id: q.id, starred: !isStarred })}
                 >
-                  <Star className={cn("h-4 w-4", isStarred && "fill-yellow-400 stroke-yellow-500")} />
+                  <Star className={cn("h-4 w-4", isStarred && "fill-hue-sun stroke-hue-sun")} />
                 </Button>
               )}
               {isPersonal ? (

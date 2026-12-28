@@ -55,7 +55,7 @@ export default function AccountPage() {
                   <p className="mt-1 break-all text-sm text-muted-foreground">
                     {user.email || "No email provided"}
                   </p>
-                  <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                  <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-hue-sage/10 px-2.5 py-1 text-xs font-medium text-hue-sage">
                     <ShieldCheck className="h-3.5 w-3.5" />
                     Signed in
                   </div>

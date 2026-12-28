@@ -51,7 +51,7 @@ export function ProgressInsights({ userId }: { userId: string }) {
             <div className="text-xs text-muted-foreground">answers this week</div>
           </div>
           <div className="rounded-lg bg-secondary/50 p-3">
-            <Target className="mx-auto mb-1 h-4 w-4 text-emerald-500" />
+            <Target className="mx-auto mb-1 h-4 w-4 text-hue-sage" />
             <div className="text-2xl font-bold">{insights.activeDays}</div>
             <div className="text-xs text-muted-foreground">days practiced</div>
           </div>

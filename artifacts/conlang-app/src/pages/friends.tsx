@@ -17,7 +17,7 @@ import { useConfirm } from "@/components/confirm-dialog";
 
 type Card =
   | { userId: string; displayName: string; profileImageUrl: string | null; shared: false }
-  | { userId: string; displayName: string; profileImageUrl: string | null; shared: true; level: number; weekXp: number; streakDays: number; badges: string[] };
+  | { userId: string; displayName: string; profileImageUrl: string | null; shared: true; level: number; weekXp: number; monthXp: number; allXp: number; streakDays: number; badges: string[] };
 type Friend = Card & { friendshipId: number; since: string };
 interface FriendsResponse {
   friendCode: string;
@@ -46,6 +46,7 @@ export default function FriendsPage() {
   const { toast } = useToast();
   const { confirm, dialog: confirmDialog } = useConfirm();
   const [code, setCode] = useState("");
+  const [period, setPeriod] = useState<"week" | "month" | "all">("week");
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: key(user?.id),
     queryFn: () => api<FriendsResponse>(`/friends?tz=${encodeURIComponent(browserTimeZone())}`),
@@ -85,7 +86,7 @@ export default function FriendsPage() {
   }
 
   const board = [...(data?.me ? [{ ...data.me, isMe: true }] : []), ...(data?.friends ?? []).map((f) => ({ ...f, isMe: false }))]
-    .map((c) => ({ c, xp: c.shared ? c.weekXp : -1 }))
+    .map((c) => ({ c, xp: c.shared ? (period === "week" ? c.weekXp : period === "month" ? c.monthXp : c.allXp) : -1 }))
     .sort((a, b) => b.xp - a.xp);
   const incoming = data?.requests.filter((r) => r.direction === "incoming") ?? [];
   const outgoing = data?.requests.filter((r) => r.direction === "outgoing") ?? [];
@@ -171,8 +172,12 @@ export default function FriendsPage() {
             )}
 
             <section className="space-y-3">
-              <h2 className="flex items-center gap-2 text-lg font-semibold"><Trophy className="h-5 w-5 text-primary" />This week</h2>
-              <p className="-mt-2 text-sm text-muted-foreground">XP from the last 7 days.</p>
+              <h2 className="flex items-center gap-2 text-lg font-semibold"><Trophy className="h-5 w-5 text-hue-sun" />Leaderboard</h2>
+              <div className="flex gap-1.5" role="group" aria-label="Period">
+                {([["week", "This week"], ["month", "30 days"], ["all", "All time"]] as const).map(([id, label]) => (
+                  <button key={id} type="button" aria-pressed={period === id} onClick={() => setPeriod(id)} className={`cursor-pointer rounded-full border px-3 py-1 text-sm ${period === id ? "border-primary bg-primary text-primary-foreground" : "hover:bg-secondary"}`}>{label}</button>
+                ))}
+              </div>
               {data.friends.length === 0 ? (
                 <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground"><Illustration name="friends" className="mb-2" />No friends yet. Swap codes to add one.</div>
               ) : (
@@ -181,7 +186,7 @@ export default function FriendsPage() {
                     const friend = data.friends.find((f) => f.userId === c.userId);
                     return (
                       <div key={c.userId} className="flex items-center gap-3 p-3">
-                        <span className="w-5 text-center text-sm font-semibold text-muted-foreground">{xp >= 0 ? i + 1 : "–"}</span>
+                        <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${xp > 0 && i === 0 ? "bg-hue-sun/20 text-hue-sun" : xp > 0 && i === 1 ? "bg-hue-ocean/15 text-hue-ocean" : xp > 0 && i === 2 ? "bg-hue-coral/15 text-hue-coral" : "text-muted-foreground"}`}>{xp >= 0 ? i + 1 : "–"}</span>
                         <Avatar name={c.displayName} src={c.profileImageUrl} />
                         <div className="min-w-0 flex-1">
                           <p className="truncate font-medium">{c.displayName}{c.userId === user?.id && <span className="ml-1 text-xs font-normal text-muted-foreground">(you)</span>}</p>
@@ -199,7 +204,7 @@ export default function FriendsPage() {
                             {c.badges.slice(0, 4).map((b) => <BadgeIcon key={b} id={b} className="h-7 w-7 [&_svg]:h-3.5 [&_svg]:w-3.5" />)}
                           </div>
                         )}
-                        {c.shared && <span className="w-16 text-right text-sm font-semibold">{c.weekXp} XP</span>}
+                        {c.shared && <span className="w-20 text-right text-sm font-semibold">{xp} XP</span>}
                         {friend && (
                           <button
                             type="button"
@@ -223,7 +228,7 @@ export default function FriendsPage() {
             <section className="space-y-3 rounded-xl border bg-card p-5">
               <h2 className="flex items-center gap-2 font-semibold"><ShieldCheck className="h-5 w-5 text-primary" />Privacy</h2>
               <p className="text-sm text-muted-foreground">
-                Friends see your first name and last initial, photo, level, XP this week, streak and badges. They never see your languages, questions, answers or email.
+                Friends see your first name and last initial, photo, level, XP, streak and badges. They never see your languages, questions, answers or email.
               </p>
               <label className="flex cursor-pointer items-center justify-between gap-4 text-sm">
                 <span>Share my activity with friends<span className="block text-xs text-muted-foreground">Turn off to show only your name.</span></span>

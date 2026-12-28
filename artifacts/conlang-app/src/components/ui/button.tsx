@@ -5,20 +5,19 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all duration-150 ease-in-out focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 cursor-pointer hover:brightness-95 hover:opacity-90 active:opacity-75 active:scale-[0.98]" +
-  " hover-elevate active-elevate-2",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors duration-150 ease-in-out focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 cursor-pointer",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground",
+          "bg-primary text-primary-foreground hover:bg-primary/90",
         destructive:
-          "bg-destructive text-destructive-foreground shadow-sm",
+          "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
         outline:
-          "border [border-color:var(--button-outline)] shadow-xs active:shadow-none",
+          "border [border-color:var(--button-outline)] shadow-xs hover:bg-accent",
         secondary:
-          "border bg-secondary text-secondary-foreground border-secondary-border",
-        ghost: "border border-transparent",
+          "border bg-secondary text-secondary-foreground border-secondary-border hover:bg-secondary/70",
+        ghost: "border border-transparent hover:bg-accent",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {

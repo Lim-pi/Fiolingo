@@ -193,7 +193,7 @@ function Session({ chars, mode, count, onExit }: { chars: Char[]; mode: Mode; co
                 className={cn(
                   "cursor-pointer rounded-xl border-2 py-4 text-4xl transition-colors",
                   !result && "hover:border-primary/50",
-                  result && isRight && "border-green-600 bg-green-600/10",
+                  result && isRight && "border-hue-sage bg-hue-sage/10",
                   result && !isRight && result.picked === keyOf(o) && "border-destructive bg-destructive/10",
                 )}
               >
@@ -225,7 +225,7 @@ function Session({ chars, mode, count, onExit }: { chars: Char[]; mode: Mode; co
 
       {result && (
         <div className="space-y-3 text-center">
-          <p className={cn("font-medium", result.ok ? "text-green-700 dark:text-green-500" : "text-destructive")}>
+          <p className={cn("font-medium", result.ok ? "text-hue-sage" : "text-destructive")}>
             {result.ok ? "Correct" : "Not quite"}
             {!result.ok && (mode === "read" || mode === "meaning") && (
               <span className="ml-2 font-normal text-foreground">

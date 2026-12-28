@@ -23,13 +23,30 @@ const ICONS: Record<string, typeof Trophy> = {
   "first-friend": Heart,
 };
 
+const TONE: Record<string, string> = {
+  answers: "bg-hue-ocean/12 text-hue-ocean",
+  session: "bg-hue-sage/12 text-hue-sage",
+  streak: "bg-hue-sun/15 text-hue-sun",
+  level: "bg-hue-lavender/12 text-hue-lavender",
+  make: "bg-hue-coral/12 text-hue-coral",
+  social: "bg-hue-rose/12 text-hue-rose",
+};
+function toneFor(id: string) {
+  if (id.startsWith("answers") || id === "first-answer") return TONE.answers;
+  if (id.includes("session")) return TONE.session;
+  if (id.startsWith("streak")) return TONE.streak;
+  if (id.startsWith("level")) return TONE.level;
+  if (id.includes("friend") || id.includes("public")) return TONE.social;
+  return TONE.make;
+}
+
 export function BadgeIcon({ id, earned = true, className }: { id: string; earned?: boolean; className?: string }) {
   const Icon = ICONS[id] ?? Users;
   return (
     <span
       className={cn(
         "flex h-12 w-12 shrink-0 items-center justify-center rounded-full",
-        earned ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground/50",
+        earned ? toneFor(id) : "bg-muted text-muted-foreground/50",
         className,
       )}
     >

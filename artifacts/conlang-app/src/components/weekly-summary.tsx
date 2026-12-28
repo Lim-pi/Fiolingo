@@ -17,7 +17,7 @@ function Delta({ now, before, suffix = "" }: { now: number; before: number; suff
   }
   const up = diff > 0;
   return (
-    <span className={cn("inline-flex items-center gap-0.5 text-xs", up ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")}>
+    <span className={cn("inline-flex items-center gap-0.5 text-xs", up ? "text-hue-sage" : "text-muted-foreground")}>
       {up ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />}
       {Math.abs(diff)}{suffix} vs last week
     </span>

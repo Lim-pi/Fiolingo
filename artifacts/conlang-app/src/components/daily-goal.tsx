@@ -48,10 +48,10 @@ export function DailyGoalCard({ userId }: { userId: string }) {
     );
 
   return (
-    <Card className={cn("group relative border-l-4 shadow-sm", done ? "border-l-emerald-500" : "border-l-primary")}>
+    <Card className={cn("group relative border-l-4 shadow-sm", done ? "border-l-hue-sage" : "border-l-hue-coral")}>
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <CardTitle className="text-sm font-medium text-muted-foreground">Daily goal</CardTitle>
-        <Target className={cn("h-4 w-4", done ? "text-emerald-500" : "text-primary")} />
+        <Target className={cn("h-4 w-4", done ? "text-hue-sage" : "text-hue-coral")} />
       </CardHeader>
       <CardContent className="flex items-center gap-3">
         <svg viewBox="0 0 60 60" className="h-14 w-14 shrink-0 -rotate-90" role="img" aria-label={`${today} of ${goal} answers today`}>
@@ -63,7 +63,7 @@ export function DailyGoalCard({ userId }: { userId: string }) {
             fill="none"
             strokeWidth="6"
             strokeLinecap="round"
-            className={done ? "stroke-emerald-500" : "stroke-primary"}
+            className={done ? "stroke-hue-sage" : "stroke-hue-coral"}
             strokeDasharray={C}
             strokeDashoffset={C * (1 - Math.min(1, today / goal))}
             style={{ transition: "stroke-dashoffset 500ms ease" }}

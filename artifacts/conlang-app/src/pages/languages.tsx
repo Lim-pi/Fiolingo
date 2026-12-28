@@ -287,7 +287,7 @@ export default function LanguagesPage() {
       {items.map((lang) => (
         <Card
           key={lang.id}
-          className="group hover:border-primary/50 transition-all duration-200 shadow-sm overflow-hidden flex flex-col hover:shadow-md cursor-pointer"
+          className="group hover:border-primary/50 transition-[border-color,box-shadow] duration-200 shadow-sm overflow-hidden flex flex-col hover:shadow-md cursor-pointer"
           onClick={() => setLocation(`/languages/${lang.id}`)}
         >
           <div className="p-5 flex-1 flex flex-col">

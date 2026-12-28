@@ -143,8 +143,8 @@ function AddDialog({ languageId, mode, isPublic, onClose }: { languageId: number
               <Label htmlFor="src-url">Web address</Label>
               <Input id="src-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://example.com/my-language-grammar" inputMode="url" autoFocus />
             </div>
-            <p className="flex gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-foreground">
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <p className="flex gap-2 rounded-md border border-hue-sun/40 bg-hue-sun/10 p-3 text-xs text-foreground">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-hue-sun" />
               <span>Only add pages you trust. You will see the text before anything is saved, but web pages can contain misleading content or hidden instructions aimed at AI tools.</span>
             </p>
             <DialogFooter>
@@ -184,7 +184,7 @@ function AddDialog({ languageId, mode, isPublic, onClose }: { languageId: number
               <p className="text-xs text-muted-foreground">This language is public, so visitors will be able to read this text. Only add material you have the right to share.</p>
             )}
             {needsCheck && (
-              <label className="flex cursor-pointer items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+              <label className="flex cursor-pointer items-start gap-2 rounded-md border border-hue-sun/40 bg-hue-sun/10 p-3 text-sm">
                 <Checkbox checked={checked} onCheckedChange={(v) => setChecked(v === true)} className="mt-0.5" />
                 <span>I have read this text and it is what I want to add. I understand it may be shown to visitors and sent to AI helpers.</span>
               </label>

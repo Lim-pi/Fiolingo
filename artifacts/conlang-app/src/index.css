@@ -40,6 +40,13 @@
   --color-destructive-foreground: hsl(var(--destructive-foreground));
   --color-destructive-border: var(--destructive-border);
 
+  --color-hue-coral: hsl(var(--hue-coral));
+  --color-hue-lavender: hsl(var(--hue-lavender));
+  --color-hue-sage: hsl(var(--hue-sage));
+  --color-hue-ocean: hsl(var(--hue-ocean));
+  --color-hue-sun: hsl(var(--hue-sun));
+  --color-hue-rose: hsl(var(--hue-rose));
+
   --color-sidebar: hsl(var(--sidebar));
   --color-sidebar-foreground: hsl(var(--sidebar-foreground));
   --color-sidebar-border: hsl(var(--sidebar-border));
@@ -88,10 +95,18 @@
   --muted-foreground: 215 15% 45%;
   --accent: 40 25% 90%;
   --accent-foreground: 215 47% 11%;
-  --destructive: 0 84% 60%;
+  --destructive: 352 62% 47%;
   --destructive-foreground: 0 0% 100%;
   --input: 215 20% 88%;
   --ring: 11 63% 47%;
+
+  /* The shared palette. Always available, whichever accent is chosen, so colours stay consistent. */
+  --hue-coral: 11 63% 47%;
+  --hue-lavender: 255 40% 52%;
+  --hue-sage: 150 28% 33%;
+  --hue-ocean: 200 60% 36%;
+  --hue-sun: 38 80% 38%;
+  --hue-rose: 352 62% 47%;
 
   --app-font-sans: 'Plus Jakarta Sans', sans-serif;
   --app-font-serif: 'Playfair Display', serif;
@@ -99,7 +114,7 @@
   --radius: 0.5rem;
 
   --primary-border: hsl(11 63% 48%);
-  --destructive-border: hsl(0 72% 50%);
+  --destructive-border: hsl(352 62% 47%);
   --secondary-border: hsl(215 25% 84%);
   --muted-border: hsl(215 20% 86%);
   --accent-border: hsl(40 25% 82%);
@@ -142,13 +157,13 @@
   --muted-foreground: 215 12% 66%;
   --accent: 215 20% 18%;
   --accent-foreground: 40 20% 94%;
-  --destructive: 0 70% 52%;
+  --destructive: 352 60% 52%;
   --destructive-foreground: 0 0% 100%;
   --input: 215 18% 24%;
   --ring: 11 70% 60%;
 
   --primary-border: hsl(11 63% 52%);
-  --destructive-border: hsl(0 70% 48%);
+  --destructive-border: hsl(352 60% 48%);
   --secondary-border: hsl(215 20% 24%);
   --muted-border: hsl(215 20% 22%);
   --accent-border: hsl(215 20% 24%);
@@ -161,6 +176,13 @@
   --chart-3: 142 45% 55%;
   --chart-4: 40 75% 60%;
   --chart-5: 270 50% 68%;
+
+  --hue-coral: 11 70% 64%;
+  --hue-lavender: 255 55% 74%;
+  --hue-sage: 150 30% 62%;
+  --hue-ocean: 200 60% 64%;
+  --hue-sun: 42 85% 62%;
+  --hue-rose: 352 70% 70%;
 }
 
 /* Accent colours. Coral is the default; the others override only the accent tokens. */

@@ -7,7 +7,7 @@ const STYLES: Record<Kind, { label: string; hint: string; className: string; Ico
   public: {
     label: "Public",
     hint: "Anyone with the link can view and copy this language.",
-    className: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+    className: "bg-hue-sage/10 text-hue-sage",
     Icon: Globe,
   },
   private: {
@@ -19,13 +19,13 @@ const STYLES: Record<Kind, { label: string; hint: string; className: string; Ico
   friends: {
     label: "Friends",
     hint: "Only your friends can view and copy this language.",
-    className: "bg-violet-500/10 text-violet-700 dark:text-violet-300",
+    className: "bg-hue-lavender/10 text-hue-lavender",
     Icon: Users,
   },
   shared: {
     label: "Shared collection",
     hint: "Read-only. Copy it to your workspace to edit or practice.",
-    className: "bg-sky-500/10 text-sky-700 dark:text-sky-300",
+    className: "bg-hue-ocean/10 text-hue-ocean",
     Icon: Library,
   },
 };

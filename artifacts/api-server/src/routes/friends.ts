@@ -60,9 +60,9 @@ function requireAuth(req: Express.Request, res: import("express").Response): req
   return true;
 }
 
-async function weekXp(userId: string): Promise<number> {
+async function periodXp(userId: string, days: number): Promise<number> {
   const [row] = await db.execute(
-    sql`SELECT COALESCE(SUM(amount), 0) AS n FROM xp_events WHERE owner_id = ${userId} AND created_at >= now() - interval '7 days'`,
+    sql`SELECT COALESCE(SUM(amount), 0) AS n FROM xp_events WHERE owner_id = ${userId} AND created_at >= now() - make_interval(days => ${days})`,
   ).then((r) => r.rows as { n: string }[]);
   return Number(row?.n ?? 0);
 }
@@ -70,9 +70,10 @@ async function weekXp(userId: string): Promise<number> {
 async function card(user: typeof usersTable.$inferSelect, tz: string, shared: boolean) {
   const base = { userId: user.id, displayName: displayNameFor(user), profileImageUrl: user.profileImageUrl ?? null };
   if (!shared) return { ...base, shared: false as const };
-  const [xp, week, streak, badges] = await Promise.all([
+  const [xp, week, month, streak, badges] = await Promise.all([
     totalXp(user.id),
-    weekXp(user.id),
+    periodXp(user.id, 7),
+    periodXp(user.id, 30),
     getStreak(user.id, tz),
     db.select({ id: userBadgesTable.badgeId }).from(userBadgesTable).where(eq(userBadgesTable.ownerId, user.id)),
   ]);
@@ -81,6 +82,8 @@ async function card(user: typeof usersTable.$inferSelect, tz: string, shared: bo
     shared: true as const,
     level: levelInfo(xp).level,
     weekXp: week,
+    monthXp: month,
+    allXp: xp,
     streakDays: streak.streakDays,
     badges: badges.map((b) => b.id),
   };
