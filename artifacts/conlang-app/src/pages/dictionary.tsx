@@ -6,6 +6,7 @@ import { getGetLanguageQueryKey, getListQuestionsQueryKey, useGetLanguage, useLi
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { useConlangFont } from "@/lib/conlang-font";
+import { makeSorter } from "@/lib/alphabet";
 import { sensesOf, useWords, POS_SHORT } from "@/lib/words";
 import { useUnitNotes } from "@/components/unit-notes";
 
@@ -24,10 +25,11 @@ export default function DictionaryPage() {
   const { data: notes = [] } = useUnitNotes(id, !isNaN(id));
 
   const { data: wordList } = useWords(id);
-  const words = useMemo(
-    () => [...(wordList ?? [])].sort((a, b) => a.form.localeCompare(b.form, undefined, { sensitivity: "base" })),
-    [wordList],
-  );
+  const { data: meta } = useQuery({ queryKey: ["language-meta", id], queryFn: () => api<{ alphabet?: string }>(`/languages/${id}/meta`), enabled: !isNaN(id) });
+  const words = useMemo(() => {
+    const { compare } = makeSorter(meta?.alphabet);
+    return [...(wordList ?? [])].sort((a, b) => compare(a.form, b.form));
+  }, [wordList, meta?.alphabet]);
   const tables = (questions ?? []).filter((q) => q.type === "paradigm");
 
   if (!language) return <p className="p-8 text-sm text-muted-foreground">Loading…</p>;

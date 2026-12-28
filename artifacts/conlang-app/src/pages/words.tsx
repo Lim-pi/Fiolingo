@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useParams } from "wouter";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@workspace/auth-web";
 import { getGetLanguageQueryKey, getListQuestionsQueryKey, useGetLanguage, useListQuestions } from "@workspace/api-client-react";
 import { ArrowLeft, DownloadCloud, Pencil, Plus, Printer, Search, Trash2, X } from "lucide-react";
@@ -18,6 +18,7 @@ import { useConlangFont } from "@/lib/conlang-font";
 import { fileUrl } from "@/lib/library";
 import { uploadToStorage } from "@/lib/upload";
 import { cn } from "@/lib/utils";
+import { makeSorter } from "@/lib/alphabet";
 import { normForm, POS_LIST, POS_SHORT, sensesOf, tokenize, useWords, wordsKey, type Sense, type Word } from "@/lib/words";
 import { rowsFor, type Row } from "@/pages/vocabulary";
 
@@ -124,6 +125,15 @@ export default function WordsPage() {
   const update = useMutation({ mutationFn: ({ id, d }: { id: number; d: Draft }) => api(`/words/${id}`, { method: "PATCH", body: toBody(d) }), onSuccess: () => { setEditing(null); refresh(); }, onError: fail });
   const remove = useMutation({ mutationFn: (id: number) => api(`/words/${id}`, { method: "DELETE" }), onSuccess: refresh, onError: fail });
 
+  const metaKey = ["language-meta", languageId];
+  const { data: meta } = useQuery({ queryKey: metaKey, queryFn: () => api<{ alphabet?: string }>(`/languages/${languageId}/meta`), enabled: !isNaN(languageId) });
+  const sorter = useMemo(() => makeSorter(meta?.alphabet), [meta?.alphabet]);
+  const [alphaDraft, setAlphaDraft] = useState<string | null>(null);
+  const saveAlphabet = useMutation({
+    mutationFn: (alphabet: string) => api(`/languages/${languageId}/alphabet`, { method: "PUT", body: { alphabet } }),
+    onSuccess: () => { setAlphaDraft(null); qc.invalidateQueries({ queryKey: metaKey }); }, onError: fail,
+  });
+
   const allRows = useMemo(() => (questions ?? []).filter((q) => q.type !== "paradigm").flatMap(rowsFor), [questions]);
 
   // Words the questions mention but the dictionary lacks. "a/b" is two words; equal forms share their meanings.
@@ -160,9 +170,9 @@ export default function WordsPage() {
   // Entries grouped under a letter (forward) or an English headword (reverse).
   const groups = useMemo(() => {
     if (!reverse) {
-      const sorted = [...filtered].sort((a, b) => fold(a.form).localeCompare(fold(b.form)));
+      const sorted = [...filtered].sort((a, b) => sorter.compare(a.form, b.form));
       const m = new Map<string, Word[]>();
-      for (const w of sorted) { const L = fold(w.form).charAt(0).toUpperCase() || "#"; m.set(L, [...(m.get(L) ?? []), w]); }
+      for (const w of sorted) { const L = sorter.firstLetter(w.form); m.set(L, [...(m.get(L) ?? []), w]); }
       return [...m.entries()].map(([label, entries]) => ({ label, entries }));
     }
     const m = new Map<string, { gloss: string; words: { w: Word; note?: string }[] }>();
@@ -173,7 +183,7 @@ export default function WordsPage() {
       m.set(k, e);
     }
     return [...m.values()].sort((a, b) => fold(a.gloss).localeCompare(fold(b.gloss))).map((e) => ({ label: e.gloss, reverse: e.words }));
-  }, [filtered, reverse]);
+  }, [filtered, reverse, sorter]);
 
   if (loadingLang) return <Layout><Skeleton className="h-40 w-full rounded-xl" /></Layout>;
   if (!language) return <Layout><p className="text-muted-foreground">Language not found.</p></Layout>;
@@ -274,6 +284,23 @@ export default function WordsPage() {
             {posUsed.map((p) => (
               <button key={p} type="button" aria-pressed={posFilter === p} onClick={() => setPosFilter(posFilter === p ? null : p)} className={cn("cursor-pointer rounded-full border px-2.5 py-1 text-xs", posFilter === p ? "border-primary bg-primary/10 text-foreground" : "text-muted-foreground hover:bg-secondary")}>{p}</button>
             ))}
+          </div>
+        )}
+
+        {isOwner && (
+          <div className="text-xs text-muted-foreground">
+            {alphaDraft === null ? (
+              <button type="button" className="cursor-pointer underline-offset-2 hover:text-foreground hover:underline" onClick={() => setAlphaDraft(meta?.alphabet ?? "")}>
+                {meta?.alphabet ? "Change the alphabet order" : "Set the alphabet order"}
+              </button>
+            ) : (
+              <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); saveAlphabet.mutate(alphaDraft); }}>
+                <Input value={alphaDraft} onChange={(e) => setAlphaDraft(e.target.value)} placeholder="a b c d e f g h i k l m n ng o p r s t u" aria-label="Alphabet order" className="h-8 min-w-64 flex-1" style={font ? { fontFamily: font } : undefined} autoFocus />
+                <Button type="submit" size="sm" disabled={saveAlphabet.isPending}>Save</Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => setAlphaDraft(null)}>Cancel</Button>
+                <span className="basis-full">Letters in order, separated by spaces. A digraph like “ng” counts as one letter. Used to sort the dictionary and the printed copy.</span>
+              </form>
+            )}
           </div>
         )}
 

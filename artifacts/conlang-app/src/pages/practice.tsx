@@ -579,12 +579,12 @@ function PracticeSession() {
               </div>
               {feedback === "correct" && feedbackMeta?.matchedVia === "variant" && (
                 <p className="text-sm text-hue-sage pl-9">
-                  Also accepted: <span className="font-medium">{feedbackMeta.canonical}</span>
+                  Also accepted: <span className="font-medium"><GlossText text={feedbackMeta.canonical} languageId={currentCard.question.languageId} /></span>
                 </p>
               )}
               {feedback === "incorrect" && feedbackMeta?.canonical && (
                 <p className="text-sm text-muted-foreground pl-9">
-                  Answer: <span className="font-medium text-foreground">{feedbackMeta.canonical}</span>
+                  Answer: <span className="font-medium text-foreground"><GlossText text={feedbackMeta.canonical} languageId={currentCard.question.languageId} /></span>
                 </p>
               )}
               {feedback === "incorrect" && feedbackMeta?.canonical && currentCard.question.languageId != null && (

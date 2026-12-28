@@ -43,7 +43,7 @@ router.get("/languages/:id/meta", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Language not found" });
     return;
   }
-  const [meta] = await db.select({ tags: languageMetaTable.tags }).from(languageMetaTable).where(eq(languageMetaTable.languageId, id));
+  const [meta] = await db.select({ tags: languageMetaTable.tags, alphabet: languageMetaTable.alphabet }).from(languageMetaTable).where(eq(languageMetaTable.languageId, id));
   const rels = await db.select().from(languageRelationsTable)
     .where(or(eq(languageRelationsTable.languageId, id), eq(languageRelationsTable.relatedLanguageId, id)));
   const items = rels.map((r) => r.languageId === id
@@ -57,8 +57,20 @@ router.get("/languages/:id/meta", async (req, res): Promise<void> => {
   const byId = new Map(visible.map((l) => [l.id, l]));
   res.json({
     tags: meta?.tags ?? [],
+    alphabet: meta?.alphabet ?? "",
     related: items.filter((i) => byId.has(i.otherId)).map((i) => ({ id: i.otherId, name: byId.get(i.otherId)!.name, relation: i.relation })),
   });
+});
+
+router.put("/languages/:id/alphabet", async (req, res): Promise<void> => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Sign in first." }); return; }
+  const id = Number(req.params.id);
+  if (!(await ownLanguage(id, req.user.id))) { res.status(404).json({ error: "Language not found" }); return; }
+  const raw = typeof req.body?.alphabet === "string" ? req.body.alphabet : "";
+  const alphabet = [...new Set(raw.split(/[\s,]+/).map((l: string) => l.trim().slice(0, 6)).filter(Boolean))].slice(0, 200).join(" ");
+  await db.insert(languageMetaTable).values({ languageId: id, alphabet })
+    .onConflictDoUpdate({ target: languageMetaTable.languageId, set: { alphabet, updatedAt: new Date() } });
+  res.json({ alphabet });
 });
 
 router.put("/languages/:id/tags", async (req, res): Promise<void> => {

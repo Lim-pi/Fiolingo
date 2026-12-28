@@ -5,6 +5,8 @@ import { languagesTable } from "./languages";
 export const languageMetaTable = pgTable("language_meta", {
   languageId: integer("language_id").primaryKey().references(() => languagesTable.id, { onDelete: "cascade" }),
   tags: text("tags").array().notNull().default([]),
+  // Letters in dictionary order, space separated; a digraph such as "ng" is one letter.
+  alphabet: text("alphabet"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
