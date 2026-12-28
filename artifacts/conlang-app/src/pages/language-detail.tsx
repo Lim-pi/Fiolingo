@@ -1,4 +1,5 @@
 import { LanguageShowcase } from "@/components/language-showcase";
+import { Illustration } from "@/components/illustration";
 import { CoursePath, useCourse } from "@/components/course-path";
 import { SyncBanner } from "@/components/sync-banner";
 import { UnitNotes } from "@/components/unit-notes";
@@ -455,14 +456,10 @@ export default function LanguageDetailPage() {
               .map((_, i) => <Skeleton key={i} className="h-24 w-full rounded-lg" />)
           ) : filteredQuestions?.length === 0 ? (
             <div className="text-center py-12 px-4 border border-dashed rounded-lg bg-card/50">
-              <div className="bg-secondary/50 w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4">
-                <Search className="h-6 w-6 text-muted-foreground" />
-              </div>
-              <h3 className="text-lg font-medium text-foreground mb-1">No questions found</h3>
+              <Illustration name="cards" className="mb-3" />
+              <h3 className="text-lg font-medium text-foreground mb-1">{search ? "No questions found" : "No questions yet"}</h3>
               <p className="text-muted-foreground mb-4">
-                {search
-                  ? "No questions match your search."
-                  : `You haven't added any questions to ${language.name} yet.`}
+                {search ? "Nothing matches your search." : `Add the first question to ${language.name}.`}
               </p>
               {!search && (
                 <NewQuestionButton languageId={language.id} variant="outline">Add the first question</NewQuestionButton>

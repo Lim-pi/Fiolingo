@@ -1,4 +1,5 @@
 import { useConfirm } from "@/components/confirm-dialog";
+import { Illustration } from "@/components/illustration";
 import { NewQuestionButton } from "@/components/new-question-dialog";
 import { Layout } from "@/components/layout";
 import { QueryError } from "@/components/query-error";
@@ -320,12 +321,10 @@ export default function QuestionsList() {
           </div>
         ) : filteredQuestions?.length === 0 ? (
             <div className="text-center py-12 px-4 border border-dashed rounded-lg bg-card/50">
-              <div className="bg-secondary/50 w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4">
-                <Search className="h-6 w-6 text-muted-foreground" />
-              </div>
-              <h3 className="text-lg font-medium text-foreground mb-1">No questions found</h3>
+              <Illustration name="cards" className="mb-3" />
+              <h3 className="text-lg font-medium text-foreground mb-1">{search ? "No questions found" : "No questions yet"}</h3>
               <p className="text-muted-foreground mb-4">
-                {search ? "No questions match your search." : "No visible questions yet. Create a personal question or add one to your workspace."}
+                {search ? "Nothing matches your search." : "Write your first question to start practising."}
               </p>
               {!search && (
                 <NewQuestionButton variant="outline">Create your first question</NewQuestionButton>

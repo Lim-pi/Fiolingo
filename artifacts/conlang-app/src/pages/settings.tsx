@@ -18,6 +18,7 @@ import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import { downloadBackup } from "@/lib/backup";
+import { ACCENTS, readAccent, saveAccent, type AccentId } from "@/lib/accent";
 import { loadReminder, reminderSupported, saveReminder } from "@/lib/reminder";
 
 interface Privacy {
@@ -43,6 +44,28 @@ function ThemePicker() {
         <Button key={v} type="button" role="radio" aria-checked={current === v} variant={current === v ? "default" : "outline"} size="sm" onClick={() => setTheme(v)} data-testid={`theme-${v}`}>
           <Icon className="w-4 h-4 mr-2" />{label}
         </Button>
+      ))}
+    </div>
+  );
+}
+
+function AccentPicker() {
+  const [accent, setAccent] = useState<AccentId>(readAccent);
+  return (
+    <div role="radiogroup" aria-label="Accent colour" className="flex flex-wrap gap-3">
+      {ACCENTS.map((a) => (
+        <button
+          key={a.id}
+          type="button"
+          role="radio"
+          aria-checked={accent === a.id}
+          aria-label={a.label}
+          title={a.label}
+          onClick={() => { setAccent(a.id); saveAccent(a.id); }}
+          data-testid={`accent-${a.id}`}
+          className={`h-9 w-9 rounded-full border-2 transition-shadow ${accent === a.id ? "ring-2 ring-offset-2 ring-offset-background ring-foreground border-background" : "border-transparent"}`}
+          style={{ background: a.swatch }}
+        />
       ))}
     </div>
   );
@@ -260,8 +283,11 @@ export default function SettingsPage() {
           </Row>
         </Section>
 
-        <Section title="Appearance" intro="Choose a light or dark look, or follow your device. Kept in this browser only.">
-          <ThemePicker />
+        <Section title="Appearance" intro="Light, dark or your device's setting, plus an accent colour. Kept in this browser.">
+          <div className="space-y-4 py-2">
+            <ThemePicker />
+            <AccentPicker />
+          </div>
         </Section>
 
         <Section title="Weekly email" intro="A short summary of your week by email, sent on Sundays only if you practised. It goes to the address on your sign-in account, and every email has an unsubscribe link.">

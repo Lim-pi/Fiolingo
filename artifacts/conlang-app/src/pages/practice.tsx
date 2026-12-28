@@ -1,4 +1,5 @@
 import { SpeakBack } from "@/components/speak-back";
+import { Illustration } from "@/components/illustration";
 import { useUnitNotes } from "@/components/unit-notes";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useConlangFont } from "@/lib/conlang-font";
@@ -403,16 +404,14 @@ function PracticeSession() {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
         <div className="max-w-md w-full text-center space-y-6">
-          <div className="bg-secondary/50 w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-6">
-            <CheckCircle2 className="h-12 w-12 text-primary" />
-          </div>
+          <Illustration name="done" className="mb-2 h-32" />
           <h2 className="text-3xl font-serif font-bold text-foreground">
             {filterLabel ? `No ${filterLabel} cards found` : "Nothing due right now"}
           </h2>
           <p className="text-muted-foreground text-lg">
             {filterLabel
               ? `No questions match the ${filterLabel} filter.`
-              : "All your cards are scheduled for later — you're ahead of your queue."}
+              : "Everything is scheduled for later. Nice work."}
           </p>
           <div className="pt-4 space-y-3">
             {isSrs && (

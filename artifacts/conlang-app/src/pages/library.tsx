@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { Illustration } from "@/components/illustration";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@workspace/auth-web";
 import { useListLanguages } from "@workspace/api-client-react";
@@ -279,8 +280,8 @@ export default function LibraryPage() {
           <div className="grid gap-3 sm:grid-cols-2">{[0, 1, 2, 3].map((n) => <Skeleton key={n} className="h-24 rounded-xl" />)}</div>
         ) : items.length === 0 ? (
           <div className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
-            <BookMarked className="mx-auto mb-3 h-8 w-8 opacity-50" />
-            {data?.items.length ? "Nothing matches." : "Your library is empty. Add a PDF, a link or a note to get started."}
+            <Illustration name="library" className="mb-3" />
+            {data?.items.length ? "Nothing matches." : "Your library is empty. Add a PDF, a link or a note."}
           </div>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2">

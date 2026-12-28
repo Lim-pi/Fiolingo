@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Illustration } from "@/components/illustration";
 import { Link } from "wouter";
 import { Compass, Search } from "lucide-react";
 import { useAuth } from "@workspace/auth-web";
@@ -56,7 +57,7 @@ export default function DiscoverPage() {
         ) : isLoading ? (
           <div className="grid gap-4 sm:grid-cols-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-32 rounded-xl" />)}</div>
         ) : list.length === 0 ? (
-          <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">{search ? "No public language matches your search." : "No one has published a language yet. Be the first: switch one to Public in Settings."}</p>
+          <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground"><Illustration name="globe" className="mb-3" />{search ? "No public language matches." : "Nothing published yet. Be the first: make a language Public in Settings."}</div>
         ) : (
           <ul className="grid gap-4 sm:grid-cols-2">
             {list.map((l) => (

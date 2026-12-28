@@ -1,4 +1,5 @@
 import { Layout } from "@/components/layout";
+import { Illustration } from "@/components/illustration";
 import { QueryError } from "@/components/query-error";
 import { Link, useLocation } from "wouter";
 import {
@@ -410,12 +411,10 @@ export default function LanguagesPage() {
           </div>
         ) : filteredLanguages?.length === 0 ? (
           <div className="text-center py-12 px-4 border border-dashed rounded-lg bg-card/50">
-            <div className="bg-secondary/50 w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4">
-              <Globe className="h-6 w-6 text-muted-foreground" />
-            </div>
-            <h3 className="text-lg font-medium text-foreground mb-1">No languages found</h3>
+            <Illustration name={search ? "globe" : "book"} className="mb-3" />
+            <h3 className="text-lg font-medium text-foreground mb-1">{search ? "No languages found" : "No languages yet"}</h3>
             <p className="text-muted-foreground mb-4">
-              {search ? "No languages match your search." : "Your workspace is empty. Shared languages remain available below once they match your search."}
+              {search ? "Nothing matches your search." : "Start your own, or copy a public one."}
             </p>
             {!search && (
               <Button variant="outline" onClick={handleOpenCreate}>
@@ -428,18 +427,19 @@ export default function LanguagesPage() {
             <section className="space-y-3">
               <div>
                 <h2 className="text-xl font-semibold">Your workspace</h2>
-                <p className="text-sm text-muted-foreground">Only you can manage these. Private languages are visible only to you; public ones can be viewed and copied by anyone.</p>
+                <p className="text-sm text-muted-foreground">Private ones are only yours. Public ones can be viewed and copied.</p>
               </div>
               {personalLanguages.length > 0 ? renderLanguageCards(personalLanguages) : (
-                <p className="rounded-lg border border-dashed p-5 text-sm text-muted-foreground">
-                  No personal languages yet. Create one or copy a public language to get started.
-                </p>
+                <div className="rounded-lg border border-dashed p-5 text-center text-sm text-muted-foreground">
+                  <Illustration name="book" className="mb-2" />
+                  Nothing here yet. Create a language or copy a public one.
+                </div>
               )}
             </section>
             <section className="space-y-3">
               <div>
                 <h2 className="text-xl font-semibold">Public &amp; shared languages</h2>
-                <p className="text-sm text-muted-foreground">These are read-only until you copy them to your workspace. Your copy is private.</p>
+                <p className="text-sm text-muted-foreground">Read-only until you copy them. Your copy is private.</p>
               </div>
               {sharedLanguages.length > 0 ? renderLanguageCards(sharedLanguages) : (
                 <p className="rounded-lg border border-dashed p-5 text-sm text-muted-foreground">

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Illustration } from "@/components/illustration";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@workspace/auth-web";
 import { Check, Copy, Flame, Trophy, UserMinus, UserPlus, X, ShieldCheck, RefreshCw } from "lucide-react";
@@ -171,9 +172,9 @@ export default function FriendsPage() {
 
             <section className="space-y-3">
               <h2 className="flex items-center gap-2 text-lg font-semibold"><Trophy className="h-5 w-5 text-primary" />This week</h2>
-              <p className="-mt-2 text-sm text-muted-foreground">XP earned in the last 7 days.</p>
+              <p className="-mt-2 text-sm text-muted-foreground">XP from the last 7 days.</p>
               {data.friends.length === 0 ? (
-                <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">No friends yet. Swap codes with someone to get started.</p>
+                <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground"><Illustration name="friends" className="mb-2" />No friends yet. Swap codes to add one.</div>
               ) : (
                 <div className="divide-y rounded-xl border bg-card">
                   {board.map(({ c, xp }, i) => {
