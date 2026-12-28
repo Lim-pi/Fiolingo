@@ -1,8 +1,8 @@
 export const ACCENTS = [
   { id: "coral", label: "Coral", swatch: "hsl(11 63% 47%)" },
-  { id: "lavender", label: "Lavender", swatch: "hsl(255 45% 52%)" },
-  { id: "sage", label: "Sage", swatch: "hsl(150 30% 33%)" },
-  { id: "ocean", label: "Ocean", swatch: "hsl(200 70% 35%)" },
+  { id: "lavender", label: "Lavender", swatch: "hsl(255 55% 58%)" },
+  { id: "sage", label: "Sage", swatch: "hsl(150 40% 36%)" },
+  { id: "ocean", label: "Ocean", swatch: "hsl(200 78% 37%)" },
 ] as const;
 
 export type AccentId = (typeof ACCENTS)[number]["id"];
