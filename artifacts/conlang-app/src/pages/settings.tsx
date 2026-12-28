@@ -18,6 +18,7 @@ import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import { downloadBackup } from "@/lib/backup";
+import { setWordHints, wordHintsOn } from "@/lib/words";
 import { ACCENTS, readAccent, saveAccent, type AccentId } from "@/lib/accent";
 import { loadReminder, reminderSupported, saveReminder } from "@/lib/reminder";
 
@@ -136,6 +137,7 @@ export default function SettingsPage() {
   const qc = useQueryClient();
   const { confirm, dialog: confirmDialog } = useConfirm();
   const [hideChars, setHideChars] = useState(readHidden);
+  const [hints, setHints] = useState(wordHintsOn);
   const { data: emailPrefs } = useQuery({ queryKey: ["email-prefs"], queryFn: () => api<{ weeklyEmail: boolean; available: boolean; hasEmail: boolean }>("/me/email"), enabled: isAuthenticated });
   const setWeeklyEmail = useMutation({
     mutationFn: (v: boolean) => api("/me/email", { method: "PUT", body: { weeklyEmail: v, tz: Intl.DateTimeFormat().resolvedOptions().timeZone } }),
@@ -280,6 +282,9 @@ export default function SettingsPage() {
         <Section title="Practice">
           <Row id="hide-chars" title="Hide the special-letter buttons" on={hideChars} onChange={setHidden}>
             Keeps answer screens tidy if you type those letters with your keyboard. You can still show them from the practice screen. Kept in this browser only.
+          </Row>
+          <Row id="word-hints" title="Word hints in questions" on={hints} onChange={(v) => { setHints(v); setWordHints(v); }}>
+            Hover or tap a word from the language&rsquo;s word list to see its meaning, pronunciation and audio. Kept in this browser only.
           </Row>
         </Section>
 

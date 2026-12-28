@@ -386,6 +386,12 @@ export default function LanguageDetailPage() {
                     Vocabulary
                   </Button>
                 </Link>
+                <Link href={`/languages/${language.id}/words`}>
+                  <Button size="default" variant="outline" className="bg-background">
+                    <ListPlus className="mr-2 h-4 w-4" />
+                    Word list
+                  </Button>
+                </Link>
                 {language.ownerId === null && (
                   <Button
                     size="default"

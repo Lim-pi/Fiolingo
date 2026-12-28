@@ -18,6 +18,7 @@ import privacyRouter from "./privacy";
 import courseRouter from "./course";
 import unitNotesRouter from "./unit-notes";
 import languageMetaRouter from "./language-meta";
+import wordsRouter from "./words";
 import emailRouter from "./email";
 
 const router: IRouter = Router();
@@ -41,6 +42,7 @@ router.use(privacyRouter);
 router.use(courseRouter);
 router.use(unitNotesRouter);
 router.use(languageMetaRouter);
+router.use(wordsRouter);
 router.use(emailRouter);
 
 export default router;

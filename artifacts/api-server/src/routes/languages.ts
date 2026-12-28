@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { and, count, eq, isNull, ne, notInArray, or } from "drizzle-orm";
 import { cleanScript } from "./script";
-import { db, languagesTable, languageSourcesTable, scriptCharactersTable, unitNotesTable, languageMetaTable, questionsTable, cardProgressTable } from "@workspace/db";
+import { db, languagesTable, languageSourcesTable, scriptCharactersTable, unitNotesTable, languageMetaTable, wordsTable, questionsTable, cardProgressTable } from "@workspace/db";
 import {
   CopyLanguageParams,
   CreateLanguageBody,
@@ -273,6 +273,8 @@ router.post("/languages/:id/copy", async (req, res): Promise<void> => {
         sourceExtras.map((x) => ({ languageId: newLang.id, kind: x.kind, title: x.title, url: x.url, content: x.content })),
       );
     }
+    const sourceWords = await tx.select().from(wordsTable).where(eq(wordsTable.languageId, source.id));
+    if (sourceWords.length) await tx.insert(wordsTable).values(sourceWords.map((w) => ({ languageId: newLang.id, form: w.form, meaning: w.meaning, pronunciation: w.pronunciation, audioPath: w.audioPath, notes: w.notes })));
     const [sourceMeta] = await tx.select().from(languageMetaTable).where(eq(languageMetaTable.languageId, source.id));
     if (sourceMeta?.tags.length) await tx.insert(languageMetaTable).values({ languageId: newLang.id, tags: sourceMeta.tags });
     const sourceNotes = await tx.select().from(unitNotesTable).where(eq(unitNotesTable.languageId, source.id));

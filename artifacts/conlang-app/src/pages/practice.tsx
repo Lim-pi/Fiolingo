@@ -1,4 +1,5 @@
 import { SpeakBack } from "@/components/speak-back";
+import { GlossText } from "@/components/gloss-text";
 import { Illustration } from "@/components/illustration";
 import { useUnitNotes } from "@/components/unit-notes";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -1322,7 +1323,7 @@ export function QuestionDisplay({ question, flipped, specialChars, fontPath, fee
     <div className="w-full space-y-8 animate-in fade-in slide-in-from-right-4 duration-300">
       {displayPrompt && !(content.hidePrompt === true && audioSrc) && (
         <h2 className="text-2xl sm:text-3xl font-serif font-medium text-foreground text-center leading-relaxed">
-          {displayPrompt}
+          <GlossText text={displayPrompt} languageId={question.languageId} />
         </h2>
       )}
       {audioSrc && (

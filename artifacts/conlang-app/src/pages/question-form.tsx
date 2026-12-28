@@ -1,4 +1,5 @@
 import { Layout } from "@/components/layout";
+import { WordCheck } from "@/components/word-check";
 import { useLocation, useParams, useSearch } from "wouter";
 import {
   useGetQuestion,
@@ -1018,6 +1019,16 @@ function QuestionForm({
                   </p>
                 )}
               </div>
+
+              {(state.source.trim() || state.typeAnswer.trim()) && state.languageId && (
+                <WordCheck
+                  languageId={state.languageId}
+                  texts={[
+                    state.sourceLang === "conlang" ? state.source : "",
+                    state.type === "type_answer" && state.sourceLang !== "conlang" ? state.typeAnswer : "",
+                  ]}
+                />
+              )}
 
               <div className="grid gap-2">
                 <Label htmlFor="unit">
