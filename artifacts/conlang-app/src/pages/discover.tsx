@@ -1,7 +1,10 @@
 import { useMemo, useState } from "react";
 import { Illustration } from "@/components/illustration";
 import { Link } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import { Compass, Search } from "lucide-react";
+import { api } from "@/lib/api";
+import { CONLANG_TAGS, tagLabel } from "@/lib/conlang-tags";
 import { useAuth } from "@workspace/auth-web";
 import { getListLanguagesQueryKey, useListLanguages } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
@@ -21,18 +24,21 @@ export default function DiscoverPage() {
   });
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<Sort>("new");
+  const [tag, setTag] = useState<string | null>(null);
+  const { data: tagMap } = useQuery({ queryKey: ["language-tags"], queryFn: () => api<Record<string, string[]>>("/language-tags") });
 
   const list = useMemo(() => {
     const needle = search.trim().toLowerCase();
     return (data ?? [])
       .filter((l) => l.ownerId !== null && l.ownerId !== user?.id && l.isPublic)
+      .filter((l) => !tag || (tagMap?.[l.id] ?? []).includes(tag))
       .filter((l) => !needle || `${l.name} ${l.description ?? ""}`.toLowerCase().includes(needle))
       .sort((a, b) =>
         sort === "name" ? a.name.localeCompare(b.name)
         : sort === "big" ? (b.questionCount ?? 0) - (a.questionCount ?? 0)
         : new Date(b.createdAt as unknown as string).getTime() - new Date(a.createdAt as unknown as string).getTime(),
       );
-  }, [data, search, sort, user?.id]);
+  }, [data, search, sort, tag, tagMap, user?.id]);
 
   return (
     <Layout>
@@ -52,6 +58,11 @@ export default function DiscoverPage() {
             ))}
           </div>
         </div>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by kind">
+          {CONLANG_TAGS.filter((t) => Object.values(tagMap ?? {}).some((tags) => tags.includes(t.id))).map((t) => (
+            <button key={t.id} type="button" aria-pressed={tag === t.id} onClick={() => setTag(tag === t.id ? null : t.id)} className={cn("cursor-pointer rounded-full border px-2.5 py-1 text-xs", tag === t.id ? "border-primary bg-primary/10 text-foreground" : "text-muted-foreground hover:bg-secondary")}>{t.label}</button>
+          ))}
+        </div>
         {isError ? (
           <QueryError onRetry={() => refetch()} />
         ) : isLoading ? (
@@ -64,7 +75,7 @@ export default function DiscoverPage() {
               <li key={l.id}>
                 <Link href={`/languages/${l.id}`} className="block h-full rounded-xl border bg-card p-5 transition-colors hover:border-primary/50">
                   <h2 className="font-serif text-xl font-semibold">{l.name}</h2>
-                  <div className="mt-1.5"><VisibilityChip kind="public" /></div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5"><VisibilityChip kind="public" />{(tagMap?.[l.id] ?? []).map((t) => <span key={t} className="rounded-full bg-secondary px-2 py-0.5 text-xs text-secondary-foreground">{tagLabel(t)}</span>)}</div>
                   <p className="mt-3 line-clamp-2 text-sm text-muted-foreground">{l.description || "No description yet."}</p>
                   <p className="mt-3 text-xs text-muted-foreground">{l.questionCount ?? 0} question{l.questionCount === 1 ? "" : "s"}</p>
                 </Link>

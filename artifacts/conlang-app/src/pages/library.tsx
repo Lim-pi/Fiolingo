@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { AudioClip } from "@/components/audio-clip";
 import { Illustration } from "@/components/illustration";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@workspace/auth-web";
@@ -301,7 +302,7 @@ export default function LibraryPage() {
                       {i.chars ? ` \u00b7 ${i.chars.toLocaleString()} characters` : ""}
                       {i.kind === "link" && i.url ? ` \u00b7 ${new URL(i.url).hostname}` : ""}
                     </p>
-                    {i.kind === "audio" && i.objectPath && <audio controls preload="none" src={fileUrl(i.objectPath)} className="mt-1 h-8 w-full" />}
+                    {i.kind === "audio" && i.objectPath && <div className="mt-2"><AudioClip src={fileUrl(i.objectPath)} label={i.title} compact /></div>}
                     <div className="mt-1.5 flex flex-wrap items-center gap-1">
                       {hasText && (
                         <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => setUsing(i)}>Use as reference</Button>

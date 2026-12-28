@@ -942,6 +942,25 @@ function ParadigmInput({ title, columns: colHeaders, rows: rawRows, mcOptions, f
                           onChange={e => setValues(prev => prev.map((r, ridx) =>
                             ridx === ri ? r.map((v, cidx) => cidx === ci ? e.target.value : v) : r
                           ))}
+                          data-cell={`${ri}-${ci}`}
+                          onKeyDown={e => {
+                            const el = e.currentTarget;
+                            let dr = 0, dc = 0;
+                            if (e.key === "ArrowDown") dr = 1;
+                            else if (e.key === "ArrowUp") dr = -1;
+                            else if (e.key === "ArrowRight" && el.selectionStart === el.value.length && el.selectionEnd === el.value.length) dc = 1;
+                            else if (e.key === "ArrowLeft" && el.selectionStart === 0 && el.selectionEnd === 0) dc = -1;
+                            else if (e.key === "Enter" && !e.ctrlKey && !e.metaKey) {
+                              // Enter hops to the next cell (wrapping to the next row); submit stays on the button.
+                              const next = ci + 1 < row.answers.length ? [ri, ci + 1] : [ri + 1, 0];
+                              const target = el.closest("table")?.querySelector<HTMLInputElement>(`[data-cell="${next[0]}-${next[1]}"]`);
+                              if (target) { e.preventDefault(); e.stopPropagation(); target.focus(); }
+                              return;
+                            }
+                            if (!dr && !dc) return;
+                            const target = el.closest("table")?.querySelector<HTMLInputElement>(`[data-cell="${ri + dr}-${ci + dc}"]`);
+                            if (target) { e.preventDefault(); target.focus(); target.select(); }
+                          }}
                           className="w-full bg-transparent border-b border-foreground/30 focus:border-primary focus:outline-none py-1 text-sm"
                           placeholder="…"
                         />

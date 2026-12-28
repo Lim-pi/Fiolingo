@@ -1,4 +1,5 @@
 import { LanguageShowcase } from "@/components/language-showcase";
+import { LanguageTraits } from "@/components/language-traits";
 import { Illustration } from "@/components/illustration";
 import { CoursePath, useCourse } from "@/components/course-path";
 import { SyncBanner } from "@/components/sync-banner";
@@ -328,6 +329,7 @@ export default function LanguageDetailPage() {
                 {language.description ? (
                   <p className="text-muted-foreground text-lg max-w-2xl">{language.description}</p>
                 ) : null}
+                {language.ownerId !== null && <LanguageTraits languageId={language.id} isOwner={language.ownerId === user?.id} />}
                 <div className="flex items-center gap-4 pt-2">
                   <div className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground bg-secondary/50 px-3 py-1 rounded-md">
                     <MessageSquare className="h-4 w-4" />

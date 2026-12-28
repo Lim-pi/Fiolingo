@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AudioClip } from "@/components/audio-clip";
 import { useQuery } from "@tanstack/react-query";
 import { AudioLines, LibraryBig } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -65,7 +66,7 @@ export function LibraryFilePicker({
                       <AudioLines className="h-4 w-4 shrink-0 text-muted-foreground" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">{i.title}</p>
-                        <audio controls preload="none" src={fileUrl(i.objectPath!)} className="mt-1 h-8 w-full" />
+                        <div className="mt-2"><AudioClip src={fileUrl(i.objectPath!)} label={i.title} compact /></div>
                       </div>
                       <Button
                         type="button"
