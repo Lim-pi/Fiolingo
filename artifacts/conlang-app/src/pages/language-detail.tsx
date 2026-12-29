@@ -347,11 +347,13 @@ export default function LanguageDetailPage() {
                   </Link>
                 )}
                 {(language.ownerId === null || language.ownerId === user?.id) && (
-                  <Link href={`/practice?languageId=${language.id}&mix=1`}>
-                    <Button size="icon" variant="outline" className="bg-background" disabled={!questions || questions.length === 0} aria-label="Mixed practice: shuffled, both directions" title="Mixed practice: shuffled, both directions">
-                      <Shuffle className="h-4 w-4" />
-                    </Button>
-                  </Link>
+                  <Button
+                    size="icon" variant="outline" className="bg-background" disabled={!questions || questions.length === 0}
+                    aria-label="More ways to practise" title="More ways to practise: units, mistakes, topics, mixed"
+                    onClick={() => { try { localStorage.setItem("fiolingo.practiceLanguage", String(language.id)); } catch { /* not critical */ } setLocation("/practice"); }}
+                  >
+                    <Shuffle className="h-4 w-4" />
+                  </Button>
                 )}
                 {(language.ownerId === null || language.ownerId === user?.id) && (
                   <DropdownMenu>
