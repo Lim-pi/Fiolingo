@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
 import Practice from "@/pages/practice";
+import PracticeHub from "@/pages/practice-hub";
 import QuestionsList from "@/pages/questions";
 import QuestionForm from "@/pages/question-form";
 import LanguagesPage from "@/pages/languages";
@@ -31,6 +32,8 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, ret
 // Remount Practice whenever the search string changes (e.g. ?all=true, ?starred=true, ?tag=nouns)
 function PracticeRoute() {
   const search = useSearch();
+  // Without options, /practice is the menu; with options it is a session.
+  if (!search) return <PracticeHub />;
   return <Practice key={search} />;
 }
 

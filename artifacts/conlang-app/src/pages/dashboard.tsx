@@ -60,7 +60,7 @@ export default function Dashboard() {
                 </Button>
               </Link>
             )}
-            <Link href="/practice">
+            <Link href="/practice?srs=1">
               <Button size="lg" className="w-full sm:w-auto font-semibold shadow-sm hover:shadow-md transition-shadow duration-200">
                 <BrainCircuit className="mr-2 h-5 w-5" />
                 Start Practice

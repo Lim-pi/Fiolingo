@@ -200,6 +200,11 @@ function PracticeSession() {
   const tagFilter = urlParams.get("tag") ?? undefined;
   // Mixed practice: shuffled, and word questions are asked in a random direction.
   const mix = urlParams.get("mix") === "1";
+  // Hub options: only some question types, a card limit, and plain shuffling.
+  const typeFilter = (urlParams.get("types") ?? "").split(",").filter(Boolean);
+  const typeKey = typeFilter.join(",");
+  const cardLimit = Math.max(0, parseInt(urlParams.get("limit") ?? "", 10) || 0);
+  const shuffleOnly = urlParams.get("shuffle") === "1";
 
   const isSrs = mode === "srs" || (mode === "language" && !urlParams.get("all"));
   const isMistakes = mode === "mistakes";
@@ -292,8 +297,10 @@ function PracticeSession() {
       return card;
     });
 
-    setCards(isFiltered || mix ? fisherYates(processed) : processed);
-  }, [dueCardsData, listQuestionsData, mistakeCardsData, isSrs, isMistakes, isAuthenticated, authLoading, isFiltered, cards, dueFetching]);
+    const ofTypes = typeKey ? processed.filter((c) => typeKey.split(",").includes(c.question.type)) : processed;
+    const ordered = isFiltered || mix || shuffleOnly ? fisherYates(ofTypes) : ofTypes;
+    setCards(cardLimit ? ordered.slice(0, cardLimit) : ordered);
+  }, [dueCardsData, listQuestionsData, mistakeCardsData, isSrs, isMistakes, isAuthenticated, authLoading, isFiltered, cards, dueFetching, typeKey, cardLimit, shuffleOnly]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -424,8 +431,8 @@ function PracticeSession() {
                 <Shuffle className="mr-2 h-4 w-4" /> Practice all cards anyway
               </Button>
             )}
-            <Button variant={isSrs ? "outline" : "default"} size="lg" className="w-full" onClick={() => setLocation("/")}>
-              <Home className="mr-2 h-4 w-4" /> Back to Dashboard
+            <Button variant={isSrs ? "outline" : "default"} size="lg" className="w-full" onClick={() => setLocation("/practice")}>
+              <Home className="mr-2 h-4 w-4" /> Choose something else
             </Button>
           </div>
         </div>
@@ -481,8 +488,8 @@ function PracticeSession() {
               <Button size="lg" className="w-full" onClick={() => window.location.reload()}>
                 <RotateCcw className="mr-2 h-4 w-4" /> Practice Again
               </Button>
-              <Button variant="outline" size="lg" className="w-full" onClick={() => setLocation("/")}>
-                <Home className="mr-2 h-4 w-4" /> Go Home
+              <Button variant="outline" size="lg" className="w-full" onClick={() => setLocation("/practice")}>
+                <Home className="mr-2 h-4 w-4" /> Practice menu
               </Button>
             </div>
           </CardContent>
@@ -514,7 +521,7 @@ function PracticeSession() {
     <div className="min-h-screen bg-background flex flex-col">
       <header className="p-4 border-b border-border bg-card sticky top-0 z-10">
         <div className="max-w-3xl mx-auto flex items-center gap-4">
-          <Button aria-label="Leave practice" variant="ghost" size="icon" onClick={() => setLocation("/")}>
+          <Button aria-label="Leave practice" variant="ghost" size="icon" onClick={() => setLocation("/practice")}>
             <XCircle className="h-5 w-5 text-muted-foreground" />
           </Button>
           <div className="flex-1">
