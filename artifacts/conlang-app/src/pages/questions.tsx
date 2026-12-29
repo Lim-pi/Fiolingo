@@ -263,12 +263,12 @@ export default function QuestionsList() {
           <div className="flex items-center gap-2">
             {isAuthenticated && personalQuestions.length > 0 && (
               <Button
-                variant="outline"
+                variant="ghost"
                 size="sm"
-                className="text-destructive border-destructive/40 hover:bg-destructive/10"
+                className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                 onClick={() => setShowDeleteAll(true)}
               >
-                <Trash className="mr-2 h-4 w-4" /> Delete Mine
+                <Trash className="mr-2 h-4 w-4" /> Delete mine
               </Button>
             )}
             <NewQuestionButton languageId={selectedLanguageId} className="shadow-sm" />

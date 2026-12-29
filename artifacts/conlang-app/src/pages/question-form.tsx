@@ -931,7 +931,7 @@ function QuestionForm({
               </div>
 
               <div className="grid gap-2">
-                <Label htmlFor="type">Question Type</Label>
+                <Label htmlFor="type">Question type</Label>
                 <Select
                   value={state.type}
                   onValueChange={handleTypeChange}
@@ -941,12 +941,12 @@ function QuestionForm({
                     <SelectValue placeholder="Select type" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="type_answer">Type Answer</SelectItem>
-                    <SelectItem value="multiple_choice">Multiple Choice</SelectItem>
-                    <SelectItem value="cloze">Cloze (fill in the blank)</SelectItem>
-                    <SelectItem value="connect">Connect Pairs</SelectItem>
-                    <SelectItem value="arrange">Arrange (word order)</SelectItem>
-                    <SelectItem value="paradigm">Paradigm (fill table)</SelectItem>
+                    <SelectItem value="type_answer">Type the answer</SelectItem>
+                    <SelectItem value="multiple_choice">Multiple choice</SelectItem>
+                    <SelectItem value="cloze">Fill in the blank</SelectItem>
+                    <SelectItem value="connect">Connect pairs</SelectItem>
+                    <SelectItem value="arrange">Word order</SelectItem>
+                    <SelectItem value="paradigm">Paradigm table</SelectItem>
                     <SelectItem value="annotate">Mark words by category</SelectItem>
                     <SelectItem value="gloss">Gloss a sentence</SelectItem>
                   </SelectContent>

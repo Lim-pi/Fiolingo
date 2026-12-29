@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Loader2, Sparkles } from "lucide-react";
+import { BookOpen, ChevronDown, Loader2, Sparkles } from "lucide-react";
 import {
   getListQuestionsQueryKey,
   useCreateQuestion,
@@ -52,7 +52,13 @@ export function LanguageReference({
   if (!isOwner && sources.length === 0) return null;
 
   return (
-    <Card className="shadow-sm p-5 space-y-3">
+    <Card className="shadow-sm">
+     <details className="group" open={sources.length === 0}>
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
+        <span className="flex items-center gap-2 text-sm font-medium"><BookOpen className="h-4 w-4 text-primary" aria-hidden />References <span className="font-normal text-muted-foreground">({sources.length})</span></span>
+        <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <div className="space-y-3 px-5 pb-5 [&_h2]:sr-only">
       <LanguageSources
         languageId={languageId}
         isOwner={isOwner}
@@ -70,6 +76,8 @@ export function LanguageReference({
           AI help is off for this language. You can turn it on in the language's edit dialog.
         </p>
       )}
+      </div>
+     </details>
       {open && (
         <DraftDialog
           languageId={languageId}
