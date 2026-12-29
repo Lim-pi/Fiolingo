@@ -4,7 +4,7 @@ import { Illustration } from "@/components/illustration";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@workspace/auth-web";
 import { useListLanguages } from "@workspace/api-client-react";
-import { AudioLines, BookMarked, ExternalLink, File as FileIcon, FileText, FileUp, Globe, Image as ImageIcon, Loader2, Plus, Search, StickyNote, Trash2, Type } from "lucide-react";
+import { AudioLines, BookMarked, ExternalLink, File as FileIcon, FileText, FileUp, Globe, Image as ImageIcon, FolderInput, Folder as FolderIcon, FolderPlus, Loader2, MoreHorizontal, Pencil, Plus, Search, StickyNote, Trash2, Type } from "lucide-react";
 import { Layout } from "@/components/layout";
 import { QueryError } from "@/components/query-error";
 import { Button } from "@/components/ui/button";
@@ -14,10 +14,10 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
-import { addFileToLibrary, fetchLibrary, fileUrl, formatSize, libraryKey, type LibraryItem, type LibraryKind } from "@/lib/library";
+import { addFileToLibrary, fetchLibrary, fileUrl, formatSize, libraryKey, type LibraryFolder, type LibraryItem, type LibraryKind } from "@/lib/library";
 import { useConfirm } from "@/components/confirm-dialog";
 import { cn } from "@/lib/utils";
 
@@ -171,13 +171,37 @@ function UseDialog({ item, userId, onClose }: { item: LibraryItem; userId: strin
   );
 }
 
+function NameDialog({ title, initial, action, onSave, onClose }: { title: string; initial: string; action: string; onSave: (name: string) => Promise<void>; onClose: () => void }) {
+  const [name, setName] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    if (!name.trim()) return;
+    setBusy(true);
+    try { await onSave(name.trim()); onClose(); } finally { setBusy(false); }
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
+        <Input autoFocus value={name} maxLength={120} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} aria-label="Name" />
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button onClick={submit} disabled={busy || !name.trim()}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{action}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export default function LibraryPage() {
   const { user, isAuthenticated, isLoading: authLoading, login } = useAuth();
   const { toast } = useToast();
   const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
   const [filter, setFilter] = useState<"all" | LibraryKind>("all");
-  const [needle, setNeedle] = useState("");
+  const [needle, setNeedle] = useState(() => new URLSearchParams(window.location.search).get("q") ?? "");
+  const [folder, setFolder] = useState<"all" | "none" | number>("all");
+  const [naming, setNaming] = useState<null | { kind: "new-folder" } | { kind: "folder"; f: LibraryFolder } | { kind: "item"; i: LibraryItem }>(null);
   const [dialog, setDialog] = useState<"link" | "note" | null>(null);
   const [viewing, setViewing] = useState<LibraryItem | null>(null);
   const [using, setUsing] = useState<LibraryItem | null>(null);
@@ -190,6 +214,21 @@ export default function LibraryPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: libraryKey }),
     onError: (e) => toast({ title: e instanceof Error ? e.message : "Could not delete it", variant: "destructive" }),
   });
+
+  const refresh = () => qc.invalidateQueries({ queryKey: libraryKey });
+  const fail = (e: unknown) => toast({ title: e instanceof Error ? e.message : "Something went wrong", variant: "destructive" });
+  /** Files uploaded elsewhere are not yet library entries; make one first so they can be renamed or filed. */
+  const ensureId = async (i: LibraryItem): Promise<number> => {
+    if (i.id !== null) return i.id;
+    const r = await api<{ id: number }>("/library/files", { method: "POST", body: { objectPath: i.objectPath, title: i.title } });
+    return r.id;
+  };
+  const renameItem = async (i: LibraryItem, title: string) => {
+    try { const id = await ensureId(i); await api(`/library/${id}`, { method: "PATCH", body: { title } }); refresh(); } catch (e) { fail(e); throw e; }
+  };
+  const moveItem = async (i: LibraryItem, folderId: number | null) => {
+    try { const id = await ensureId(i); await api(`/library/${id}`, { method: "PATCH", body: { folderId } }); refresh(); } catch (e) { fail(e); }
+  };
 
   const onFiles = async (files: FileList | null) => {
     if (!files?.length) return;
@@ -222,7 +261,9 @@ export default function LibraryPage() {
   }
 
   const q = needle.trim().toLowerCase();
-  const items = (data?.items ?? []).filter((i) => (filter === "all" || i.kind === filter) && (!q || i.title.toLowerCase().includes(q)));
+  const folders = data?.folders ?? [];
+  const inFolder = (i: LibraryItem) => folder === "all" || (folder === "none" ? i.folderId === null : i.folderId === folder);
+  const items = (data?.items ?? []).filter((i) => inFolder(i) && (filter === "all" || i.kind === filter) && (!q || i.title.toLowerCase().includes(q)));
   const counts = new Map<string, number>();
   for (const i of data?.items ?? []) counts.set(i.kind, (counts.get(i.kind) ?? 0) + 1);
   const pct = data ? Math.min(100, Math.round((data.usedBytes / data.quotaBytes) * 100)) : 0;
@@ -275,6 +316,36 @@ export default function LibraryPage() {
           </div>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2" aria-label="Folders">
+          <FolderIcon className="h-4 w-4 text-muted-foreground" aria-hidden />
+          {([{ id: "all" as const, name: "All items" }, ...folders, ...(folders.length ? [{ id: "none" as const, name: "Not in a folder" }] : [])]).map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setFolder(f.id)}
+              aria-pressed={folder === f.id}
+              className={cn("cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors", folder === f.id ? "border-foreground/60 bg-secondary font-medium" : "hover:bg-secondary")}
+            >
+              {f.name}
+            </button>
+          ))}
+          <Button size="sm" variant="ghost" className="h-8 px-2 text-muted-foreground" onClick={() => setNaming({ kind: "new-folder" })}><FolderPlus className="mr-1.5 h-4 w-4" />New folder</Button>
+          {typeof folder === "number" && folders.find((f) => f.id === folder) && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Folder options"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+              <DropdownMenuContent>
+                <DropdownMenuItem onSelect={() => setNaming({ kind: "folder", f: folders.find((x) => x.id === folder)! })}><Pencil className="mr-2 h-4 w-4" />Rename folder</DropdownMenuItem>
+                <DropdownMenuItem onSelect={async () => {
+                  const f = folders.find((x) => x.id === folder)!;
+                  if (await confirm({ title: `Delete the folder "${f.name}"?`, description: "Its items are kept and move back to the top level." })) {
+                    try { await api(`/library/folders/${f.id}`, { method: "DELETE" }); setFolder("all"); refresh(); } catch (e) { fail(e); }
+                  }
+                }}><Trash2 className="mr-2 h-4 w-4" />Delete folder</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
+
         {isError ? (
           <QueryError what="your library" onRetry={() => refetch()} />
         ) : isLoading ? (
@@ -313,10 +384,23 @@ export default function LibraryPage() {
                       {i.kind === "link" && i.url && (
                         <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => open(i)}><ExternalLink className="mr-1 h-3 w-3" />Open</Button>
                       )}
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button size="icon" variant="ghost" className="ml-auto h-7 w-7 text-muted-foreground" aria-label={`More for ${i.title}`}><MoreHorizontal className="h-4 w-4" /></Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => setNaming({ kind: "item", i })}><Pencil className="mr-2 h-4 w-4" />Rename</DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuLabel className="flex items-center gap-2 text-xs font-normal text-muted-foreground"><FolderInput className="h-3.5 w-3.5" />Move to</DropdownMenuLabel>
+                          {i.folderId !== null && <DropdownMenuItem onSelect={() => moveItem(i, null)}>Not in a folder</DropdownMenuItem>}
+                          {folders.filter((f) => f.id !== i.folderId).map((f) => <DropdownMenuItem key={f.id} onSelect={() => moveItem(i, f.id)}>{f.name}</DropdownMenuItem>)}
+                          <DropdownMenuItem onSelect={() => setNaming({ kind: "new-folder" })}><FolderPlus className="mr-2 h-4 w-4" />New folder…</DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="ml-auto h-7 w-7 text-muted-foreground hover:text-destructive"
+                        className="h-7 w-7 text-muted-foreground hover:text-destructive"
                         aria-label={`Delete ${i.title}`}
                         disabled={remove.isPending}
                         onClick={async () => {
@@ -343,6 +427,9 @@ export default function LibraryPage() {
       {dialog === "link" && <LinkDialog onClose={() => setDialog(null)} />}
       {dialog === "note" && <NoteDialog item={null} onClose={() => setDialog(null)} />}
       {viewing && <NoteDialog item={viewing} onClose={() => setViewing(null)} />}
+      {naming?.kind === "new-folder" && <NameDialog title="New folder" initial="" action="Create" onClose={() => setNaming(null)} onSave={async (name) => { try { const r = await api<{ id: number }>("/library/folders", { method: "POST", body: { name } }); refresh(); setFolder(r.id); } catch (e) { fail(e); throw e; } }} />}
+      {naming?.kind === "folder" && <NameDialog title="Rename folder" initial={naming.f.name} action="Save" onClose={() => setNaming(null)} onSave={async (name) => { try { await api(`/library/folders/${naming.f.id}`, { method: "PATCH", body: { name } }); refresh(); } catch (e) { fail(e); throw e; } }} />}
+      {naming?.kind === "item" && <NameDialog title="Rename" initial={naming.i.title} action="Save" onClose={() => setNaming(null)} onSave={(name) => renameItem(naming.i, name)} />}
       {confirmDialog}
       {using && <UseDialog item={using} userId={user?.id} onClose={() => setUsing(null)} />}
     </Layout>

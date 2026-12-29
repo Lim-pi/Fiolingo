@@ -32,7 +32,7 @@ export default function SearchPage() {
   const needle = norm(q.trim());
   const { data: libHits } = useQuery({
     queryKey: ["library-search", needle],
-    queryFn: () => api<{ id: number; kind: string; title: string; snippet: string }[]>(`/library/search?q=${encodeURIComponent(q.trim())}`),
+    queryFn: () => api<{ id: number | null; key: string; kind: string; title: string; snippet: string }[]>(`/library/search?q=${encodeURIComponent(q.trim())}`),
     enabled: needle.length >= 2,
     retry: false,
   });
@@ -86,7 +86,7 @@ export default function SearchPage() {
               <section className="space-y-2">
                 <h2 className="text-sm font-semibold text-muted-foreground">Library ({libHits.length})</h2>
                 {libHits.map((h) => (
-                  <Link key={h.id} href="/library">
+                  <Link key={h.key} href={`/library?q=${encodeURIComponent(q.trim())}`}>
                     <Card className="cursor-pointer p-3 text-sm hover:border-primary/50">
                       <p className="mb-0.5 flex items-center gap-1.5 text-xs font-medium text-primary"><LibraryBig className="h-3.5 w-3.5" />{h.title}</p>
                       {h.snippet && <p className="whitespace-pre-wrap">{h.snippet}</p>}

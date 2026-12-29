@@ -15,10 +15,13 @@ export interface LibraryItem {
   size: number | null;
   chars: number;
   saved: boolean;
+  folderId: number | null;
   createdAt: string;
 }
+export interface LibraryFolder { id: number; name: string }
 export interface LibraryResponse {
   items: LibraryItem[];
+  folders: LibraryFolder[];
   usedBytes: number;
   quotaBytes: number;
 }

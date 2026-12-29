@@ -5,6 +5,7 @@ import {
   imageUploadsTable,
   languageSourcesTable,
   languagesTable,
+  libraryFoldersTable,
   libraryItemsTable,
   questionsTable,
   scriptCharactersTable,
@@ -55,11 +56,13 @@ router.get("/library/search", async (req, res): Promise<void> => {
     return;
   }
   const rows = await db
-    .select({ id: libraryItemsTable.id, kind: libraryItemsTable.kind, title: libraryItemsTable.title, content: libraryItemsTable.content })
+    .select({ id: libraryItemsTable.id, kind: libraryItemsTable.kind, title: libraryItemsTable.title, content: libraryItemsTable.content, objectPath: libraryItemsTable.objectPath })
     .from(libraryItemsTable)
     .where(eq(libraryItemsTable.ownerId, uid));
-  const hits: { id: number; kind: string; title: string; snippet: string }[] = [];
+  const hits: { id: number | null; key: string; kind: string; title: string; snippet: string; objectPath?: string }[] = [];
+  const registeredPaths = new Set<string>();
   for (const r of rows) {
+    if (r.objectPath) registeredPaths.add(r.objectPath);
     const inTitle = fold(r.title).includes(needle);
     let snippet = "";
     for (const line of r.content.split("\n")) {
@@ -68,10 +71,16 @@ router.get("/library/search", async (req, res): Promise<void> => {
         break;
       }
     }
-    if (inTitle || snippet) hits.push({ id: r.id, kind: r.kind, title: r.title, snippet });
-    if (hits.length >= 30) break;
+    if (inTitle || snippet) hits.push({ id: r.id, key: `i${r.id}`, kind: r.kind, title: r.title, snippet });
   }
-  res.json(hits);
+  // Files uploaded elsewhere (question pictures, audio, fonts) are in the library too
+  const uploads = await db.select().from(imageUploadsTable).where(and(eq(imageUploadsTable.ownerId, uid), eq(imageUploadsTable.status, "ready")));
+  for (const u of uploads) {
+    if (!registeredPaths.has(u.objectPath) && fold(u.originalName).includes(needle)) {
+      hits.push({ id: null, key: `u${u.objectPath.split("/").pop()}`, kind: kindOfType(u.contentType), title: u.originalName, snippet: "" });
+    }
+  }
+  res.json(hits.slice(0, 30));
 });
 
 router.get("/library", async (req, res): Promise<void> => {
@@ -84,6 +93,7 @@ router.get("/library", async (req, res): Promise<void> => {
       title: libraryItemsTable.title,
       url: libraryItemsTable.url,
       objectPath: libraryItemsTable.objectPath,
+      folderId: libraryItemsTable.folderId,
       chars: sql<number>`length(${libraryItemsTable.content})`,
       createdAt: libraryItemsTable.createdAt,
     })
@@ -106,6 +116,7 @@ router.get("/library", async (req, res): Promise<void> => {
         title: i.title,
         url: i.url,
         objectPath: i.objectPath,
+        folderId: i.folderId,
         contentType: up?.contentType ?? null,
         size: up?.fileSize ?? null,
         chars: Number(i.chars),
@@ -123,6 +134,7 @@ router.get("/library", async (req, res): Promise<void> => {
         title: u.originalName,
         url: null as string | null,
         objectPath: u.objectPath,
+        folderId: null as number | null,
         contentType: u.contentType as string | null,
         size: u.fileSize as number | null,
         chars: 0,
@@ -131,8 +143,9 @@ router.get("/library", async (req, res): Promise<void> => {
       })),
   ].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
 
+  const folders = await db.select({ id: libraryFoldersTable.id, name: libraryFoldersTable.name }).from(libraryFoldersTable).where(eq(libraryFoldersTable.ownerId, uid)).orderBy(libraryFoldersTable.name);
   res.setHeader("Cache-Control", "no-store, private");
-  res.json({ items: out, usedBytes: uploads.reduce((n, u) => n + u.fileSize, 0), quotaBytes: 100 * 1024 * 1024 });
+  res.json({ items: out, folders, usedBytes: uploads.reduce((n, u) => n + u.fileSize, 0), quotaBytes: 100 * 1024 * 1024 });
 });
 
 router.post("/library/preview-link", async (req, res): Promise<void> => {
@@ -151,6 +164,61 @@ router.post("/library/extract-pdf", express.raw({ type: "application/pdf", limit
   } catch (e) {
     res.status(400).json({ error: e instanceof ExtractError ? e.message : "Could not read that PDF." });
   }
+});
+
+const MAX_FOLDERS = 30;
+const folderName = (v: unknown) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ").slice(0, 40) : "");
+
+async function ownedFolder(uid: string, id: unknown): Promise<number | null | undefined> {
+  if (id === null) return null;
+  const n = Number(id);
+  if (!Number.isInteger(n)) return undefined;
+  const [f] = await db.select({ id: libraryFoldersTable.id }).from(libraryFoldersTable).where(and(eq(libraryFoldersTable.id, n), eq(libraryFoldersTable.ownerId, uid)));
+  return f ? f.id : undefined;
+}
+
+router.post("/library/folders", async (req, res): Promise<void> => {
+  const uid = needUser(req, res);
+  if (!uid) return;
+  const name = folderName(req.body?.name);
+  if (!name) {
+    res.status(400).json({ error: "Give the folder a name." });
+    return;
+  }
+  const [n] = await db.select({ n: sql<number>`count(*)` }).from(libraryFoldersTable).where(eq(libraryFoldersTable.ownerId, uid));
+  if (Number(n?.n ?? 0) >= MAX_FOLDERS) {
+    res.status(400).json({ error: `You can have up to ${MAX_FOLDERS} folders.` });
+    return;
+  }
+  const [row] = await db.insert(libraryFoldersTable).values({ ownerId: uid, name }).returning({ id: libraryFoldersTable.id });
+  res.status(201).json({ id: row!.id });
+});
+
+router.patch("/library/folders/:id", async (req, res): Promise<void> => {
+  const uid = needUser(req, res);
+  if (!uid) return;
+  const fid = await ownedFolder(uid, req.params.id);
+  const name = folderName(req.body?.name);
+  if (!fid || !name) {
+    res.status(fid ? 400 : 404).json({ error: fid ? "Give the folder a name." : "Folder not found" });
+    return;
+  }
+  await db.update(libraryFoldersTable).set({ name }).where(eq(libraryFoldersTable.id, fid));
+  res.sendStatus(204);
+});
+
+// Deleting a folder keeps its items; they move back to the top level.
+router.delete("/library/folders/:id", async (req, res): Promise<void> => {
+  const uid = needUser(req, res);
+  if (!uid) return;
+  const fid = await ownedFolder(uid, req.params.id);
+  if (!fid) {
+    res.status(404).json({ error: "Folder not found" });
+    return;
+  }
+  await db.update(libraryItemsTable).set({ folderId: null }).where(and(eq(libraryItemsTable.ownerId, uid), eq(libraryItemsTable.folderId, fid)));
+  await db.delete(libraryFoldersTable).where(eq(libraryFoldersTable.id, fid));
+  res.sendStatus(204);
 });
 
 async function roomFor(uid: string, res: express.Response) {
@@ -183,7 +251,8 @@ router.post("/library", async (req, res): Promise<void> => {
     return;
   }
   if (!(await roomFor(uid, res))) return;
-  const [row] = await db.insert(libraryItemsTable).values({ ownerId: uid, kind, title, url, content }).returning({ id: libraryItemsTable.id });
+  const folderId = req.body?.folderId === undefined ? null : (await ownedFolder(uid, req.body.folderId)) ?? null;
+  const [row] = await db.insert(libraryItemsTable).values({ ownerId: uid, kind, title, url, content, folderId }).returning({ id: libraryItemsTable.id });
   res.status(201).json({ id: row!.id });
 });
 
@@ -207,7 +276,8 @@ router.post("/library/files", async (req, res): Promise<void> => {
     res.status(200).json({ id: dupe.id });
     return;
   }
-  const [row] = await db.insert(libraryItemsTable).values({ ownerId: uid, kind: "file", title, objectPath, content }).returning({ id: libraryItemsTable.id });
+  const folderId = req.body?.folderId === undefined ? null : (await ownedFolder(uid, req.body.folderId)) ?? null;
+  const [row] = await db.insert(libraryItemsTable).values({ ownerId: uid, kind: "file", title, objectPath, content, folderId }).returning({ id: libraryItemsTable.id });
   res.status(201).json({ id: row!.id });
 });
 
@@ -231,7 +301,15 @@ router.get("/library/:id/content", async (req, res): Promise<void> => {
 router.patch("/library/:id", async (req, res): Promise<void> => {
   const row = await ownItem(req, res);
   if (!row) return;
-  const patch: { title?: string; content?: string } = {};
+  const patch: { title?: string; content?: string; folderId?: number | null } = {};
+  if (req.body?.folderId !== undefined) {
+    const f = await ownedFolder(row.ownerId, req.body.folderId);
+    if (f === undefined) {
+      res.status(404).json({ error: "Folder not found" });
+      return;
+    }
+    patch.folderId = f;
+  }
   if (typeof req.body?.title === "string" && req.body.title.trim()) patch.title = req.body.title.trim().slice(0, 120);
   if (row.kind === "note" && typeof req.body?.content === "string" && req.body.content.trim() && req.body.content.length <= MAX_CONTENT) {
     patch.content = req.body.content.normalize("NFC");

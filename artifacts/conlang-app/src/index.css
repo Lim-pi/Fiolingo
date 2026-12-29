@@ -79,15 +79,15 @@
   --sidebar: 40 33% 96%;
   --sidebar-foreground: 215 47% 11%;
   --sidebar-border: 215 20% 88%;
-  --sidebar-primary: 11 63% 47%;
+  --sidebar-primary: 11 66% 53%;
   --sidebar-primary-foreground: 0 0% 100%;
   --sidebar-accent: 40 25% 90%;
   --sidebar-accent-foreground: 215 47% 11%;
-  --sidebar-ring: 11 63% 47%;
+  --sidebar-ring: 11 66% 53%;
   --popover: 0 0% 100%;
   --popover-foreground: 215 47% 11%;
   --popover-border: 215 20% 90%;
-  --primary: 11 63% 47%;
+  --primary: 11 66% 53%;
   --primary-foreground: 0 0% 100%;
   --secondary: 215 25% 92%;
   --secondary-foreground: 215 47% 11%;
@@ -98,31 +98,31 @@
   --destructive: 352 62% 47%;
   --destructive-foreground: 0 0% 100%;
   --input: 215 20% 88%;
-  --ring: 11 63% 47%;
+  --ring: 11 66% 53%;
 
   /* The shared palette. Always available, whichever accent is chosen, so colours stay consistent. */
-  --hue-coral: 11 63% 47%;
-  --hue-lavender: 255 48% 54%;
-  --hue-sage: 150 34% 34%;
-  --hue-ocean: 200 68% 37%;
-  --hue-sun: 38 80% 38%;
-  --hue-rose: 352 62% 47%;
+  --hue-coral: 11 66% 52%;
+  --hue-lavender: 255 52% 60%;
+  --hue-sage: 150 36% 39%;
+  --hue-ocean: 200 72% 42%;
+  --hue-sun: 38 85% 46%;
+  --hue-rose: 352 66% 54%;
 
   --app-font-sans: 'Plus Jakarta Sans', sans-serif;
   --app-font-serif: 'Playfair Display', serif;
   --app-font-mono: 'JetBrains Mono', monospace;
   --radius: 0.5rem;
 
-  --primary-border: hsl(11 63% 48%);
+  --primary-border: hsl(11 66% 54%);
   --destructive-border: hsl(352 62% 47%);
   --secondary-border: hsl(215 25% 84%);
   --muted-border: hsl(215 20% 86%);
   --accent-border: hsl(40 25% 82%);
-  --sidebar-primary-border: hsl(11 63% 48%);
+  --sidebar-primary-border: hsl(11 66% 54%);
   --sidebar-accent-border: hsl(40 20% 82%);
   --button-outline: hsl(215 20% 82%);
 
-  --chart-1: 11 63% 47%;
+  --chart-1: 11 66% 53%;
   --chart-2: 215 47% 30%;
   --chart-3: 142 40% 45%;
   --chart-4: 40 70% 55%;
@@ -141,7 +141,7 @@
   --sidebar: 215 30% 10%;
   --sidebar-foreground: 40 20% 94%;
   --sidebar-border: 215 18% 18%;
-  --sidebar-primary: 11 63% 52%;
+  --sidebar-primary: 11 68% 54%;
   --sidebar-primary-foreground: 0 0% 100%;
   --sidebar-accent: 215 20% 17%;
   --sidebar-accent-foreground: 40 20% 94%;
@@ -149,7 +149,7 @@
   --popover: 215 28% 12%;
   --popover-foreground: 40 20% 94%;
   --popover-border: 215 18% 22%;
-  --primary: 11 63% 50%;
+  --primary: 11 68% 54%;
   --primary-foreground: 0 0% 100%;
   --secondary: 215 20% 18%;
   --secondary-foreground: 40 20% 94%;
@@ -162,12 +162,12 @@
   --input: 215 18% 24%;
   --ring: 11 70% 60%;
 
-  --primary-border: hsl(11 63% 52%);
+  --primary-border: hsl(11 68% 56%);
   --destructive-border: hsl(352 60% 48%);
   --secondary-border: hsl(215 20% 24%);
   --muted-border: hsl(215 20% 22%);
   --accent-border: hsl(215 20% 24%);
-  --sidebar-primary-border: hsl(11 63% 52%);
+  --sidebar-primary-border: hsl(11 68% 56%);
   --sidebar-accent-border: hsl(215 20% 22%);
   --button-outline: hsl(215 18% 28%);
 
@@ -177,18 +177,18 @@
   --chart-4: 40 75% 60%;
   --chart-5: 270 50% 68%;
 
-  --hue-coral: 11 70% 64%;
-  --hue-lavender: 255 62% 72%;
-  --hue-sage: 150 38% 56%;
-  --hue-ocean: 200 72% 58%;
-  --hue-sun: 42 85% 62%;
-  --hue-rose: 352 70% 70%;
+  --hue-coral: 11 72% 60%;
+  --hue-lavender: 255 66% 70%;
+  --hue-sage: 150 42% 52%;
+  --hue-ocean: 200 76% 55%;
+  --hue-sun: 42 88% 58%;
+  --hue-rose: 352 72% 66%;
 }
 
 /* Accent colours. Coral is the default; the others override only the accent tokens. */
 html[data-accent="lavender"] {
-  --primary: 255 55% 58%;
-  --primary-border: hsl(255 55% 59%);
+  --primary: 255 58% 63%;
+  --primary-border: hsl(255 58% 64%);
   --ring: 255 55% 66%;
   --sidebar-primary: 255 55% 58%;
   --sidebar-primary-border: hsl(255 55% 59%);
@@ -196,7 +196,7 @@ html[data-accent="lavender"] {
   --chart-1: 255 55% 58%;
 }
 html.dark[data-accent="lavender"] {
-  --primary: 255 62% 62%;
+  --primary: 255 62% 65%;
   --primary-border: hsl(255 62% 63%);
   --ring: 255 62% 70%;
   --sidebar-primary: 255 62% 62%;
@@ -205,8 +205,8 @@ html.dark[data-accent="lavender"] {
   --chart-1: 255 62% 62%;
 }
 html[data-accent="sage"] {
-  --primary: 150 40% 36%;
-  --primary-border: hsl(150 40% 37%);
+  --primary: 150 42% 40%;
+  --primary-border: hsl(150 42% 41%);
   --ring: 150 40% 44%;
   --sidebar-primary: 150 40% 36%;
   --sidebar-primary-border: hsl(150 40% 37%);
@@ -214,7 +214,7 @@ html[data-accent="sage"] {
   --chart-1: 150 40% 36%;
 }
 html.dark[data-accent="sage"] {
-  --primary: 150 40% 40%;
+  --primary: 150 42% 42%;
   --primary-border: hsl(150 40% 41%);
   --ring: 150 40% 48%;
   --sidebar-primary: 150 40% 40%;
@@ -223,8 +223,8 @@ html.dark[data-accent="sage"] {
   --chart-1: 150 40% 40%;
 }
 html[data-accent="ocean"] {
-  --primary: 200 78% 37%;
-  --primary-border: hsl(200 78% 38%);
+  --primary: 200 80% 42%;
+  --primary-border: hsl(200 80% 43%);
   --ring: 200 78% 45%;
   --sidebar-primary: 200 78% 37%;
   --sidebar-primary-border: hsl(200 78% 38%);
@@ -232,7 +232,7 @@ html[data-accent="ocean"] {
   --chart-1: 200 78% 37%;
 }
 html.dark[data-accent="ocean"] {
-  --primary: 200 75% 44%;
+  --primary: 200 76% 46%;
   --primary-border: hsl(200 75% 45%);
   --ring: 200 75% 52%;
   --sidebar-primary: 200 75% 44%;

@@ -46,8 +46,8 @@ const ART = {
   friends: (
     <>
       <ellipse cx="80" cy="106" rx="48" ry="5" fill={SOFT} opacity="0.5" />
-      <path d="M28 34 H84 a12 12 0 0 1 12 12 V66 a12 12 0 0 1 -12 12 H52 L38 86 V74 H28 a12 12 0 0 1 -12 -12 V42 a12 12 0 0 1 12 -12 Z" fill={PAPER} {...line} />
-      <path d="M76 52 H132 a12 12 0 0 1 12 12 V82 a12 12 0 0 1 -12 12 H122 V100 L108 90 H76 a12 12 0 0 1 -12 -12 V60 a12 12 0 0 1 12 -12 Z" fill={TINT} {...line} />
+      <path d="M32 34 H80 a12 12 0 0 1 12 12 V62 a12 12 0 0 1 -12 12 H52 L38 86 V74 H32 a12 12 0 0 1 -12 -12 V46 a12 12 0 0 1 12 -12 Z" fill={PAPER} {...line} />
+      <path d="M80 52 H128 a12 12 0 0 1 12 12 V78 a12 12 0 0 1 -12 12 H122 V100 L108 90 H80 a12 12 0 0 1 -12 -12 V64 a12 12 0 0 1 12 -12 Z" fill={TINT} {...line} />
       <path d="M36 50 H72 M36 60 H58" {...line} stroke={SOFT} strokeWidth={2} />
       <path d="M92 66 H118 M92 76 H108" {...line} stroke={ACC} strokeWidth={2} />
       <path d="M122 28 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3 Z" fill={ACC} />
