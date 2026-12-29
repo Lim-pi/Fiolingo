@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@workspace/auth-web";
+import { Illustration } from "@/components/illustration";
 import { Layout } from "@/components/layout";
 import { QueryError } from "@/components/query-error";
 import { BadgeIcon } from "@/components/badge-icon";
@@ -35,7 +36,8 @@ export default function BadgesPage() {
   return (
     <Layout>
       <div className="mx-auto max-w-4xl space-y-8">
-        <header>
+        <header className="relative">
+          <Illustration name="trophy" className="absolute right-0 top-0 hidden h-24 sm:block" />
           <h1 className="font-serif text-3xl font-bold tracking-tight">Badges</h1>
           <p className="mt-2 text-muted-foreground">
             {data ? `${earned} of ${data.badges.length} earned.` : "\u00a0"} Badges are yours to keep, and friends can see which ones you have.

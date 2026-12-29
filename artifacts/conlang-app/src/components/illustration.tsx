@@ -46,8 +46,8 @@ const ART = {
   friends: (
     <>
       <ellipse cx="80" cy="106" rx="48" ry="5" fill={SOFT} opacity="0.5" />
-      <path d="M28 34 H84 a8 8 0 0 1 8 8 V66 a8 8 0 0 1 -8 8 H52 L38 86 V74 H28 a8 8 0 0 1 -8 -8 V42 a8 8 0 0 1 8 -8 Z" fill={PAPER} {...line} />
-      <path d="M76 52 H132 a8 8 0 0 1 8 8 V82 a8 8 0 0 1 -8 8 H122 V100 L108 90 H76 a8 8 0 0 1 -8 -8 V60 a8 8 0 0 1 8 -8 Z" fill={TINT} {...line} />
+      <path d="M28 34 H84 a12 12 0 0 1 12 12 V66 a12 12 0 0 1 -12 12 H52 L38 86 V74 H28 a12 12 0 0 1 -12 -12 V42 a12 12 0 0 1 12 -12 Z" fill={PAPER} {...line} />
+      <path d="M76 52 H132 a12 12 0 0 1 12 12 V82 a12 12 0 0 1 -12 12 H122 V100 L108 90 H76 a12 12 0 0 1 -12 -12 V60 a12 12 0 0 1 12 -12 Z" fill={TINT} {...line} />
       <path d="M36 50 H72 M36 60 H58" {...line} stroke={SOFT} strokeWidth={2} />
       <path d="M92 66 H118 M92 76 H108" {...line} stroke={ACC} strokeWidth={2} />
       <path d="M122 28 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3 Z" fill={ACC} />
@@ -57,9 +57,9 @@ const ART = {
   cards: (
     <>
       <ellipse cx="80" cy="106" rx="46" ry="5" fill={SOFT} opacity="0.5" />
-      <g transform="rotate(-12 80 70)"><rect x="42" y="30" width="62" height="70" rx="9" fill={PAPER} {...line} /></g>
-      <g transform="rotate(10 80 70)"><rect x="56" y="30" width="62" height="70" rx="9" fill={TINT} {...line} /></g>
-      <rect x="49" y="26" width="62" height="70" rx="9" fill={PAPER} {...line} />
+      <g transform="rotate(-12 80 70)"><rect x="42" y="30" width="62" height="70" rx="14" fill={PAPER} {...line} /></g>
+      <g transform="rotate(10 80 70)"><rect x="56" y="30" width="62" height="70" rx="14" fill={TINT} {...line} /></g>
+      <rect x="49" y="26" width="62" height="70" rx="14" fill={PAPER} {...line} />
       <path d="M62 48 H98 M62 60 H88" {...line} stroke={SOFT} strokeWidth={2} />
       <circle cx="68" cy="80" r="5" fill={ACC} />
       <path d="M80 80 H98" {...line} stroke={ACC} strokeWidth={2} />
@@ -90,11 +90,43 @@ const ART = {
   library: (
     <>
       <ellipse cx="80" cy="106" rx="46" ry="5" fill={SOFT} opacity="0.5" />
-      <rect x="34" y="78" width="92" height="20" rx="5" fill={TINT} {...line} />
-      <rect x="42" y="56" width="80" height="20" rx="5" fill={PAPER} {...line} />
-      <rect x="30" y="34" width="86" height="20" rx="5" fill={TINT2} {...line} />
+      <rect x="34" y="78" width="92" height="20" rx="9" fill={TINT} {...line} />
+      <rect x="42" y="56" width="80" height="20" rx="9" fill={PAPER} {...line} />
+      <rect x="30" y="34" width="86" height="20" rx="9" fill={TINT2} {...line} />
       <path d="M44 88 H70 M52 66 H78 M42 44 H66" {...line} stroke={INK} strokeWidth={2} opacity="0.5" />
       <circle cx="108" cy="44" r="3.5" fill={ACC} />
+    </>
+  ),
+  /** Magnifier over a page: search with no matches. */
+  search: (
+    <>
+      <ellipse cx="80" cy="106" rx="46" ry="5" fill={SOFT} opacity="0.5" />
+      <rect x="32" y="26" width="70" height="74" rx="14" fill={PAPER} {...line} />
+      <path d="M46 46 H88 M46 58 H76 M46 70 H62" {...line} stroke={SOFT} strokeWidth={2} />
+      <circle cx="98" cy="68" r="20" fill={TINT} {...line} />
+      <path d="M113 83 L130 100" {...line} strokeWidth={5} />
+      <path d="M90 68 H106" {...line} stroke={ACC} strokeWidth={2.5} />
+    </>
+  ),
+  /** Trophy: badges and achievements. */
+  trophy: (
+    <>
+      <ellipse cx="80" cy="106" rx="38" ry="5" fill={SOFT} opacity="0.5" />
+      <path d="M56 28 H104 V54 a24 24 0 0 1 -48 0 Z" fill={TINT2} {...line} />
+      <path d="M56 36 H42 a6 6 0 0 0 -6 6 c0 12 8 20 22 22 M104 36 H118 a6 6 0 0 1 6 6 c0 12 -8 20 -22 22" {...line} />
+      <path d="M80 78 V92 M62 98 H98" {...line} strokeWidth={4} />
+      <path d="M80 38 l3.5 7 7.5 1 -5.5 5 1.5 7.5 -7 -3.8 -7 3.8 1.5 -7.5 -5.5 -5 7.5 -1 Z" fill={ACC} />
+    </>
+  ),
+  /** Seedling in a pot: getting started. */
+  sprout: (
+    <>
+      <ellipse cx="80" cy="106" rx="34" ry="5" fill={SOFT} opacity="0.5" />
+      <path d="M56 70 H104 L98 100 a6 6 0 0 1 -6 4 H68 a6 6 0 0 1 -6 -4 Z" fill={TINT2} {...line} />
+      <path d="M80 70 V40" {...line} />
+      <path d="M80 54 C80 40 66 34 54 38 C54 52 66 58 80 54 Z" fill={ACC} stroke={INK} strokeWidth={2.5} strokeLinejoin="round" />
+      <path d="M80 46 C80 32 94 26 106 30 C106 44 94 50 80 46 Z" fill={TINT} {...line} />
+      <circle cx="34" cy="44" r="3" fill={TINT2} /><circle cx="128" cy="60" r="2.5" fill={SOFT} />
     </>
   ),
 } satisfies Record<string, ReactNode>;
@@ -103,8 +135,8 @@ export type IllustrationName = keyof typeof ART;
 
 export function Illustration({ name, className }: { name: IllustrationName; className?: string }) {
   return (
-    <svg viewBox="0 0 160 116" role="presentation" aria-hidden="true" className={cn("mx-auto h-28 w-auto select-none", className)}>
-      <g className="illustration-float" fill="none">{ART[name]}</g>
+    <svg viewBox="0 0 160 116" role="presentation" aria-hidden="true" className={cn("illustration-float mx-auto block h-28 w-auto select-none", className)}>
+      <g fill="none">{ART[name]}</g>
     </svg>
   );
 }

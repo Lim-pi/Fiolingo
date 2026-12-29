@@ -8,6 +8,7 @@ import {
   useListLanguages,
   useListQuestions,
 } from "@workspace/api-client-react";
+import { Illustration } from "@/components/illustration";
 import { Layout } from "@/components/layout";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -66,6 +67,7 @@ export default function SearchPage() {
           <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a word, rule or phrase…" className="pl-9" />
         </div>
 
+        {!results && !q.trim() && <Illustration name="search" className="mt-6" />}
         {results && (
           <div className="space-y-6">
             <section className="space-y-2">

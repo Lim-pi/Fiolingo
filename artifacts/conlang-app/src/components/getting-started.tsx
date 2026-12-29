@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "wouter";
 import { Compass, PencilLine, PlayCircle, X } from "lucide-react";
+import { Illustration } from "@/components/illustration";
 import { Button } from "@/components/ui/button";
 
 const KEY = "fiolingo.gettingStarted.dismissed";
@@ -25,6 +26,7 @@ export function GettingStarted() {
       >
         <X className="h-4 w-4" />
       </button>
+      <Illustration name="sprout" className="absolute right-12 top-3 hidden h-20 md:block" />
       <h2 id="gs-title" className="font-serif text-xl font-semibold">Welcome to Fiolingo</h2>
       <p className="mt-1 text-sm text-muted-foreground">Three steps to get going:</p>
       <ol className="mt-4 grid gap-3 md:grid-cols-3">

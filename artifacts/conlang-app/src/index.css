@@ -269,7 +269,9 @@ html.dark[data-accent="ocean"] {
 }
 
 @keyframes illustration-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-3px); }
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-0.4deg); }
+  50% { transform: translate3d(0, -7px, 0) rotate(0.4deg); }
 }
-.illustration-float { animation: illustration-float 5s ease-in-out infinite; }
+/* Animate the <svg> element itself so it is composited on the GPU and moves in sub-pixel steps */
+.illustration-float { animation: illustration-float 6s cubic-bezier(0.45, 0, 0.55, 1) infinite; will-change: transform; backface-visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .illustration-float { animation: none; } }
