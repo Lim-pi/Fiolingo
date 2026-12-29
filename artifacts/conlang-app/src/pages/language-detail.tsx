@@ -5,7 +5,7 @@ import { CoursePath, useCourse } from "@/components/course-path";
 import { SyncBanner } from "@/components/sync-banner";
 import { UnitNotes } from "@/components/unit-notes";
 import { useConfirm } from "@/components/confirm-dialog";
-import { BookText, PenLine, Shuffle } from "lucide-react";
+import { BookText, PenLine } from "lucide-react";
 import { NewQuestionButton, NewQuestionDialog } from "@/components/new-question-dialog";
 import { Layout } from "@/components/layout";
 import { Link, useLocation, useParams } from "wouter";
@@ -339,21 +339,12 @@ export default function LanguageDetailPage() {
               </div>
               <div className="flex flex-wrap items-center gap-2 [&_button]:h-10">
                 {(language.ownerId === null || language.ownerId === user?.id) && (
-                  <Link href={`/practice?languageId=${language.id}`}>
-                    <Button size="default" className="shadow-sm" disabled={!questions || questions.length === 0}>
-                      <Play className="mr-2 h-4 w-4" />
-                      Practice
-                    </Button>
-                  </Link>
-                )}
-                {(language.ownerId === null || language.ownerId === user?.id) && (
                   <Button
-                    variant="outline" className="bg-background" disabled={!questions || questions.length === 0}
-                    title="Units, mistakes, topics, mixed and more"
+                    className="shadow-sm" disabled={!questions || questions.length === 0}
                     onClick={() => { try { localStorage.setItem("fiolingo.practiceLanguage", String(language.id)); } catch { /* not critical */ } setLocation("/practice"); }}
                   >
-                    <Shuffle className="mr-2 h-4 w-4" />
-                    More ways
+                    <Play className="mr-2 h-4 w-4" />
+                    Practice
                   </Button>
                 )}
                 {(language.ownerId === null || language.ownerId === user?.id) && (

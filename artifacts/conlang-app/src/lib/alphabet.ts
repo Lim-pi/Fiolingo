@@ -27,3 +27,21 @@ export function makeSorter(alphabet: string | undefined) {
   const firstLetter = (word: string): string => (active ? keyOf(word)[0]?.label : fallback(word).charAt(0))?.toUpperCase() || "#";
   return { compare, firstLetter, active };
 }
+
+/** Put special letters in the language's alphabet order. A letter with accents sorts by its base letter; unknown ones go last. */
+export function orderChars(chars: string | null | undefined, alphabet: string | undefined): string {
+  const list = (chars ?? "").split(/\s+/).filter(Boolean);
+  const letters = (alphabet ?? "").split(/\s+/).filter(Boolean).map((l) => l.normalize("NFC").toLowerCase());
+  if (!letters.length) return list.join(" ");
+  const strip = (v: string) => v.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const stripped = letters.map(strip);
+  const rank = (c: string) => {
+    const exact = letters.indexOf(c.normalize("NFC").toLowerCase());
+    if (exact >= 0) return exact;
+    const base = strip(c);
+    let best = -1;
+    stripped.forEach((l, i) => { if (l && base.startsWith(l) && (best < 0 || l.length > stripped[best].length)) best = i; });
+    return best < 0 ? Infinity : best;
+  };
+  return list.map((c, i) => ({ c, i, r: rank(c) })).sort((a, b) => (a.r === b.r ? a.i - b.i : a.r - b.r)).map((x) => x.c).join(" ");
+}

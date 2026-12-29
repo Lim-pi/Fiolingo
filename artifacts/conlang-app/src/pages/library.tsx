@@ -335,7 +335,8 @@ export default function LibraryPage() {
               <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Folder options"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
               <DropdownMenuContent>
                 <DropdownMenuItem onSelect={() => setNaming({ kind: "folder", f: folders.find((x) => x.id === folder)! })}><Pencil className="mr-2 h-4 w-4" />Rename folder</DropdownMenuItem>
-                <DropdownMenuItem onSelect={async () => {
+                <DropdownMenuSeparator />
+                <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onSelect={async () => {
                   const f = folders.find((x) => x.id === folder)!;
                   if (await confirm({ title: `Delete the folder "${f.name}"?`, description: "Its items are kept and move back to the top level." })) {
                     try { await api(`/library/folders/${f.id}`, { method: "DELETE" }); setFolder("all"); refresh(); } catch (e) { fail(e); }
@@ -361,11 +362,33 @@ export default function LibraryPage() {
               const Icon = ICON[i.kind] ?? FileIcon;
               const hasText = i.saved && i.chars > 0;
               return (
-                <li key={i.key} className="flex gap-3 rounded-xl border bg-card p-3">
+                <li key={i.key} className="relative flex gap-3 rounded-xl border bg-card p-3">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button size="icon" variant="ghost" className="absolute right-1.5 top-1.5 h-7 w-7 text-muted-foreground" aria-label={`More for ${i.title}`}><MoreHorizontal className="h-4 w-4" /></Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => setNaming({ kind: "item", i })}><Pencil className="mr-2 h-4 w-4" />Rename</DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel className="flex items-center gap-2 text-xs font-normal text-muted-foreground"><FolderInput className="h-3.5 w-3.5" />Move to</DropdownMenuLabel>
+                    {i.folderId !== null && <DropdownMenuItem onSelect={() => moveItem(i, null)}>Not in a folder</DropdownMenuItem>}
+                    {folders.filter((f) => f.id !== i.folderId).map((f) => <DropdownMenuItem key={f.id} onSelect={() => moveItem(i, f.id)}>{f.name}</DropdownMenuItem>)}
+                    <DropdownMenuItem onSelect={() => setNaming({ kind: "new-folder" })}><FolderPlus className="mr-2 h-4 w-4" />New folder…</DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                      disabled={remove.isPending}
+                      onSelect={async () => {
+                        if (await confirm({ title: `Delete "${i.title}"?`, description: i.objectPath ? "If a question still uses this file, it is kept." : "This cannot be undone." })) remove.mutate(i);
+                      }}
+                    ><Trash2 className="mr-2 h-4 w-4" />Delete</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
                   <button type="button" onClick={() => open(i)} className="flex h-16 w-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg bg-muted text-muted-foreground" aria-label={`Open ${i.title}`}>
                     {i.kind === "image" && i.objectPath ? <img src={fileUrl(i.objectPath)} alt="" loading="lazy" className="h-full w-full object-cover" /> : <Icon className="h-6 w-6" />}
                   </button>
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1 pr-7">
                     <button type="button" onClick={() => open(i)} className="block w-full cursor-pointer truncate text-left text-sm font-medium hover:underline">{i.title}</button>
                     <p className="truncate text-xs text-muted-foreground">
                       <span className="capitalize">{i.kind}</span>
@@ -384,31 +407,6 @@ export default function LibraryPage() {
                       {i.kind === "link" && i.url && (
                         <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => open(i)}><ExternalLink className="mr-1 h-3 w-3" />Open</Button>
                       )}
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button size="icon" variant="ghost" className="ml-auto h-7 w-7 text-muted-foreground" aria-label={`More for ${i.title}`}><MoreHorizontal className="h-4 w-4" /></Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onSelect={() => setNaming({ kind: "item", i })}><Pencil className="mr-2 h-4 w-4" />Rename</DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuLabel className="flex items-center gap-2 text-xs font-normal text-muted-foreground"><FolderInput className="h-3.5 w-3.5" />Move to</DropdownMenuLabel>
-                          {i.folderId !== null && <DropdownMenuItem onSelect={() => moveItem(i, null)}>Not in a folder</DropdownMenuItem>}
-                          {folders.filter((f) => f.id !== i.folderId).map((f) => <DropdownMenuItem key={f.id} onSelect={() => moveItem(i, f.id)}>{f.name}</DropdownMenuItem>)}
-                          <DropdownMenuItem onSelect={() => setNaming({ kind: "new-folder" })}><FolderPlus className="mr-2 h-4 w-4" />New folder…</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                        aria-label={`Delete ${i.title}`}
-                        disabled={remove.isPending}
-                        onClick={async () => {
-                          if (await confirm({ title: `Delete "${i.title}"?`, description: i.objectPath ? "If a question still uses this file, it is kept." : undefined })) remove.mutate(i);
-                        }}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
                     </div>
                   </div>
                 </li>

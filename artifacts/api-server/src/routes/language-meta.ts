@@ -35,6 +35,18 @@ router.get("/language-tags", async (req, res): Promise<void> => {
   res.json(out);
 });
 
+// Custom alphabet orders of every language the visitor can see (used to sort the special-letter buttons)
+router.get("/language-alphabets", async (req, res): Promise<void> => {
+  res.setHeader("Cache-Control", "no-store, private");
+  const rows = await db.select({ id: languageMetaTable.languageId, alphabet: languageMetaTable.alphabet })
+    .from(languageMetaTable)
+    .innerJoin(languagesTable, eq(languagesTable.id, languageMetaTable.languageId))
+    .where(visibleLanguagesCondition(req.user?.id));
+  const out: Record<string, string> = {};
+  for (const r of rows) if (r.alphabet) out[r.id] = r.alphabet;
+  res.json(out);
+});
+
 // Tags and related languages of one language. Related languages the visitor cannot open are left out.
 router.get("/languages/:id/meta", async (req, res): Promise<void> => {
   res.setHeader("Cache-Control", "no-store, private");

@@ -40,15 +40,15 @@ export default function Dashboard() {
         <header className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <h1 className="font-serif text-4xl font-bold tracking-tight text-foreground">Dashboard</h1>
           {stats && stats.totalQuestions > 0 && (
-            <div className="flex items-center gap-3">
-              <Link href="/practice" className="text-sm text-muted-foreground hover:text-foreground hover:underline">More ways to practise</Link>
-              <Link href="/practice?srs=1">
-                <Button size="lg" className="font-semibold shadow-sm">
-                  <BrainCircuit className="mr-2 h-5 w-5" />
-                  {stats.dueToday > 0 ? `Review ${stats.dueToday} due` : "Start practice"}
-                </Button>
-              </Link>
-            </div>
+            <Link href="/practice">
+              <Button size="lg" className="font-semibold shadow-sm">
+                <BrainCircuit className="mr-2 h-5 w-5" />
+                Practice
+                {stats.dueToday > 0 && (
+                  <span className="ml-2 rounded-full bg-primary-foreground/20 px-2 py-0.5 text-xs font-medium">{stats.dueToday} due</span>
+                )}
+              </Button>
+            </Link>
           )}
         </header>
 

@@ -50,7 +50,11 @@ export function SpecialCharsBar({ chars, onInsert, disabled }: SpecialCharsBarPr
   if (list.length === 0) return null;
 
   const insertIntoField = (char: string) => {
-    const field = isTextField(document.activeElement) ? document.activeElement : lastField.current;
+    const field = isTextField(document.activeElement)
+      ? document.activeElement
+      : lastField.current?.isConnected
+        ? lastField.current
+        : document.querySelector<TextField>("main input[type=text], main input:not([type]), main textarea");
     if (!field || !field.isConnected || field.disabled) return;
     const start = field.selectionStart ?? field.value.length;
     const end = field.selectionEnd ?? field.value.length;
@@ -87,8 +91,9 @@ export function SpecialCharsBar({ chars, onInsert, disabled }: SpecialCharsBarPr
           disabled={disabled}
           // Keep focus (and the cursor position) in the answer box.
           onMouseDown={(event) => event.preventDefault()}
+          onPointerDown={(event) => event.preventDefault()}
           onClick={() => (onInsert ?? insertIntoField)(char)}
-          className="cursor-pointer min-w-9 rounded-md border border-border bg-background px-2 py-1 text-lg leading-none text-foreground shadow-sm transition hover:border-primary/60 hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
+          className="cursor-pointer min-h-10 min-w-10 touch-manipulation rounded-md border border-border bg-background px-2 py-1 text-lg leading-none text-foreground shadow-sm transition hover:border-primary/60 hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
         >
           {char}
         </button>

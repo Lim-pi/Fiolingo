@@ -5,7 +5,9 @@ import { useUnitNotes } from "@/components/unit-notes";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useConlangFont } from "@/lib/conlang-font";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import { orderChars } from "@/lib/alphabet";
 import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
 import { useLocation, useSearch } from "wouter";
 import {
@@ -252,7 +254,8 @@ function PracticeSession() {
   );
   const { data: allLanguages } = useListLanguages({ query: { queryKey: ["languages-for-practice", userCacheScope], staleTime: 60_000 } });
   const aiLanguages = new Set((allLanguages ?? []).filter((l) => l.aiEnabled).map((l) => l.id));
-  const specialCharsByLanguage = new Map((allLanguages ?? []).map((l) => [l.id, l.specialChars ?? ""]));
+  const { data: alphabets } = useQuery({ queryKey: ["language-alphabets", userCacheScope], queryFn: () => api<Record<string, string>>("/language-alphabets"), staleTime: 60_000, retry: false });
+  const specialCharsByLanguage = new Map((allLanguages ?? []).map((l) => [l.id, orderChars(l.specialChars ?? "", alphabets?.[String(l.id)])]));
 
   // Build listQuestions params based on mode
   const listParams = mode === "starred" ? { starred: true, languageId } :
