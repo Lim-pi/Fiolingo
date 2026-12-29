@@ -348,11 +348,12 @@ export default function LanguageDetailPage() {
                 )}
                 {(language.ownerId === null || language.ownerId === user?.id) && (
                   <Button
-                    size="icon" variant="outline" className="bg-background" disabled={!questions || questions.length === 0}
-                    aria-label="More ways to practise" title="More ways to practise: units, mistakes, topics, mixed"
+                    variant="outline" className="bg-background" disabled={!questions || questions.length === 0}
+                    title="Units, mistakes, topics, mixed and more"
                     onClick={() => { try { localStorage.setItem("fiolingo.practiceLanguage", String(language.id)); } catch { /* not critical */ } setLocation("/practice"); }}
                   >
-                    <Shuffle className="h-4 w-4" />
+                    <Shuffle className="mr-2 h-4 w-4" />
+                    More ways
                   </Button>
                 )}
                 {(language.ownerId === null || language.ownerId === user?.id) && (

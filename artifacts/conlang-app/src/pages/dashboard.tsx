@@ -5,14 +5,12 @@ import {
   useGetStatsSummary, 
   getGetStatsSummaryQueryKey,
   useGetTagBreakdown,
-  getGetTagBreakdownQueryKey,
-  useListQuestions,
-  getListQuestionsQueryKey
+  getGetTagBreakdownQueryKey
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Flame, BrainCircuit, Library, CheckCircle2, Target, Star, Tag, Zap, RotateCcw } from "lucide-react";
+import { Flame, BrainCircuit, Library, CheckCircle2, Target, Zap } from "lucide-react";
 import { WeeklySummary } from "@/components/weekly-summary";
 import { DailyGoalCard, browserTimeZone } from "@/components/daily-goal";
 import { Link } from "wouter";
@@ -34,68 +32,25 @@ export default function Dashboard() {
     { query: { queryKey: [...getGetTagBreakdownQueryKey(), userCacheScope], refetchOnMount: "always" } }
   );
 
-  const { data: questions } = useListQuestions(
-    {},
-    { query: { queryKey: [...getListQuestionsQueryKey(), userCacheScope], refetchOnMount: "always" } }
-  );
-
-  const starredCount = questions?.filter(q => q.starred).length ?? 0;
-  const allTags = [...new Set(questions?.flatMap(q => q.tags) ?? [])];
 
   return (
     <Layout>
       <div className="space-y-8 animate-in fade-in duration-500">
         {statsError && <QueryError what="your stats" onRetry={() => refetchStats()} />}
         <header className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div>
-            <h1 className="font-serif text-4xl font-bold tracking-tight text-foreground">Dashboard</h1>
-            <p className="text-muted-foreground mt-2 text-lg">Your linguistic command center.</p>
-          </div>
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-            {user && (
-              <Link href="/practice?mistakes=true">
-                <Button size="lg" variant="outline" className="w-full sm:w-auto bg-background">
-                  <RotateCcw className="mr-2 h-5 w-5" />
-                  Practice mistakes
+          <h1 className="font-serif text-4xl font-bold tracking-tight text-foreground">Dashboard</h1>
+          {stats && stats.totalQuestions > 0 && (
+            <div className="flex items-center gap-3">
+              <Link href="/practice" className="text-sm text-muted-foreground hover:text-foreground hover:underline">More ways to practise</Link>
+              <Link href="/practice?srs=1">
+                <Button size="lg" className="font-semibold shadow-sm">
+                  <BrainCircuit className="mr-2 h-5 w-5" />
+                  {stats.dueToday > 0 ? `Review ${stats.dueToday} due` : "Start practice"}
                 </Button>
               </Link>
-            )}
-            <Link href="/practice?srs=1">
-              <Button size="lg" className="w-full sm:w-auto font-semibold shadow-sm hover:shadow-md transition-shadow duration-200">
-                <BrainCircuit className="mr-2 h-5 w-5" />
-                Start Practice
-                {stats && stats.dueToday > 0 && (
-                  <span className="ml-2 rounded-full bg-primary-foreground/20 px-2 py-0.5 text-xs font-medium">
-                    {stats.dueToday} due
-                  </span>
-                )}
-              </Button>
-            </Link>
-          </div>
+            </div>
+          )}
         </header>
-
-        {/* Quick practice filters */}
-        {(starredCount > 0 || allTags.length > 0) && (
-          <div className="flex flex-wrap gap-2 items-center">
-            <span className="text-xs text-muted-foreground font-medium uppercase tracking-wide mr-1">Quick practice:</span>
-            {starredCount > 0 && (
-              <Link href="/practice?starred=true">
-                <Badge variant="outline" className="cursor-pointer hover:bg-primary/10 hover:text-foreground hover:border-primary/50 transition-colors py-1 px-3 text-sm gap-1.5">
-                  <Star className="h-3.5 w-3.5 fill-primary/30 stroke-primary" />
-                  Starred ({starredCount})
-                </Badge>
-              </Link>
-            )}
-            {allTags.map(tag => (
-              <Link key={tag} href={`/practice?tag=${encodeURIComponent(tag)}`}>
-                <Badge variant="outline" className="cursor-pointer hover:bg-secondary transition-colors py-1 px-3 text-sm gap-1.5">
-                  <Tag className="h-3 w-3" />
-                  {tag}
-                </Badge>
-              </Link>
-            ))}
-          </div>
-        )}
 
         {statsLoading ? (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">

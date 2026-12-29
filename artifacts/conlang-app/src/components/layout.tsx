@@ -1,11 +1,12 @@
 import { Link, useLocation } from "wouter";
-import { Compass, Home, LibraryBig, List, Play, BookOpen, Globe, Menu, Search, Settings, Trophy, Users, X, LogIn, LogOut, UserRound, ChevronsUpDown } from "lucide-react";
+import { Compass, Home, LibraryBig, List, Play, BookOpen, Globe, Menu, Search, Settings, Trophy, Users, X, LogIn, LogOut, UserRound, ChevronsUpDown, CircleHelp } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { useAuth } from "@workspace/auth-web";
 import { BadgeToaster } from "@/components/badge-toaster";
 import { ReminderNotifier } from "@/components/reminder-notifier";
+import { Tour, openTour } from "@/components/tour";
 
 function AccountMenu({ onNavigate, compact = false }: { onNavigate?: () => void; compact?: boolean }) {
   const [, setLocation] = useLocation();
@@ -54,6 +55,7 @@ function AccountMenu({ onNavigate, compact = false }: { onNavigate?: () => void;
         <DropdownMenuItem onSelect={go("/friends")}><Users className="mr-2 h-4 w-4" />Friends</DropdownMenuItem>
         <DropdownMenuItem onSelect={go("/badges")}><Trophy className="mr-2 h-4 w-4" />Badges</DropdownMenuItem>
         <DropdownMenuItem onSelect={go("/settings")}><Settings className="mr-2 h-4 w-4" />Settings</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => { onNavigate?.(); openTour(); }}><CircleHelp className="mr-2 h-4 w-4" />Take the tour</DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => logout()}><LogOut className="mr-2 h-4 w-4" />Sign out</DropdownMenuItem>
       </DropdownMenuContent>
@@ -104,6 +106,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground">Skip to content</a>
       <BadgeToaster />
       {isAuthenticated && user && <ReminderNotifier userId={user.id} />}
+      <Tour enabled={isAuthenticated} />
       {/* Desktop sidebar */}
       <aside className="hidden md:sticky md:top-0 md:flex md:h-screen w-64 border-r border-border bg-sidebar flex-col shrink-0">
         <div className="flex items-center gap-3 p-6 text-sidebar-foreground">
