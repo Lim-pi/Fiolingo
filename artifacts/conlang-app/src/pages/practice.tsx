@@ -34,7 +34,7 @@ import { splitAnnotationText, type AnnotationCategory } from "@/lib/annotation";
 import { ZoomableImage } from "@/components/zoomable-image";
 import { AudioClip } from "@/components/audio-clip";
 import { browserTimeZone } from "@/components/daily-goal";
-import { SpecialCharsBar } from "@/components/special-chars-bar";
+import { AlphabetContext, SpecialCharsBar } from "@/components/special-chars-bar";
 import { AiExplain } from "@/components/ai-explain";
 import { ReferenceHint } from "@/components/reference-hint";
 
@@ -557,6 +557,7 @@ function PracticeSession() {
               Another try — you missed this one earlier
             </p>
           )}
+          <AlphabetContext.Provider value={alphabets?.[String(currentCard.question.languageId ?? -1)] ?? ""}>
           <QuestionDisplay
             key={`${currentCard.question.id}-${currentIndex}`}
             question={currentCard.question}
@@ -566,6 +567,7 @@ function PracticeSession() {
             feedback={feedback}
             onAnswer={handleAnswer}
           />
+          </AlphabetContext.Provider>
           {feedback && !!(currentCard.question.content as Record<string, unknown>)?.audioPath && (
             <SpeakBack key={`speak-${currentCard.question.id}-${currentIndex}`} />
           )}

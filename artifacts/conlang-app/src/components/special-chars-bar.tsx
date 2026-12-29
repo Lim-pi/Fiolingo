@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { Delete, Eye, EyeOff, Keyboard } from "lucide-react";
+
+/** The current language's alphabet (space-separated letters); lets the bar offer a full on-screen keyboard. */
+export const AlphabetContext = createContext<string>("");
 
 export const HIDDEN_KEY = "fiolingo-special-chars-hidden";
 export const readHidden = () => {
@@ -27,6 +30,9 @@ const isTextField = (el: unknown): el is TextField =>
 export function SpecialCharsBar({ chars, onInsert, disabled }: SpecialCharsBarProps) {
   const lastField = useRef<TextField | null>(null);
   const [hidden, setHidden] = useState(readHidden);
+  const [kbOpen, setKbOpen] = useState(false);
+  const alphabet = useContext(AlphabetContext);
+  const letters = alphabet.split(/\s+/).filter(Boolean);
 
   const toggleHidden = () => {
     const next = !hidden;
@@ -47,9 +53,9 @@ export function SpecialCharsBar({ chars, onInsert, disabled }: SpecialCharsBarPr
   }, []);
 
   const list = (chars ?? "").split(/\s+/).filter(Boolean);
-  if (list.length === 0) return null;
+  if (list.length === 0 && letters.length === 0) return null;
 
-  const insertIntoField = (char: string) => {
+  const insertIntoField = (char: string, backspace = false) => {
     const field = isTextField(document.activeElement)
       ? document.activeElement
       : lastField.current?.isConnected
@@ -60,11 +66,12 @@ export function SpecialCharsBar({ chars, onInsert, disabled }: SpecialCharsBarPr
     const end = field.selectionEnd ?? field.value.length;
     const proto = field instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
     // Set the value the way a keystroke would so React's onChange sees it.
-    Object.getOwnPropertyDescriptor(proto, "value")?.set?.call(field, field.value.slice(0, start) + char + field.value.slice(end));
+    const from = backspace && start === end ? Math.max(0, start - 1) : start;
+    Object.getOwnPropertyDescriptor(proto, "value")?.set?.call(field, field.value.slice(0, from) + char + field.value.slice(end));
     field.dispatchEvent(new Event("input", { bubbles: true }));
     requestAnimationFrame(() => {
       field.focus();
-      field.setSelectionRange(start + char.length, start + char.length);
+      field.setSelectionRange(from + char.length, from + char.length);
     });
   };
 
@@ -98,7 +105,29 @@ export function SpecialCharsBar({ chars, onInsert, disabled }: SpecialCharsBarPr
           {char}
         </button>
       ))}
+      {letters.length > 0 && (
+        <button
+          type="button"
+          onMouseDown={(event) => event.preventDefault()}
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={() => setKbOpen((v) => !v)}
+          aria-expanded={kbOpen}
+          className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-xs text-muted-foreground transition hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Keyboard className="h-3.5 w-3.5" />
+          {kbOpen ? "Close keyboard" : "Keyboard"}
+        </button>
+      )}
       {toggle}
+      {kbOpen && letters.length > 0 && (
+        <div className="mt-1 flex w-full flex-wrap justify-center gap-1.5 rounded-xl border bg-card p-2" role="group" aria-label="Alphabet keyboard">
+          {letters.map((l) => (
+            <button key={l} type="button" disabled={disabled} onMouseDown={(e) => e.preventDefault()} onPointerDown={(e) => e.preventDefault()} onClick={() => (onInsert ?? insertIntoField)(l)} className="min-h-10 min-w-10 touch-manipulation rounded-md border border-border bg-background px-2 py-1 text-lg leading-none text-foreground shadow-sm transition hover:border-primary/60 hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40">{l}</button>
+          ))}
+          <button type="button" disabled={disabled} aria-label="Space" onMouseDown={(e) => e.preventDefault()} onPointerDown={(e) => e.preventDefault()} onClick={() => (onInsert ?? insertIntoField)(" ")} className="min-h-10 min-w-10 touch-manipulation rounded-md border border-border bg-background px-2 py-1 text-lg leading-none text-foreground shadow-sm transition hover:border-primary/60 hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 px-8">␣</button>
+          <button type="button" disabled={disabled} aria-label="Backspace" onMouseDown={(e) => e.preventDefault()} onPointerDown={(e) => e.preventDefault()} onClick={() => insertIntoField("", true)} className="min-h-10 min-w-10 touch-manipulation rounded-md border border-border bg-background px-2 py-1 text-lg leading-none text-foreground shadow-sm transition hover:border-primary/60 hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"><Delete className="h-4 w-4" /></button>
+        </div>
+      )}
     </div>
   );
 }
