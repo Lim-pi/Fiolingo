@@ -1,15 +1,17 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link, useParams } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@workspace/auth-web";
 import { getGetLanguageQueryKey, getListQuestionsQueryKey, useGetLanguage, useListQuestions } from "@workspace/api-client-react";
-import { ArrowLeft, DownloadCloud, Pencil, Plus, Printer, Search, Trash2, X } from "lucide-react";
+import { ArrowLeft, Download, DownloadCloud, FileUp, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { Layout } from "@/components/layout";
 import { AudioClip } from "@/components/audio-clip";
 import { AudioRecorder } from "@/components/audio-recorder";
 import { useConfirm } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { download, parseDictionaryFile, wordsToCsv, wordsToLift } from "@/lib/dictionary-exchange";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Illustration } from "@/components/illustration";
 import { useToast } from "@/hooks/use-toast";
@@ -53,7 +55,7 @@ function EntryForm({ draft, onChange, onSubmit, onCancel, submitLabel, busy, fon
     <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>
       <div className="grid gap-2 sm:grid-cols-[1fr_1fr_9rem]">
         <Input value={draft.form} onChange={(e) => onChange({ ...draft, form: e.target.value })} placeholder="Word" aria-label="Word" style={font ? { fontFamily: font } : undefined} maxLength={80} />
-        <Input value={draft.pronunciation} onChange={(e) => onChange({ ...draft, pronunciation: e.target.value })} placeholder="Pronunciation" aria-label="Pronunciation" maxLength={120} />
+        <Input value={draft.pronunciation} onChange={(e) => onChange({ ...draft, pronunciation: e.target.value })} placeholder="Pronunciation (IPA)" aria-label="Pronunciation (IPA)" maxLength={120} />
         <select value={draft.pos} onChange={(e) => onChange({ ...draft, pos: e.target.value })} aria-label="Part of speech" className="h-9 rounded-md border bg-background px-2 text-sm">
           <option value="">Type…</option>
           {POS_LIST.map((p) => <option key={p} value={p}>{p}</option>)}
@@ -111,6 +113,8 @@ export default function WordsPage() {
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [editing, setEditing] = useState<{ id: number; draft: Draft } | null>(null);
   const [open, setOpen] = useState<number | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [importing, setImporting] = useState(false);
   const { data: language, isLoading: loadingLang } = useGetLanguage(languageId, { query: { enabled: !isNaN(languageId), queryKey: getGetLanguageQueryKey(languageId) } });
   const { data: words, isLoading } = useWords(languageId);
   const listParams = { languageId };
@@ -124,6 +128,23 @@ export default function WordsPage() {
   const add = useMutation({ mutationFn: (d: Draft) => api(`/languages/${languageId}/words`, { method: "POST", body: toBody(d) }), onSuccess: () => { setDraft(EMPTY); setAdding(false); refresh(); }, onError: fail });
   const update = useMutation({ mutationFn: ({ id, d }: { id: number; d: Draft }) => api(`/words/${id}`, { method: "PATCH", body: toBody(d) }), onSuccess: () => { setEditing(null); refresh(); }, onError: fail });
   const remove = useMutation({ mutationFn: (id: number) => api(`/words/${id}`, { method: "DELETE" }), onSuccess: refresh, onError: fail });
+
+  const importFile = async (file: File | undefined) => {
+    if (!file || !language) return;
+    setImporting(true);
+    try {
+      const { readTextFile } = await import("@/lib/library");
+      const list = parseDictionaryFile(file.name, await readTextFile(file), native);
+      if (!list.length) { toast({ title: "No words found", description: "Use a CSV with a header row (form, meaning, …) or a LIFT file.", variant: "destructive" }); return; }
+      let added = 0, skipped = 0;
+      for (let i = 0; i < list.length; i += 500) {
+        const r = await api<{ added: number; skipped: number }>(`/languages/${languageId}/words/bulk`, { method: "POST", body: { words: list.slice(i, i + 500) } });
+        added += r.added; skipped += r.skipped;
+      }
+      refresh();
+      toast({ title: `${added} ${added === 1 ? "word" : "words"} added`, description: skipped ? `${skipped} skipped (already in the list or the list is full).` : undefined });
+    } catch (e) { fail(e); } finally { setImporting(false); if (fileRef.current) fileRef.current.value = ""; }
+  };
 
   const metaKey = ["language-meta", languageId];
   const { data: meta } = useQuery({ queryKey: metaKey, queryFn: () => api<{ alphabet?: string }>(`/languages/${languageId}/meta`), enabled: !isNaN(languageId) });
@@ -248,7 +269,21 @@ export default function WordsPage() {
             </p>
           </div>
           <div className="flex gap-2">
-            <Button asChild variant="outline" size="sm"><Link href={`/languages/${language.id}/dictionary`}><Printer className="mr-2 h-4 w-4" />Print</Link></Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button variant="outline" size="sm" disabled={importing}><Download className="mr-2 h-4 w-4" />Import / export</Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Export</DropdownMenuLabel>
+                <DropdownMenuItem disabled={!words?.length} onSelect={() => download(`${language.name} dictionary.csv`, wordsToCsv(words ?? []), "text/csv")}>Spreadsheet (CSV)</DropdownMenuItem>
+                <DropdownMenuItem disabled={!words?.length} onSelect={() => download(`${language.name} dictionary.lift`, wordsToLift(words ?? [], language.name, native), "application/xml")}>FLEx / LIFT (.lift)</DropdownMenuItem>
+                <DropdownMenuItem asChild><Link href={`/languages/${language.id}/dictionary`}>Print or save as PDF</Link></DropdownMenuItem>
+                {isOwner && (<>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Import</DropdownMenuLabel>
+                  <DropdownMenuItem onSelect={() => fileRef.current?.click()}><FileUp className="mr-2 h-4 w-4" />CSV or LIFT file…</DropdownMenuItem>
+                </>)}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <input ref={fileRef} type="file" accept=".csv,.tsv,.txt,.lift,.xml" className="hidden" onChange={(e) => importFile(e.target.files?.[0])} />
             {isOwner && <Button size="sm" onClick={() => { setAdding((a) => !a); setDraft(EMPTY); }}><Plus className="mr-2 h-4 w-4" />Add a word</Button>}
           </div>
         </header>
