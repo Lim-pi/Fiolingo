@@ -1,6 +1,7 @@
 import { LanguageShowcase } from "@/components/language-showcase";
 import { LanguageTraits } from "@/components/language-traits";
 import { Illustration } from "@/components/illustration";
+import { questionsToAnki, questionsToCsv, saveText } from "@/lib/question-export";
 import { CoursePath, useCourse } from "@/components/course-path";
 import { SyncBanner } from "@/components/sync-banner";
 import { UnitNotes } from "@/components/unit-notes";
@@ -407,9 +408,23 @@ export default function LanguageDetailPage() {
                 <Share2 className="h-4 w-4" />
               </Button>
             )}
-            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={handleExport} aria-label="Export language" title="Export language">
-              <Download className="h-4 w-4" />
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Export language" title="Export">
+                  <Download className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={handleExport}>Full backup (JSON)</DropdownMenuItem>
+                <DropdownMenuItem disabled={!questions?.length} onSelect={() => saveText(`${language.name} questions.csv`, questionsToCsv(questions ?? []), "text/csv")}>Questions as spreadsheet (CSV)</DropdownMenuItem>
+                <DropdownMenuItem disabled={!questions?.length} onSelect={() => {
+                  const r = questionsToAnki(questions ?? []);
+                  if (!r.count) { toast({ title: "Nothing to export", description: "Anki cards need single-answer questions (type the answer).", variant: "destructive" }); return; }
+                  saveText(`${language.name} anki.txt`, r.text, "text/plain");
+                  toast({ title: `${r.count} cards exported`, description: "In Anki: File → Import. Only type-the-answer questions are included." });
+                }}>Anki cards (text file)</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </Card>
 
