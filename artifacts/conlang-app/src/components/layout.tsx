@@ -1,11 +1,12 @@
 import { Link, useLocation } from "wouter";
-import { Compass, Home, LibraryBig, List, Play, BookOpen, Globe, Menu, Search, Settings, Trophy, Users, X, LogIn, LogOut, UserRound, ChevronsUpDown, CircleHelp } from "lucide-react";
+import { Compass, Home, LibraryBig, List, Play, Globe, Menu, Search, Settings, Trophy, Users, X, LogIn, LogOut, UserRound, ChevronsUpDown, CircleHelp } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { useAuth } from "@workspace/auth-web";
 import { BadgeToaster } from "@/components/badge-toaster";
 import { ReminderNotifier } from "@/components/reminder-notifier";
+import { BrandMark } from "@/components/brand-mark";
 import { openTour } from "@/components/tour";
 
 function AccountMenu({ onNavigate, compact = false }: { onNavigate?: () => void; compact?: boolean }) {
@@ -109,7 +110,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {/* Desktop sidebar */}
       <aside className="hidden md:sticky md:top-0 md:flex md:h-screen w-64 border-r border-border bg-sidebar flex-col shrink-0">
         <div className="flex items-center gap-3 p-6 text-sidebar-foreground">
-          <BookOpen className="h-6 w-6 text-primary" />
+          <BrandMark className="h-8 w-8" />
           <span className="font-serif font-bold text-xl tracking-tight">Fiolingo</span>
           <Link href="/search" aria-label="Search" title="Search" className={cn("ml-auto rounded-md p-1.5 transition-colors hover:bg-sidebar-accent/60", location.startsWith("/search") ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-muted-foreground hover:text-sidebar-foreground")}>
             <Search className="h-4 w-4" />
@@ -136,7 +137,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       )}>
         <div className="p-6 flex items-center justify-between text-sidebar-foreground">
           <div className="flex items-center gap-3">
-            <BookOpen className="h-6 w-6 text-primary" />
+            <BrandMark className="h-8 w-8" />
             <span className="font-serif font-bold text-xl tracking-tight">Fiolingo</span>
           </div>
           <button
@@ -163,7 +164,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <Menu className="h-5 w-5" />
           </button>
           <div className="flex items-center gap-2">
-            <BookOpen className="h-5 w-5 text-primary" />
+            <BrandMark className="h-7 w-7" />
             <span className="font-serif font-bold text-lg tracking-tight">Fiolingo</span>
           </div>
           <div className="ml-auto flex items-center gap-1">
