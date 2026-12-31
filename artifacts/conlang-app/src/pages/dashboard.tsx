@@ -74,7 +74,7 @@ export default function Dashboard() {
                 ) ?? false);
               const hasStreak = stats.streakDays > 0;
               return (
-                <Card className={`border-l-4 shadow-sm ${practicedToday ? "border-l-hue-sun" : hasStreak ? "border-l-hue-sun/50" : "border-l-border"}`}>
+                <Card className={`rings-corner [--rc:hsl(var(--hue-sun)/0.32)] border-l-4 shadow-sm ${practicedToday ? "border-l-hue-sun" : hasStreak ? "border-l-hue-sun/50" : "border-l-border"}`}>
                   <CardHeader className="flex flex-row items-center justify-between pb-2">
                     <CardTitle className="text-sm font-medium text-muted-foreground">Streak</CardTitle>
                     <Flame className={`h-4 w-4 ${practicedToday ? "text-hue-sun" : hasStreak ? "text-hue-sun/60" : "text-muted-foreground/40"}`} />
@@ -95,7 +95,7 @@ export default function Dashboard() {
               );
             })()}
 
-            <Card className="border-l-4 border-l-hue-sage shadow-sm">
+            <Card className="rings-corner [--rc:hsl(var(--hue-sage)/0.32)] border-l-4 border-l-hue-sage shadow-sm">
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <CardTitle className="text-sm font-medium text-muted-foreground">Accuracy</CardTitle>
                 <CheckCircle2 className="h-4 w-4 text-hue-sage" />
@@ -108,7 +108,7 @@ export default function Dashboard() {
               </CardContent>
             </Card>
 
-            <Card className="col-span-2 lg:col-span-1 border-l-4 border-l-hue-ocean shadow-sm">
+            <Card className="col-span-2 lg:col-span-1 rings-corner [--rc:hsl(var(--hue-ocean)/0.32)] border-l-4 border-l-hue-ocean shadow-sm">
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <CardTitle className="text-sm font-medium text-muted-foreground">Collection</CardTitle>
                 <Library className="h-4 w-4 text-hue-ocean" />

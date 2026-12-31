@@ -37,11 +37,11 @@ export function WeeklySummary({ userId }: { userId: string }) {
   const pct = Math.min(100, Math.round((level.xpIntoLevel / level.xpForNextLevel) * 100));
 
   return (
-    <Card className="shadow-sm">
+    <Card className="rings-corner shadow-sm">
       <CardContent className="space-y-5 p-5 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary text-xl font-bold text-primary-foreground shadow-md">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-hue-lavender text-xl font-bold text-primary-foreground shadow-md">
               {level.level}
             </div>
             <div>

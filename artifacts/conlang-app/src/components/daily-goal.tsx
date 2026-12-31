@@ -48,7 +48,7 @@ export function DailyGoalCard({ userId }: { userId: string }) {
     );
 
   return (
-    <Card className={cn("group relative border-l-4 shadow-sm", done ? "border-l-hue-sage" : "border-l-hue-coral")}>
+    <Card className={cn("group rings-corner [--rc:hsl(var(--hue-coral)/0.32)] border-l-4 shadow-sm", done ? "border-l-hue-sage" : "border-l-hue-coral")}>
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <CardTitle className="text-sm font-medium text-muted-foreground">Daily goal</CardTitle>
         <Target className={cn("h-4 w-4", done ? "text-hue-sage" : "text-hue-coral")} />

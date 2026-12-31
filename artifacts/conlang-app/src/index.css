@@ -280,15 +280,15 @@ html.dark[data-accent="ocean"] {
 /* ---- Fiolingo identity: resonance ----
    One idea: speech radiates in rings. Everything is round (pills, circles, soft cards),
    the page glows from a faint aurora, and concentric rings echo from the top corner. */
-:root { --ring-line: hsl(var(--primary) / 0.22); }
+:root { --ring-line: hsl(var(--primary) / 0.22); --glow-2: var(--hue-lavender); }
+html[data-accent="lavender"], html[data-accent="sage"] { --glow-2: var(--hue-ocean); }
 #main { position: relative; isolation: isolate; }
 #main::before, #main::after { content: ""; position: absolute; pointer-events: none; z-index: -1; }
 #main::before {
   inset: 0 0 auto 0; height: 560px;
   background:
-    radial-gradient(640px 360px at 8% -60px, hsl(var(--hue-lavender) / 0.14), transparent 70%),
-    radial-gradient(560px 340px at 62% -80px, hsl(var(--hue-ocean) / 0.10), transparent 70%),
-    radial-gradient(520px 320px at 100% 0, hsl(var(--primary) / 0.16), transparent 70%);
+    radial-gradient(700px 380px at 10% -80px, hsl(var(--glow-2) / 0.14), transparent 70%),
+    radial-gradient(620px 360px at 100% 0, hsl(var(--primary) / 0.17), transparent 70%);
 }
 #main::after {
   top: -260px; right: -260px; width: 620px; height: 620px; border-radius: 50%;
@@ -302,3 +302,20 @@ html.dark[data-accent="ocean"] {
 .dark { --ring-line: hsl(var(--primary) / 0.28); }
 .dark #main::before { opacity: 0.7; }
 @media (max-width: 767px) { #main::after { width: 380px; height: 380px; top: -160px; right: -160px; } }
+
+/* Rings in a card corner (add the class to any Card; --rc tints them) */
+.rings-corner { position: relative; }
+.rings-corner::after {
+  content: ""; position: absolute; top: 0; right: 0; width: 170px; height: 170px; pointer-events: none;
+  border-top-right-radius: 1rem;
+  background: repeating-radial-gradient(circle at 100% 0, transparent 0 24px, var(--rc, var(--ring-line)) 24px 25px);
+  -webkit-mask-image: radial-gradient(circle at 100% 0, #000 0, transparent 72%);
+  mask-image: radial-gradient(circle at 100% 0, #000 0, transparent 72%);
+}
+/* Illustration rings breathe by fading, which never steps in whole pixels */
+.ill-ring { opacity: 0.08; animation: ill-breathe 7s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+.ill-ring-2 { animation-delay: -2.3s; } .ill-ring-3 { animation-delay: -4.6s; }
+@keyframes ill-breathe { 0%, 100% { opacity: 0.05; } 50% { opacity: 0.16; } }
+@media (prefers-reduced-motion: reduce) { .ill-ring { animation: none; } }
+/* Soft glow under the main button */
+.btn-glow { box-shadow: 0 8px 22px -10px hsl(var(--primary) / 0.65); }
