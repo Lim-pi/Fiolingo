@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Illustration } from "@/components/illustration";
 import { useTheme } from "next-themes";
 import { Link } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -309,6 +310,7 @@ export default function SettingsPage() {
 
         {reminderSupported() && (
           <Section title="Daily reminder" intro="A browser notification if you haven't reached your daily goal by the time you choose. It appears while Fiolingo is open in a tab, and is kept in this browser only.">
+            <Illustration name="bell" className="mb-0 mt-1 h-24" />
             <Row id="reminder" title="Remind me to practice" on={reminder.enabled} onChange={(v) => updateReminder({ enabled: v })}>
               Needs your browser's permission to show notifications.
             </Row>

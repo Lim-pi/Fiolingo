@@ -28,7 +28,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Loader2, ArrowRight, XCircle, CheckCircle2, RotateCcw, Home, Shuffle, Star, Tag, Trophy, Sparkles } from "lucide-react";
+import { Loader2, ArrowRight, XCircle, CheckCircle2, RotateCcw, Home, Shuffle, Star, Tag, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { splitAnnotationText, type AnnotationCategory } from "@/lib/annotation";
 import { ZoomableImage } from "@/components/zoomable-image";
@@ -399,7 +399,7 @@ function PracticeSession() {
 
   if (showSpinner && !isFinished) {
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center">
+      <div className="min-h-screen practice-bg rings-deco rings-bl flex flex-col items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary mb-4" />
         <p className="text-muted-foreground">Preparing your session…</p>
       </div>
@@ -413,7 +413,7 @@ function PracticeSession() {
     const filterLabel = hasTagFilter ? `"${hasTagFilter}"` : hasStarredFilter ? "starred" : isMistakes ? "mistake" : null;
 
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
+      <div className="min-h-screen practice-bg rings-deco rings-bl flex flex-col items-center justify-center p-4">
         <div className="max-w-md w-full text-center space-y-6">
           <Illustration name="done" className="mb-2 h-32" />
           <h2 className="text-3xl font-serif font-bold text-foreground">
@@ -453,12 +453,14 @@ function PracticeSession() {
       ? { bg: "bg-hue-sage/12", icon: "text-hue-sage", score: "text-hue-sage", card: "bg-hue-sage/12" }
       : { bg: "bg-secondary", icon: "text-muted-foreground", score: "text-primary", card: "bg-secondary/50" };
 
+    const art = isPerfect ? "star" : isGreat ? "flame" : score >= 50 ? "sprout" : "book";
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4 animate-in fade-in zoom-in-95 duration-500">
-        <Card className="max-w-md w-full border-border shadow-xl">
+      <div className="min-h-screen practice-bg rings-deco rings-bl flex flex-col items-center justify-center p-4 animate-in fade-in zoom-in-95 duration-500">
+        <Card className="max-w-md w-full border-border bg-card/75 backdrop-blur-md shadow-xl">
           <CardContent className="p-8 text-center space-y-5">
-            <div className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto ${trophy.bg} animate-in zoom-in duration-700`}>
-              <Trophy className={`h-10 w-10 ${trophy.icon}`} />
+            <div className="relative animate-in zoom-in duration-700">
+              <span className="ring-ripple absolute left-1/2 top-1/2 h-14 w-14 -translate-x-1/2 -translate-y-1/2" />
+              <Illustration name={art} className="relative mb-0 h-36" />
             </div>
             <div>
               <h2 className="text-3xl font-serif font-bold text-foreground">
@@ -470,6 +472,8 @@ function PracticeSession() {
               {isGreat && !isPerfect && (
                 <p className="text-sm text-muted-foreground mt-1">Great work keeping up the practice.</p>
               )}
+              {!isGreat && score >= 50 && <p className="text-sm text-muted-foreground mt-1">Growing nicely. The missed ones come back sooner.</p>}
+              {score < 50 && <p className="text-sm text-muted-foreground mt-1">Tough round. Those cards will return until they stick.</p>}
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="bg-secondary/50 p-4 rounded-xl">
@@ -521,8 +525,8 @@ function PracticeSession() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
-      <header className="p-4 border-b border-border bg-card sticky top-0 z-10">
+    <div className="min-h-screen practice-bg rings-deco rings-bl flex flex-col">
+      <header className="p-4 border-b border-border bg-card/70 backdrop-blur-md sticky top-0 z-10">
         <div className="max-w-3xl mx-auto flex items-center gap-4">
           <Button aria-label="Leave practice" variant="ghost" size="icon" onClick={() => setLocation("/practice")}>
             <XCircle className="h-5 w-5 text-muted-foreground" />
@@ -575,10 +579,10 @@ function PracticeSession() {
 
         {feedback && (
           <div role="status" aria-live="polite" className={cn(
-            "w-full p-6 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-in slide-in-from-bottom-4",
+            "rings-corner backdrop-blur-sm w-full p-6 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-in slide-in-from-bottom-4",
             feedback === "correct"
-              ? "bg-hue-sage/10 border-hue-sage/20"
-              : "bg-destructive/10 border-destructive/20"
+              ? "bg-gradient-to-br from-hue-sage/15 to-hue-sage/5 border-hue-sage/20 [--rc:hsl(var(--hue-sage)/0.3)]"
+              : "bg-gradient-to-br from-destructive/15 to-destructive/5 border-destructive/20 [--rc:hsl(var(--destructive)/0.25)]"
           )}>
             <div className="space-y-1">
               <div className={cn(
@@ -586,7 +590,7 @@ function PracticeSession() {
                 feedback === "correct" ? "text-hue-sage" : "text-destructive"
               )}>
                 {feedback === "correct"
-                  ? <><CheckCircle2 className="h-6 w-6 shrink-0" /> Correct!</>
+                  ? <><span className="relative inline-flex"><span className="ring-ripple absolute inset-0" /><CheckCircle2 className="relative h-6 w-6 shrink-0" /></span> Correct!</>
                   : <><XCircle className="h-6 w-6 shrink-0" /> Incorrect</>}
               </div>
               {feedback === "correct" && feedbackMeta?.matchedVia === "variant" && (

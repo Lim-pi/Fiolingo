@@ -304,9 +304,9 @@ html[data-accent="lavender"], html[data-accent="sage"] { --glow-2: var(--hue-oce
 @media (max-width: 767px) { #main::after { width: 380px; height: 380px; top: -160px; right: -160px; } }
 
 /* Rings in a card corner (add the class to any Card; --rc tints them) */
-.rings-corner { position: relative; }
+@layer base { .rings-corner { position: relative; } }
 .rings-corner::after {
-  content: ""; position: absolute; top: 0; right: 0; width: 170px; height: 170px; pointer-events: none;
+  content: ""; position: absolute; top: 0; right: 0; width: 150px; height: 150px; pointer-events: none;
   border-top-right-radius: 1rem;
   background: repeating-radial-gradient(circle at 100% 0, transparent 0 24px, var(--rc, var(--ring-line)) 24px 25px);
   -webkit-mask-image: radial-gradient(circle at 100% 0, #000 0, transparent 72%);
@@ -335,7 +335,6 @@ html[data-accent="lavender"], html[data-accent="sage"] { --glow-2: var(--hue-oce
   -webkit-mask-image: radial-gradient(circle, #000 0, transparent 70%); mask-image: radial-gradient(circle, #000 0, transparent 70%);
 }
 /* Ring ripple: correct answers and loaders */
-.ring-ripple { position: relative; }
 .ring-ripple::before, .ring-ripple::after {
   content: ""; position: absolute; inset: 0; border-radius: 9999px; border: 1px solid hsl(var(--primary) / 0.5); pointer-events: none;
   animation: ripple-out 1.4s ease-out infinite;
@@ -343,3 +342,32 @@ html[data-accent="lavender"], html[data-accent="sage"] { --glow-2: var(--hue-oce
 .ring-ripple::after { animation-delay: .5s; }
 @keyframes ripple-out { from { transform: scale(1); opacity: .7; } to { transform: scale(2.4); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ring-ripple::before, .ring-ripple::after, .rings-deco::after { animation: none; } }
+
+/* Art in motion: every piece uses only opacity and whole-element transforms, so it never steps pixel by pixel */
+.illustration-float > circle[r="3"], .illustration-float > circle[r="3.5"], .illustration-float > circle[r="4"], .illustration-float > circle[r="5"], .illustration-float > circle[r="8"] {
+  animation: dot-drift 5.5s cubic-bezier(0.45, 0, 0.55, 1) infinite; will-change: transform;
+}
+.illustration-float > circle:nth-child(odd)[r] { animation-delay: -2.2s; animation-duration: 6.5s; }
+@keyframes dot-drift { 0%, 100% { transform: translate3d(0, 0, 0); opacity: .9; } 50% { transform: translate3d(0, -5px, 0); opacity: .5; } }
+.art-sway, .art-flicker, .art-twinkle, .art-pulse { transform-box: fill-box; will-change: transform; }
+.art-sway { transform-origin: 50% 0; animation: art-sway 3.6s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+@keyframes art-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+.art-flicker { transform-origin: 50% 100%; animation: art-flicker 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+@keyframes art-flicker { 0%, 100% { transform: scale(1, 1); } 40% { transform: scale(0.97, 1.06); } 70% { transform: scale(1.02, 0.98); } }
+.art-twinkle { transform-origin: 50% 50%; animation: art-twinkle 3s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+@keyframes art-twinkle { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.06) rotate(4deg); } }
+.art-pulse { transform-origin: 50% 50%; animation: art-pulse 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+@keyframes art-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+.art-wave { animation: art-wave 2.4s ease-in-out infinite; opacity: .2; }
+.art-wave-2 { animation-delay: -1.2s; }
+@keyframes art-wave { 0%, 100% { opacity: .1; } 50% { opacity: .65; } }
+@media (prefers-reduced-motion: reduce) { .illustration-float > circle, .art-sway, .art-flicker, .art-twinkle, .art-pulse, .art-wave { animation: none; } }
+
+/* Practice backdrop: soft two-colour glow and fine rings */
+.practice-bg {
+  position: relative; overflow: hidden;
+  background:
+    radial-gradient(600px 360px at 0% 0%, hsl(var(--glow-2) / 0.10), transparent 70%),
+    radial-gradient(620px 380px at 100% 100%, hsl(var(--primary) / 0.09), transparent 70%),
+    hsl(var(--background));
+}

@@ -144,7 +144,7 @@ const ART = {
   star: (
     <>
       <ellipse cx="80" cy="98" rx="28" ry="4.500" fill={SHADOW} />
-      <path d="M80 24l10.500 21.500 23.500 3.300-17 16.500 4 23.500L80 77.500 59 88.800l4-23.500-17-16.500 23.500-3.300Z" fill={GA} stroke={GA} strokeWidth="8" strokeLinejoin="round" />
+      <path className="art-twinkle" d="M80 24l10.500 21.500 23.500 3.300-17 16.500 4 23.500L80 77.500 59 88.800l4-23.500-17-16.500 23.500-3.300Z" fill={GA} stroke={GA} strokeWidth="8" strokeLinejoin="round" />
       <circle cx="72" cy="48" r="4" fill={W} /><circle cx="122" cy="30" r="3.500" fill={GB} /><circle cx="38" cy="70" r="3" fill={GC} />
     </>
   ),
@@ -152,8 +152,8 @@ const ART = {
   flame: (
     <>
       <ellipse cx="80" cy="98" rx="26" ry="4.500" fill={SHADOW} />
-      <path d="M80 24C84 40 104 50 104 72a24 24 0 0 1-48 0c0-10 5-17 11-23 1 7 4 11 8 12C75 50 74 36 80 24Z" fill={GA} />
-      <path d="M80 62C83 70 92 73 92 82a12 12 0 0 1-24 0c0-6 4-10 8-13 1 3 2 5 4 5 0-4 0-8 0-12Z" fill={W} />
+      <g className="art-flicker"><path d="M80 24C84 40 104 50 104 72a24 24 0 0 1-48 0c0-10 5-17 11-23 1 7 4 11 8 12C75 50 74 36 80 24Z" fill={GA} />
+      <path d="M80 62C83 70 92 73 92 82a12 12 0 0 1-24 0c0-6 4-10 8-13 1 3 2 5 4 5 0-4 0-8 0-12Z" fill={W} /></g>
       <circle cx="122" cy="40" r="4" fill={GB} /><circle cx="40" cy="52" r="3" fill={GC} />
     </>
   ),
@@ -161,9 +161,9 @@ const ART = {
   bell: (
     <>
       <ellipse cx="80" cy="98" rx="30" ry="4.500" fill={SHADOW} />
-      <path d="M52 78c6-6 8-14 8-26a20 20 0 0 1 40 0c0 12 2 20 8 26Z" fill={GA} />
+      <g className="art-sway"><path d="M52 78c6-6 8-14 8-26a20 20 0 0 1 40 0c0 12 2 20 8 26Z" fill={GA} />
       <circle cx="80" cy="30" r="5" fill={GC} /><rect x="68" y="82" width="24" height="10" rx="5" fill={GB} />
-      <rect x="66" y="46" width="12" height="5" rx="2.500" fill={W} />
+      <rect x="66" y="46" width="12" height="5" rx="2.500" fill={W} /></g>
       <circle cx="122" cy="40" r="4" fill={GB} /><circle cx="38" cy="44" r="3" fill={GC} />
     </>
   ),
@@ -171,7 +171,9 @@ const ART = {
   mic: (
     <>
       <ellipse cx="80" cy="98" rx="30" ry="4.500" fill={SHADOW} />
-      <rect x="64" y="24" width="32" height="50" rx="16" fill={GA} />
+      <path className="art-wave art-wave-1" d="M46 40a40 40 0 0 0 0 36M114 40a40 40 0 0 1 0 36" fill="none" stroke={GB} strokeWidth="3" strokeLinecap="round" />
+      <path className="art-wave art-wave-2" d="M36 34a54 54 0 0 0 0 48M124 34a54 54 0 0 1 0 48" fill="none" stroke={GB} strokeWidth="3" strokeLinecap="round" />
+      <rect className="art-pulse" x="64" y="24" width="32" height="50" rx="16" fill={GA} />
       <rect x="72" y="34" width="8" height="5" rx="2.500" fill={W} /><rect x="72" y="46" width="16" height="4" rx="2" fill={W2} /><rect x="72" y="56" width="16" height="4" rx="2" fill={W2} />
       <path d="M54 62a26 26 0 0 0 52 0" fill="none" stroke={GB} strokeWidth="6" strokeLinecap="round" />
       <rect x="77" y="88" width="6" height="6" rx="3" fill={GB} /><rect x="64" y="92" width="32" height="5" rx="2.500" fill={GB} />
