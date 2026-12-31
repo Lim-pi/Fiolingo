@@ -287,8 +287,8 @@ html[data-accent="lavender"], html[data-accent="sage"] { --glow-2: var(--hue-oce
 #main::before {
   inset: 0 0 auto 0; height: 560px;
   background:
-    radial-gradient(700px 380px at 10% -80px, hsl(var(--glow-2) / 0.14), transparent 70%),
-    radial-gradient(620px 360px at 100% 0, hsl(var(--primary) / 0.17), transparent 70%);
+    radial-gradient(700px 380px at 10% -80px, hsl(var(--glow-2) / 0.10), transparent 70%),
+    radial-gradient(620px 360px at 100% 0, hsl(var(--primary) / 0.12), transparent 70%);
 }
 #main::after {
   top: -260px; right: -260px; width: 620px; height: 620px; border-radius: 50%;
@@ -313,9 +313,33 @@ html[data-accent="lavender"], html[data-accent="sage"] { --glow-2: var(--hue-oce
   mask-image: radial-gradient(circle at 100% 0, #000 0, transparent 72%);
 }
 /* Illustration rings breathe by fading, which never steps in whole pixels */
-.ill-ring { opacity: 0.08; animation: ill-breathe 7s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+.ill-ring { opacity: 0.3; animation: ill-breathe 7s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
 .ill-ring-2 { animation-delay: -2.3s; } .ill-ring-3 { animation-delay: -4.6s; }
-@keyframes ill-breathe { 0%, 100% { opacity: 0.05; } 50% { opacity: 0.16; } }
+@keyframes ill-breathe { 0%, 100% { opacity: 0.14; } 50% { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) { .ill-ring { animation: none; } }
 /* Soft glow under the main button */
 .btn-glow { box-shadow: 0 8px 22px -10px hsl(var(--primary) / 0.65); }
+
+/* Fine rings behind a dialog or any element that is already positioned; keeps content above */
+.rings-deco { isolation: isolate; }
+.rings-deco::after {
+  content: ""; position: absolute; z-index: -1; pointer-events: none; right: -60px; top: -60px; width: 260px; height: 260px; border-radius: 50%;
+  background: repeating-radial-gradient(circle at center, transparent 0 22px, var(--ring-line) 22px 23px);
+  -webkit-mask-image: radial-gradient(circle, #000 0, transparent 70%); mask-image: radial-gradient(circle, #000 0, transparent 70%);
+  animation: rings-breathe 9s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.rings-bl { isolation: isolate; }
+.rings-bl::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none; left: -70px; bottom: -70px; width: 230px; height: 230px; border-radius: 50%;
+  background: repeating-radial-gradient(circle at center, transparent 0 20px, var(--ring-line) 20px 21px);
+  -webkit-mask-image: radial-gradient(circle, #000 0, transparent 70%); mask-image: radial-gradient(circle, #000 0, transparent 70%);
+}
+/* Ring ripple: correct answers and loaders */
+.ring-ripple { position: relative; }
+.ring-ripple::before, .ring-ripple::after {
+  content: ""; position: absolute; inset: 0; border-radius: 9999px; border: 1px solid hsl(var(--primary) / 0.5); pointer-events: none;
+  animation: ripple-out 1.4s ease-out infinite;
+}
+.ring-ripple::after { animation-delay: .5s; }
+@keyframes ripple-out { from { transform: scale(1); opacity: .7; } to { transform: scale(2.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ring-ripple::before, .ring-ripple::after, .rings-deco::after { animation: none; } }

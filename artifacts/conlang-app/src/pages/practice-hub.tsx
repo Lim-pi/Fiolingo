@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Illustration } from "@/components/illustration";
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@workspace/auth-web";
@@ -163,9 +164,9 @@ export default function PracticeHub() {
             {o && o.courseMode !== "off" && language && <p className="text-sm text-muted-foreground">{o.courseMode === "completion" ? "Answer every question in a unit to open the next." : "Get 80% of a unit right to open the next."}</p>}
           </div>
           {!language ? (
-            <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">Choose a language above to practise it unit by unit.</p>
+            <div className="rounded-xl border border-dashed p-5 text-center text-sm text-muted-foreground"><Illustration name="globe" className="mb-2 h-24" />Choose a language above to practise it unit by unit.</div>
           ) : !o || o.units.length === 0 ? (
-            <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">{language.name} has no units yet. Give questions a unit in the question form to group them into lessons.</p>
+            <div className="rounded-xl border border-dashed p-5 text-center text-sm text-muted-foreground"><Illustration name="cards" className="mb-2 h-24" />{language.name} has no units yet. Give questions a unit in the question form to group them into lessons.</div>
           ) : (
             <ol className="space-y-2">
               {o.units.map((u, i) => {

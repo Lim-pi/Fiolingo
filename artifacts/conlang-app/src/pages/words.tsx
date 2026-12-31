@@ -343,7 +343,7 @@ export default function WordsPage() {
           <Skeleton className="h-40 w-full rounded-xl" />
         ) : groups.length === 0 ? (
           <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-            <Illustration name="library" className="mb-3" />
+            <Illustration name="blocks" className="mb-3" />
             {search || posFilter ? "No entry matches." : isOwner ? "The dictionary is empty. Add a word, or import the ones from your questions." : "No entries yet."}
           </div>
         ) : (

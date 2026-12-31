@@ -108,7 +108,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <BadgeToaster />
       {isAuthenticated && user && <ReminderNotifier userId={user.id} />}
       {/* Desktop sidebar */}
-      <aside className="hidden md:sticky md:top-0 md:flex md:h-screen w-64 border-r border-border bg-sidebar flex-col shrink-0">
+      <aside className="hidden md:sticky md:top-0 md:flex md:h-screen w-64 border-r border-border bg-gradient-to-b from-sidebar/90 to-sidebar/60 backdrop-blur-md flex-col shrink-0 relative overflow-hidden rings-bl">
         <div className="flex items-center gap-3 p-6 text-sidebar-foreground">
           <BrandMark className="h-8 w-8" />
           <span className="font-serif font-bold text-xl tracking-tight">Fiolingo</span>
@@ -132,7 +132,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
       {/* Mobile drawer */}
       <aside className={cn(
-        "fixed top-0 left-0 h-full w-64 bg-sidebar border-r border-border flex flex-col z-50 transition-transform duration-200 md:hidden",
+        "fixed top-0 left-0 h-full w-64 bg-sidebar/95 backdrop-blur-md border-r border-border flex flex-col z-50 transition-transform duration-200 md:hidden",
         mobileOpen ? "translate-x-0" : "-translate-x-full"
       )}>
         <div className="p-6 flex items-center justify-between text-sidebar-foreground">
@@ -155,7 +155,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
       <main id="main" tabIndex={-1} className="flex-1 overflow-auto min-w-0 focus:outline-none">
         {/* Mobile top bar */}
-        <div className="md:hidden sticky top-0 z-30 flex items-center gap-3 px-4 h-14 border-b border-border bg-card">
+        <div className="md:hidden sticky top-0 z-30 flex items-center gap-3 px-4 h-14 border-b border-border bg-card/80 backdrop-blur-md">
           <button
             onClick={() => setMobileOpen(true)}
             className="text-muted-foreground hover:text-foreground"

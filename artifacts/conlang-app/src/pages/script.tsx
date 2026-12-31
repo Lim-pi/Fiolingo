@@ -1,4 +1,5 @@
 import { DrawPad } from "@/components/draw-pad";
+import { Illustration } from "@/components/illustration";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { useConlangFont } from "@/lib/conlang-font";
 import { Link, useParams } from "wouter";
@@ -368,9 +369,10 @@ export default function ScriptPage() {
         ) : (
           <>
             {all.length === 0 ? (
-              <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+              <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+                <Illustration name="pen" className="mb-3" />
                 {data?.canEdit ? "No characters yet. Add them below." : "The owner hasn't added a writing system yet."}
-              </p>
+              </div>
             ) : (
               <section className="space-y-4 rounded-xl border bg-card p-5">
                 <h2 className="font-semibold">Practise</h2>

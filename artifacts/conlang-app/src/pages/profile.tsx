@@ -1,4 +1,5 @@
 import { Link, useParams } from "wouter";
+import { Illustration } from "@/components/illustration";
 import { useGetUserProfile, getGetUserProfileQueryKey } from "@workspace/api-client-react";
 import { useAuth } from "@workspace/auth-web";
 import { Layout } from "@/components/layout";
@@ -89,7 +90,7 @@ export default function ProfilePage() {
             </div>
           ) : (
             <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-              <Globe className="mx-auto mb-2 h-6 w-6" />
+              <Illustration name="book" className="mb-2 h-24" />
               {isMe ? "You haven't published a language yet. Switch one to public to share it here." : "No public languages yet."}
             </div>
           )}

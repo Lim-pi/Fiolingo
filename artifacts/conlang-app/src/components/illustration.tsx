@@ -118,6 +118,65 @@ const ART = {
       <circle cx="40" cy="30" r="3.5" fill={GC} /><circle cx="124" cy="62" r="3" fill={GA} opacity="0.7" />
     </>
   ),
+  /** Pen nib: writing systems. */
+  pen: (
+    <>
+      <ellipse cx="80" cy="98" rx="34" ry="4.5" fill={SHADOW} />
+      <path d="M80 24L100 60 80 90 60 60Z" fill={GA} />
+      <path d="M80 24L100 60 80 66 60 60Z" fill={W2} />
+      <circle cx="80" cy="56" r="5" fill={W} /><rect x="78.500" y="62" width="3" height="26" rx="1.500" fill={W2} />
+      <circle cx="116" cy="38" r="4" fill={GB} /><circle cx="42" cy="76" r="3" fill={GC} />
+    </>
+  ),
+  /** Alphabet blocks: dictionary. */
+  blocks: (
+    <>
+      <ellipse cx="80" cy="98" rx="42" ry="4.5" fill={SHADOW} />
+      <rect x="38" y="58" width="36" height="36" rx="11" fill={GA} />
+      <rect x="82" y="58" width="36" height="36" rx="11" fill={GB} />
+      <rect x="58" y="22" width="36" height="36" rx="11" fill={GC} transform="rotate(-8 76 40)" />
+      <path d="M48 84V72a6 6 0 0 1 12 0v12M48 78h12" fill="none" stroke={W} strokeWidth="3.500" strokeLinecap="round" />
+      <circle cx="100" cy="76" r="8" fill="none" stroke={W} strokeWidth="3.500" />
+      <circle cx="76" cy="40" r="4" fill={W} />
+    </>
+  ),
+  /** Star: starred questions. */
+  star: (
+    <>
+      <ellipse cx="80" cy="98" rx="28" ry="4.500" fill={SHADOW} />
+      <path d="M80 24l10.500 21.500 23.500 3.300-17 16.500 4 23.500L80 77.500 59 88.800l4-23.500-17-16.500 23.500-3.300Z" fill={GA} stroke={GA} strokeWidth="8" strokeLinejoin="round" />
+      <circle cx="72" cy="48" r="4" fill={W} /><circle cx="122" cy="30" r="3.500" fill={GB} /><circle cx="38" cy="70" r="3" fill={GC} />
+    </>
+  ),
+  /** Flame: streaks. */
+  flame: (
+    <>
+      <ellipse cx="80" cy="98" rx="26" ry="4.500" fill={SHADOW} />
+      <path d="M80 24C84 40 104 50 104 72a24 24 0 0 1-48 0c0-10 5-17 11-23 1 7 4 11 8 12C75 50 74 36 80 24Z" fill={GA} />
+      <path d="M80 62C83 70 92 73 92 82a12 12 0 0 1-24 0c0-6 4-10 8-13 1 3 2 5 4 5 0-4 0-8 0-12Z" fill={W} />
+      <circle cx="122" cy="40" r="4" fill={GB} /><circle cx="40" cy="52" r="3" fill={GC} />
+    </>
+  ),
+  /** Bell: reminders. */
+  bell: (
+    <>
+      <ellipse cx="80" cy="98" rx="30" ry="4.500" fill={SHADOW} />
+      <path d="M52 78c6-6 8-14 8-26a20 20 0 0 1 40 0c0 12 2 20 8 26Z" fill={GA} />
+      <circle cx="80" cy="30" r="5" fill={GC} /><rect x="68" y="82" width="24" height="10" rx="5" fill={GB} />
+      <rect x="66" y="46" width="12" height="5" rx="2.500" fill={W} />
+      <circle cx="122" cy="40" r="4" fill={GB} /><circle cx="38" cy="44" r="3" fill={GC} />
+    </>
+  ),
+  /** Microphone: speaking practice. */
+  mic: (
+    <>
+      <ellipse cx="80" cy="98" rx="30" ry="4.500" fill={SHADOW} />
+      <rect x="64" y="24" width="32" height="50" rx="16" fill={GA} />
+      <rect x="72" y="34" width="8" height="5" rx="2.500" fill={W} /><rect x="72" y="46" width="16" height="4" rx="2" fill={W2} /><rect x="72" y="56" width="16" height="4" rx="2" fill={W2} />
+      <path d="M54 62a26 26 0 0 0 52 0" fill="none" stroke={GB} strokeWidth="6" strokeLinecap="round" />
+      <rect x="77" y="88" width="6" height="6" rx="3" fill={GB} /><rect x="64" y="92" width="32" height="5" rx="2.500" fill={GB} />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IllustrationName = keyof typeof ART;
@@ -131,9 +190,9 @@ export function Illustration({ name, className }: { name: IllustrationName; clas
         <linearGradient id="fg-c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="hsl(var(--primary) / 0.45)" /><stop offset="1" stopColor="hsl(var(--hue-lavender) / 0.35)" /></linearGradient>
         <radialGradient id="fg-r"><stop offset="0" stopColor="hsl(var(--primary))" /><stop offset="1" stopColor="hsl(var(--hue-lavender))" /></radialGradient>
       </defs>
-      <circle className="ill-ring ill-ring-3" cx="80" cy="58" r="84" fill="url(#fg-r)" />
-      <circle className="ill-ring ill-ring-2" cx="80" cy="58" r="64" fill="url(#fg-r)" />
-      <circle className="ill-ring ill-ring-1" cx="80" cy="58" r="46" fill="url(#fg-r)" />
+      {[104, 84, 64, 46].map((r, i) => (
+        <circle key={r} className={`ill-ring ill-ring-${(i % 3) + 1}`} cx="80" cy="58" r={r} fill="none" stroke="url(#fg-a)" strokeWidth="1" />
+      ))}
       {ART[name]}
     </svg>
   );

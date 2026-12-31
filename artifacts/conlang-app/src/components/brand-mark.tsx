@@ -1,18 +1,18 @@
 import { cn } from "@/lib/utils";
 
-/** The Fiolingo mark: "fi" as a ligature. The ball at the end of the f hook doubles as the dot of the i. */
+/** The Fiolingo mark: a target of fine concentric rings with a solid centre, in a soft two-colour gradient. */
 export function BrandMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 36 36" aria-hidden="true" className={cn("h-8 w-8 shrink-0", className)}>
       <defs>
         <linearGradient id="bm-g" x1="4" y1="4" x2="32" y2="32" gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="hsl(var(--primary))" /><stop offset="1" stopColor="hsl(var(--hue-lavender))" /></linearGradient>
       </defs>
-      <g fill="none" stroke="url(#bm-g)" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M11 31V14.500C11 9.500 14 6.500 18.500 6.500H21" />
-        <path d="M5.500 16H19" />
-        <path d="M25 15V31" />
+      <g fill="none" stroke="url(#bm-g)" strokeLinecap="round">
+        <circle cx="18" cy="18" r="15.500" strokeWidth="1.600" opacity="0.45" />
+        <circle cx="18" cy="18" r="10.500" strokeWidth="2.200" opacity="0.75" />
+        <circle cx="18" cy="18" r="5.800" strokeWidth="2.800" />
       </g>
-      <circle cx="25" cy="6.800" r="2.700" fill="url(#bm-g)" />
+      <circle cx="18" cy="18" r="2" fill="url(#bm-g)" />
     </svg>
   );
 }
