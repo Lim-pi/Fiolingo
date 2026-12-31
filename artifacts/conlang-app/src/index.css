@@ -66,6 +66,9 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: 1.25rem;
+  --radius-pill: 0.875rem;
+  --radius-chip: 0.625rem;
 }
 
 :root {
@@ -111,7 +114,7 @@
   --app-font-sans: 'Plus Jakarta Sans', sans-serif;
   --app-font-serif: 'Playfair Display', Georgia, serif;
   --app-font-mono: 'JetBrains Mono', monospace;
-  --radius: 0.5rem;
+  --radius: 0.75rem;
 
   --primary-border: hsl(11 66% 54%);
   --destructive-border: hsl(352 62% 47%);
@@ -307,15 +310,15 @@ html[data-accent="lavender"], html[data-accent="sage"] { --glow-2: var(--hue-oce
 @layer base { .rings-corner { position: relative; } }
 .rings-corner::after {
   content: ""; position: absolute; top: 0; right: 0; width: 150px; height: 150px; pointer-events: none;
-  border-top-right-radius: 1rem;
+  border-top-right-radius: 1.25rem;
   background: repeating-radial-gradient(circle at 100% 0, transparent 0 24px, var(--rc, var(--ring-line)) 24px 25px);
   -webkit-mask-image: radial-gradient(circle at 100% 0, #000 0, transparent 72%);
   mask-image: radial-gradient(circle at 100% 0, #000 0, transparent 72%);
 }
 /* Illustration rings breathe by fading, which never steps in whole pixels */
-.ill-ring { opacity: 0.3; animation: ill-breathe 7s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-.ill-ring-2 { animation-delay: -2.3s; } .ill-ring-3 { animation-delay: -4.6s; }
-@keyframes ill-breathe { 0%, 100% { opacity: 0.14; } 50% { opacity: 0.55; } }
+.ill-ring { opacity: 0.2; transform-box: fill-box; transform-origin: 50% 50%; animation: ill-breathe 4.8s cubic-bezier(0.45, 0, 0.55, 1) infinite; will-change: transform, opacity; }
+.ill-ring-2 { animation-delay: -0.8s; } .ill-ring-1 { animation-delay: -1.6s; }
+@keyframes ill-breathe { 0%, 100% { opacity: 0.12; transform: scale(0.96); } 50% { opacity: 0.6; transform: scale(1.05); } }
 @media (prefers-reduced-motion: reduce) { .ill-ring { animation: none; } }
 /* Soft glow under the main button */
 .btn-glow { box-shadow: 0 8px 22px -10px hsl(var(--primary) / 0.65); }
@@ -337,10 +340,10 @@ html[data-accent="lavender"], html[data-accent="sage"] { --glow-2: var(--hue-oce
 /* Ring ripple: correct answers and loaders */
 .ring-ripple::before, .ring-ripple::after {
   content: ""; position: absolute; inset: 0; border-radius: 9999px; border: 1px solid hsl(var(--primary) / 0.5); pointer-events: none;
-  animation: ripple-out 1.4s ease-out infinite;
+  animation: ripple-out 2.8s ease-in-out infinite;
 }
-.ring-ripple::after { animation-delay: .5s; }
-@keyframes ripple-out { from { transform: scale(1); opacity: .7; } to { transform: scale(2.4); opacity: 0; } }
+.ring-ripple::after { animation-delay: .6s; inset: -5px; }
+@keyframes ripple-out { 0% { transform: scale(1); opacity: 0; } 35% { opacity: .55; } 100% { transform: scale(1.5); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ring-ripple::before, .ring-ripple::after, .rings-deco::after { animation: none; } }
 
 /* Art in motion: every piece uses only opacity and whole-element transforms, so it never steps pixel by pixel */

@@ -25,7 +25,7 @@ const readLang = (): string => { try { return localStorage.getItem(LANG_KEY) ?? 
 
 function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" aria-pressed={active} onClick={onClick} className={cn("cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors", active ? "border-primary bg-primary text-primary-foreground" : "hover:bg-secondary")}>
+    <button type="button" aria-pressed={active} onClick={onClick} className={cn("cursor-pointer rounded-chip border px-3 py-1 text-sm transition-colors", active ? "border-primary bg-primary text-primary-foreground" : "hover:bg-secondary")}>
       {children}
     </button>
   );
@@ -201,7 +201,7 @@ export default function PracticeHub() {
             <h2 id="tags-h" className="flex items-center gap-2 font-semibold"><Tag className="h-4 w-4 text-muted-foreground" />Topics</h2>
             <div className="flex flex-wrap gap-2">
               {o.tags.map((t) => (
-                <button key={t.tag} type="button" onClick={() => go({ tag: t.tag })} className="cursor-pointer rounded-full border bg-card px-3 py-1.5 text-sm transition-colors hover:border-primary/50">
+                <button key={t.tag} type="button" onClick={() => go({ tag: t.tag })} className="cursor-pointer rounded-chip border bg-card px-3 py-1.5 text-sm transition-colors hover:border-primary/50">
                   {t.tag} <span className="text-muted-foreground">{t.total}</span>
                 </button>
               ))}

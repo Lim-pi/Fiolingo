@@ -40,12 +40,12 @@ export default function AccountPage() {
                     src={user.profileImageUrl}
                     alt=""
                     referrerPolicy="no-referrer"
-                    className="h-16 w-16 rounded-full border border-border object-cover"
+                    className="h-16 w-16 rounded-chip border border-border object-cover"
                   />
                 ) : (
                   <div
                     aria-hidden="true"
-                    className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-lg font-semibold text-primary"
+                    className="flex h-16 w-16 items-center justify-center rounded-chip bg-primary/10 text-lg font-semibold text-primary"
                   >
                     {initials}
                   </div>
@@ -55,7 +55,7 @@ export default function AccountPage() {
                   <p className="mt-1 break-all text-sm text-muted-foreground">
                     {user.email || "No email provided"}
                   </p>
-                  <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-hue-sage/10 px-2.5 py-1 text-xs font-medium text-hue-sage">
+                  <div className="mt-3 inline-flex items-center gap-1.5 rounded-chip bg-hue-sage/10 px-2.5 py-1 text-xs font-medium text-hue-sage">
                     <ShieldCheck className="h-3.5 w-3.5" />
                     Signed in
                   </div>

@@ -53,7 +53,7 @@ export function LanguageTraits({ languageId, isOwner }: { languageId: number; is
     <div className="flex flex-wrap items-center gap-1.5 text-sm">
       {tags.map((t) => <Badge key={t} variant="secondary" className="font-normal">{tagLabel(t)}</Badge>)}
       {related.map((r) => (
-        <Link key={r.id} href={`/languages/${r.id}`} className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs text-muted-foreground hover:border-primary/50 hover:text-foreground">
+        <Link key={r.id} href={`/languages/${r.id}`} className="inline-flex items-center gap-1 rounded-chip border px-2.5 py-0.5 text-xs text-muted-foreground hover:border-primary/50 hover:text-foreground">
           <Link2 className="h-3 w-3" aria-hidden />{relationLabel(r.relation)}: <span className="font-medium text-foreground">{r.name}</span>
         </Link>
       ))}
@@ -73,7 +73,7 @@ export function LanguageTraits({ languageId, isOwner }: { languageId: number; is
             <div className="flex flex-wrap gap-2">
               {CONLANG_TAGS.map((t) => (
                 <button key={t.id} type="button" title={t.hint} aria-pressed={tags.includes(t.id)} onClick={() => toggle(t.id)}
-                  className={cn("cursor-pointer rounded-full border px-3 py-1 text-sm", tags.includes(t.id) ? "border-primary bg-primary text-primary-foreground" : "hover:bg-secondary")}>
+                  className={cn("cursor-pointer rounded-chip border px-3 py-1 text-sm", tags.includes(t.id) ? "border-primary bg-primary text-primary-foreground" : "hover:bg-secondary")}>
                   {t.label}
                 </button>
               ))}

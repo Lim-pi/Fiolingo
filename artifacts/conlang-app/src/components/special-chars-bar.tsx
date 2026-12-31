@@ -80,7 +80,7 @@ export function SpecialCharsBar({ chars, onInsert, disabled }: SpecialCharsBarPr
       type="button"
       onMouseDown={(event) => event.preventDefault()}
       onClick={toggleHidden}
-      className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-xs text-muted-foreground transition hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="inline-flex cursor-pointer items-center gap-1 rounded-chip px-2 py-1 text-xs text-muted-foreground transition hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
       {hidden ? "Show special letters" : "Hide"}
@@ -112,7 +112,7 @@ export function SpecialCharsBar({ chars, onInsert, disabled }: SpecialCharsBarPr
           onPointerDown={(event) => event.preventDefault()}
           onClick={() => setKbOpen((v) => !v)}
           aria-expanded={kbOpen}
-          className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-xs text-muted-foreground transition hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex cursor-pointer items-center gap-1 rounded-chip px-2 py-1 text-xs text-muted-foreground transition hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Keyboard className="h-3.5 w-3.5" />
           {kbOpen ? "Close keyboard" : "Keyboard"}

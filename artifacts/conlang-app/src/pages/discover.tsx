@@ -54,13 +54,13 @@ export default function DiscoverPage() {
           </div>
           <div className="flex gap-1.5" role="group" aria-label="Sort">
             {([["new", "Newest"], ["big", "Biggest"], ["name", "A–Z"]] as const).map(([id, label]) => (
-              <button key={id} type="button" aria-pressed={sort === id} onClick={() => setSort(id)} className={cn("cursor-pointer rounded-full border px-3 py-1.5 text-sm", sort === id ? "border-primary bg-primary text-primary-foreground" : "hover:bg-secondary")}>{label}</button>
+              <button key={id} type="button" aria-pressed={sort === id} onClick={() => setSort(id)} className={cn("cursor-pointer rounded-chip border px-3 py-1.5 text-sm", sort === id ? "border-primary bg-primary text-primary-foreground" : "hover:bg-secondary")}>{label}</button>
             ))}
           </div>
         </div>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by kind">
           {CONLANG_TAGS.filter((t) => Object.values(tagMap ?? {}).some((tags) => tags.includes(t.id))).map((t) => (
-            <button key={t.id} type="button" aria-pressed={tag === t.id} onClick={() => setTag(tag === t.id ? null : t.id)} className={cn("cursor-pointer rounded-full border px-2.5 py-1 text-xs", tag === t.id ? "border-primary bg-primary/10 text-foreground" : "text-muted-foreground hover:bg-secondary")}>{t.label}</button>
+            <button key={t.id} type="button" aria-pressed={tag === t.id} onClick={() => setTag(tag === t.id ? null : t.id)} className={cn("cursor-pointer rounded-chip border px-2.5 py-1 text-xs", tag === t.id ? "border-primary bg-primary/10 text-foreground" : "text-muted-foreground hover:bg-secondary")}>{t.label}</button>
           ))}
         </div>
         {isError ? (
@@ -75,7 +75,7 @@ export default function DiscoverPage() {
               <li key={l.id}>
                 <Link href={`/languages/${l.id}`} className="block h-full rounded-xl border bg-card p-5 transition-colors hover:border-primary/50">
                   <h2 className="font-serif text-xl font-semibold">{l.name}</h2>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5"><VisibilityChip kind="public" />{(tagMap?.[l.id] ?? []).map((t) => <span key={t} className="rounded-full bg-secondary px-2 py-0.5 text-xs text-secondary-foreground">{tagLabel(t)}</span>)}</div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5"><VisibilityChip kind="public" />{(tagMap?.[l.id] ?? []).map((t) => <span key={t} className="rounded-chip bg-secondary px-2 py-0.5 text-xs text-secondary-foreground">{tagLabel(t)}</span>)}</div>
                   <p className="mt-3 line-clamp-2 text-sm text-muted-foreground">{l.description || "No description yet."}</p>
                   <p className="mt-3 text-xs text-muted-foreground">{l.questionCount ?? 0} question{l.questionCount === 1 ? "" : "s"}</p>
                 </Link>

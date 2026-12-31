@@ -32,9 +32,9 @@ const key = (id?: string) => ["friends", id ?? "anon"];
 function Avatar({ name, src }: { name: string; src: string | null }) {
   const initials = name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
   return src ? (
-    <img src={src} alt="" referrerPolicy="no-referrer" className="h-10 w-10 shrink-0 rounded-full border object-cover" />
+    <img src={src} alt="" referrerPolicy="no-referrer" className="h-10 w-10 shrink-0 rounded-chip border object-cover" />
   ) : (
-    <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
+    <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-chip bg-primary/10 text-sm font-semibold text-primary">
       {initials || "?"}
     </span>
   );
@@ -175,7 +175,7 @@ export default function FriendsPage() {
               <h2 className="flex items-center gap-2 text-lg font-semibold"><Trophy className="h-5 w-5 text-hue-sun" />Leaderboard</h2>
               <div className="flex gap-1.5" role="group" aria-label="Period">
                 {([["week", "This week"], ["month", "30 days"], ["all", "All time"]] as const).map(([id, label]) => (
-                  <button key={id} type="button" aria-pressed={period === id} onClick={() => setPeriod(id)} className={`cursor-pointer rounded-full border px-3 py-1 text-sm ${period === id ? "border-primary bg-primary text-primary-foreground" : "hover:bg-secondary"}`}>{label}</button>
+                  <button key={id} type="button" aria-pressed={period === id} onClick={() => setPeriod(id)} className={`cursor-pointer rounded-chip border px-3 py-1 text-sm ${period === id ? "border-primary bg-primary text-primary-foreground" : "hover:bg-secondary"}`}>{label}</button>
                 ))}
               </div>
               {data.friends.length === 0 ? (

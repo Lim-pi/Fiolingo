@@ -192,8 +192,8 @@ export function Illustration({ name, className }: { name: IllustrationName; clas
         <linearGradient id="fg-c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="hsl(var(--primary) / 0.45)" /><stop offset="1" stopColor="hsl(var(--hue-lavender) / 0.35)" /></linearGradient>
         <radialGradient id="fg-r"><stop offset="0" stopColor="hsl(var(--primary))" /><stop offset="1" stopColor="hsl(var(--hue-lavender))" /></radialGradient>
       </defs>
-      {[104, 84, 64, 46].map((r, i) => (
-        <circle key={r} className={`ill-ring ill-ring-${(i % 3) + 1}`} cx="80" cy="58" r={r} fill="none" stroke="url(#fg-a)" strokeWidth="1" />
+      {[60, 49, 38].map((r, i) => (
+        <circle key={r} className={`ill-ring ill-ring-${i + 1}`} cx="80" cy="58" r={r} fill="none" stroke="url(#fg-a)" strokeWidth="1" />
       ))}
       {ART[name]}
     </svg>

@@ -33,11 +33,11 @@ export function WordCheck({ languageId, texts }: { languageId: number | null; te
           return (
             <li key={f}>
               {w ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-hue-sage/12 px-2.5 py-0.5 text-xs text-hue-sage" title={w.meaning}>
+                <span className="inline-flex items-center gap-1 rounded-chip bg-hue-sage/12 px-2.5 py-0.5 text-xs text-hue-sage" title={w.meaning}>
                   <Check className="h-3 w-3" aria-hidden />{w.form}{w.meaning && <span className="text-muted-foreground">· {sensesOf(w).map((x) => x.meaning).join("; ")}</span>}
                 </span>
               ) : (
-                <button type="button" onClick={() => { setAdding(f); setMeaning(""); setPron(""); }} className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-dashed px-2.5 py-0.5 text-xs text-muted-foreground hover:border-primary hover:text-foreground">
+                <button type="button" onClick={() => { setAdding(f); setMeaning(""); setPron(""); }} className="inline-flex cursor-pointer items-center gap-1 rounded-chip border border-dashed px-2.5 py-0.5 text-xs text-muted-foreground hover:border-primary hover:text-foreground">
                   <Plus className="h-3 w-3" aria-hidden />{f}<span>· not in list</span>
                 </button>
               )}

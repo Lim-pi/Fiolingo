@@ -310,14 +310,14 @@ export default function WordsPage() {
           </div>
           <div className="flex gap-1.5" role="group" aria-label="Direction">
             {([[false, `${language.name} → ${native}`], [true, `${native} → ${language.name}`]] as const).map(([r, label]) => (
-              <button key={String(r)} type="button" aria-pressed={reverse === r} onClick={() => setReverse(r)} className={cn("cursor-pointer rounded-full border px-3 py-1.5 text-sm", reverse === r ? "border-primary bg-primary text-primary-foreground" : "hover:bg-secondary")}>{label}</button>
+              <button key={String(r)} type="button" aria-pressed={reverse === r} onClick={() => setReverse(r)} className={cn("cursor-pointer rounded-chip border px-3 py-1.5 text-sm", reverse === r ? "border-primary bg-primary text-primary-foreground" : "hover:bg-secondary")}>{label}</button>
             ))}
           </div>
         </div>
         {posUsed.length > 1 && (
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by type">
             {posUsed.map((p) => (
-              <button key={p} type="button" aria-pressed={posFilter === p} onClick={() => setPosFilter(posFilter === p ? null : p)} className={cn("cursor-pointer rounded-full border px-2.5 py-1 text-xs", posFilter === p ? "border-primary bg-primary/10 text-foreground" : "text-muted-foreground hover:bg-secondary")}>{p}</button>
+              <button key={p} type="button" aria-pressed={posFilter === p} onClick={() => setPosFilter(posFilter === p ? null : p)} className={cn("cursor-pointer rounded-chip border px-2.5 py-1 text-xs", posFilter === p ? "border-primary bg-primary/10 text-foreground" : "text-muted-foreground hover:bg-secondary")}>{p}</button>
             ))}
           </div>
         )}
