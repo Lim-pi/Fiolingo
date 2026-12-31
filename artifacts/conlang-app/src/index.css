@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght,SOFT,WONK@9..144,400..800,0..100,0..1&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500&display=swap');
 @import "tailwindcss";
 @import "tw-animate-css";
 @plugin "@tailwindcss/typography";
@@ -109,7 +109,7 @@
   --hue-rose: 352 66% 54%;
 
   --app-font-sans: 'Plus Jakarta Sans', sans-serif;
-  --app-font-serif: 'Fraunces', Georgia, serif;
+  --app-font-serif: 'Playfair Display', Georgia, serif;
   --app-font-mono: 'JetBrains Mono', monospace;
   --radius: 0.5rem;
 
@@ -277,38 +277,28 @@ html.dark[data-accent="ocean"] {
 @media (prefers-reduced-motion: reduce) { .illustration-float { animation: none; } }
 
 
-/* ---- Fiolingo identity: script paper, tail tiles, gloss line ---- */
-:root { --tile-radius: 1.25rem 1.25rem 1.25rem 0.3rem; }
-.font-serif, h1, h2 { font-variation-settings: "SOFT" 100, "WONK" 1; }
-
-/* Practice-paper grid with heavier guide lines, fading out down the page, and a soft accent glow */
-#main { position: relative; }
-#main::before, #main::after { content: ""; position: absolute; left: 0; right: 0; top: 0; pointer-events: none; z-index: 0; }
+/* ---- Fiolingo identity: resonance ----
+   One idea: speech radiates in rings. Everything is round (pills, circles, soft cards),
+   the page glows from a faint aurora, and concentric rings echo from the top corner. */
+:root { --ring-line: hsl(var(--primary) / 0.22); }
+#main { position: relative; isolation: isolate; }
+#main::before, #main::after { content: ""; position: absolute; pointer-events: none; z-index: -1; }
 #main::before {
-  height: 520px;
-  background-image:
-    linear-gradient(hsl(var(--foreground) / 0.075) 1px, transparent 1px),
-    linear-gradient(90deg, hsl(var(--foreground) / 0.075) 1px, transparent 1px),
-    linear-gradient(hsl(var(--foreground) / 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, hsl(var(--foreground) / 0.04) 1px, transparent 1px);
-  background-size: 96px 96px, 96px 96px, 24px 24px, 24px 24px;
-  -webkit-mask-image: linear-gradient(to bottom, #000 0, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0, transparent 100%);
+  inset: 0 0 auto 0; height: 560px;
+  background:
+    radial-gradient(640px 360px at 8% -60px, hsl(var(--hue-lavender) / 0.14), transparent 70%),
+    radial-gradient(560px 340px at 62% -80px, hsl(var(--hue-ocean) / 0.10), transparent 70%),
+    radial-gradient(520px 320px at 100% 0, hsl(var(--primary) / 0.16), transparent 70%);
 }
 #main::after {
-  height: 420px;
-  background: radial-gradient(520px 300px at 88% -40px, hsl(var(--primary) / 0.16), transparent 70%), radial-gradient(380px 240px at 6% 0, hsl(var(--hue-ocean) / 0.08), transparent 70%);
+  top: -260px; right: -260px; width: 620px; height: 620px; border-radius: 50%;
+  background: repeating-radial-gradient(circle at center, transparent 0 46px, var(--ring-line) 46px 47px);
+  -webkit-mask-image: radial-gradient(circle, #000 0, transparent 68%);
+  mask-image: radial-gradient(circle, #000 0, transparent 68%);
+  animation: rings-breathe 9s cubic-bezier(0.45, 0, 0.55, 1) infinite; will-change: transform;
 }
-#main > div { position: relative; z-index: 1; }
-
-/* Gloss line: a dotted baseline under every page title, like the line under an interlinear gloss */
-#main h1::after {
-  content: ""; display: block; width: 4.5rem; height: 6px; margin-top: 0.65rem;
-  background: radial-gradient(circle, hsl(var(--primary)) 2px, transparent 2.5px) 0 50% / 12px 6px repeat-x;
-}
-#main h1:has(+ p)::after, #main header h1::after { margin-bottom: 0.1rem; }
-
-/* The tail tile: big radii and one tight corner, used by cards, dialogs and the brand mark */
-.tile { border-radius: var(--tile-radius); }
-.dark #main::before { opacity: 0.55; }
-@media (max-width: 767px) { #main::before { height: 320px; background-size: 72px 72px, 72px 72px, 24px 24px, 24px 24px; } }
+@keyframes rings-breathe { 0%, 100% { transform: scale(1) translateZ(0); } 50% { transform: scale(1.06) translateZ(0); } }
+@media (prefers-reduced-motion: reduce) { #main::after { animation: none; } }
+.dark { --ring-line: hsl(var(--primary) / 0.28); }
+.dark #main::before { opacity: 0.7; }
+@media (max-width: 767px) { #main::after { width: 380px; height: 380px; top: -160px; right: -160px; } }

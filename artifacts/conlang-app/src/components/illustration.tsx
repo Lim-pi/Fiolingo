@@ -135,8 +135,9 @@ export type IllustrationName = keyof typeof ART;
 
 export function Illustration({ name, className }: { name: IllustrationName; className?: string }) {
   return (
-    <svg viewBox="0 0 160 116" role="presentation" aria-hidden="true" className={cn("illustration-float mx-auto block h-28 w-auto select-none", className)}>
-      <g fill="none">{ART[name]}</g>
+    <svg viewBox="0 0 160 116" role="presentation" aria-hidden="true" className={cn("illustration-float mx-auto block h-28 w-auto select-none overflow-visible", className)}>
+      <g fill="none">
+        <g stroke={SOFT} strokeWidth="1" opacity="0.5"><circle cx="80" cy="58" r="54" /><circle cx="80" cy="58" r="74" opacity="0.6" /><circle cx="80" cy="58" r="94" opacity="0.3" /></g>{ART[name]}</g>
     </svg>
   );
 }

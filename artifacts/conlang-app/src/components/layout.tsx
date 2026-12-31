@@ -18,7 +18,7 @@ function AccountMenu({ onNavigate, compact = false }: { onNavigate?: () => void;
       <button
         type="button"
         onClick={() => login(`${window.location.pathname}${window.location.search}`)}
-        className="flex w-full cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
+        className="flex w-full cursor-pointer items-center gap-3 rounded-full px-3 py-2 text-sm text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
       >
         <LogIn className="h-4 w-4" />
         <span>Sign in</span>
@@ -38,7 +38,7 @@ function AccountMenu({ onNavigate, compact = false }: { onNavigate?: () => void;
           type="button"
           aria-label="Account menu"
           className={cn(
-            "flex cursor-pointer items-center gap-3 rounded-md text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent/50",
+            "flex cursor-pointer items-center gap-3 rounded-full text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent/50",
             compact ? "p-1" : "w-full px-3 py-2",
           )}
         >
@@ -87,7 +87,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <div
               onClick={() => setMobileOpen(false)}
               className={cn(
-                "flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-colors cursor-pointer",
+                "flex items-center gap-3 px-3 py-2.5 rounded-full text-sm font-medium transition-colors cursor-pointer",
                 isActive
                   ? "bg-sidebar-accent text-sidebar-accent-foreground"
                   : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
@@ -104,7 +104,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen w-full bg-background text-foreground">
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground">Skip to content</a>
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-full focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground">Skip to content</a>
       <BadgeToaster />
       {isAuthenticated && user && <ReminderNotifier userId={user.id} />}
       {/* Desktop sidebar */}
@@ -112,7 +112,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <div className="flex items-center gap-3 p-6 text-sidebar-foreground">
           <BrandMark className="h-8 w-8" />
           <span className="font-serif font-bold text-xl tracking-tight">Fiolingo</span>
-          <Link href="/search" aria-label="Search" title="Search" className={cn("ml-auto rounded-md p-1.5 transition-colors hover:bg-sidebar-accent/60", location.startsWith("/search") ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-muted-foreground hover:text-sidebar-foreground")}>
+          <Link href="/search" aria-label="Search" title="Search" className={cn("ml-auto rounded-full p-1.5 transition-colors hover:bg-sidebar-accent/60", location.startsWith("/search") ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-muted-foreground hover:text-sidebar-foreground")}>
             <Search className="h-4 w-4" />
           </Link>
         </div>
@@ -168,7 +168,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <span className="font-serif font-bold text-lg tracking-tight">Fiolingo</span>
           </div>
           <div className="ml-auto flex items-center gap-1">
-            <Link href="/search" aria-label="Search" className="rounded-md p-2 text-muted-foreground hover:bg-secondary hover:text-foreground">
+            <Link href="/search" aria-label="Search" className="rounded-full p-2 text-muted-foreground hover:bg-secondary hover:text-foreground">
               <Search className="h-5 w-5" />
             </Link>
             <AccountMenu compact />
