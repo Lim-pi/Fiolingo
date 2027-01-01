@@ -340,7 +340,7 @@ html[data-accent="ocean"].dark { --grad-2: 232 58% 70%; }
 }
 .rings-bl { isolation: isolate; }
 .rings-bl::before {
-  content: ""; position: absolute; z-index: -1; pointer-events: none; left: -70px; bottom: -70px; width: 230px; height: 230px; border-radius: 50%;
+  content: ""; position: absolute; z-index: -1; pointer-events: none; left: -77px; bottom: -81px; width: 230px; height: 230px; border-radius: 50%;
   background: repeating-radial-gradient(circle at center, transparent 0 20px, var(--ring-line) 20px 21px);
   -webkit-mask-image: radial-gradient(circle, #000 0, transparent 70%); mask-image: radial-gradient(circle, #000 0, transparent 70%);
 }
