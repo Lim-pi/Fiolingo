@@ -324,8 +324,8 @@ html[data-accent="ocean"].dark { --grad-2: 232 58% 70%; }
 }
 /* Illustration rings breathe by fading, which never steps in whole pixels */
 .ill-ring { opacity: 0.2; transform-box: fill-box; transform-origin: 50% 50%; animation: ill-breathe 4.8s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-.ill-ring-2 { animation-delay: -0.8s; } .ill-ring-1 { animation-delay: -1.6s; }
-@keyframes ill-breathe { 0%, 100% { opacity: 0.12; transform: scale(0.96); } 50% { opacity: 0.6; transform: scale(1.05); } }
+.ill-ring-3 { --r: 38px; } .ill-ring-2 { --r: 49px; animation-delay: -0.8s; } .ill-ring-1 { --r: 60px; animation-delay: -1.6s; }
+@keyframes ill-breathe { 0%, 100% { opacity: 0.12; r: calc(var(--r) - 1.5px); } 50% { opacity: 0.6; r: calc(var(--r) + 2.5px); } }
 @media (prefers-reduced-motion: reduce) { .ill-ring { animation: none; } }
 /* Soft glow under the main button */
 .btn-glow { box-shadow: 0 8px 22px -10px hsl(var(--primary) / 0.65); }
@@ -363,11 +363,11 @@ html[data-accent="ocean"].dark { --grad-2: 232 58% 70%; }
 .art-sway { transform-origin: 50% 0; animation: art-sway 3.6s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
 @keyframes art-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
 .art-flicker { transform-origin: 50% 100%; animation: art-flicker 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-@keyframes art-flicker { 0%, 100% { transform: scale(1, 1); } 40% { transform: scale(0.97, 1.06); } 70% { transform: scale(1.02, 0.98); } }
+@keyframes art-flicker { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2.5deg); } }
 .art-twinkle { transform-origin: 50% 50%; animation: art-twinkle 3s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-@keyframes art-twinkle { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.06) rotate(4deg); } }
+@keyframes art-twinkle { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
 .art-pulse { transform-origin: 50% 50%; animation: art-pulse 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-@keyframes art-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+@keyframes art-pulse { 0%, 100% { opacity: .82; } 50% { opacity: 1; } }
 .art-wave { animation: art-wave 2.4s ease-in-out infinite; opacity: .2; }
 .art-wave-2 { animation-delay: -1.2s; }
 @keyframes art-wave { 0%, 100% { opacity: .1; } 50% { opacity: .65; } }
@@ -383,17 +383,17 @@ html[data-accent="ocean"].dark { --grad-2: 232 58% 70%; }
 }
 
 .ill-glow { transform-box: fill-box; transform-origin: 50% 50%; animation: glow-breathe 5s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-@keyframes glow-breathe { 0%, 100% { opacity: .7; transform: scale(0.95); } 50% { opacity: 1; transform: scale(1.08); } }
+@keyframes glow-breathe { 0%, 100% { opacity: .65; r: 47px; } 50% { opacity: 1; r: 57px; } }
 @media (prefers-reduced-motion: reduce) { .ill-glow { animation: none; } }
 input[type="checkbox"], input[type="radio"] { accent-color: hsl(var(--primary)); }
 
 .art-page, .art-fan, .art-squash, .art-scan, .art-leaf, .art-write, .art-tilt, .art-pop, .art-beat { transform-box: fill-box; }
 .art-page { transform-origin: 0 50%; animation: art-page 4.6s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-@keyframes art-page { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(0.92); } }
+@keyframes art-page { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(2deg); } }
 .art-fan { transform-origin: 50% 100%; animation: art-fan 5s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
 @keyframes art-fan { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-4deg); } }
 .art-squash { transform-origin: 50% 50%; animation: art-squash 6s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-@keyframes art-squash { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(0.7); } }
+@keyframes art-squash { 0%, 100% { rx: 12px; } 50% { rx: 8px; } }
 .art-scan { transform-origin: 35% 35%; animation: art-scan 4.4s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
 @keyframes art-scan { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
 .art-leaf { transform-origin: 50% 100%; animation: art-leaf 4s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
@@ -403,8 +403,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: hsl(var(--primary));
 .art-tilt { transform-origin: 50% 50%; animation: art-tilt 4.2s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
 @keyframes art-tilt { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(6deg); } }
 .art-pop { transform-origin: 0 100%; animation: art-pop 3.6s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-@keyframes art-pop { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+@keyframes art-pop { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(4deg); } }
 .art-beat { transform-origin: 50% 60%; animation: art-beat 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-@keyframes art-beat { 0%, 100% { transform: scale(1); } 20% { transform: scale(1.07); } 40% { transform: scale(1); } 55% { transform: scale(1.04); } }
+@keyframes art-beat { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3.5deg); } }
 @media (prefers-reduced-motion: reduce) { .art-page, .art-fan, .art-squash, .art-scan, .art-leaf, .art-write, .art-tilt, .art-pop, .art-beat { animation: none; } }
 .art-still, .art-still * { animation: none !important; }
