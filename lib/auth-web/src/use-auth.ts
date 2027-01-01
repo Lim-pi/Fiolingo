@@ -3,7 +3,7 @@ import type { AuthUser } from '@workspace/api-client-react';
 
 export type { AuthUser };
 
-export type AuthProviderId = 'github' | 'google';
+export type AuthProviderId = 'github' | 'google' | 'discord' | 'microsoft';
 
 /** Better Auth's endpoints are mounted here by the API server. */
 const IDENTITY_BASE = '/api/identity';

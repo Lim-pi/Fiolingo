@@ -16,6 +16,8 @@ import {
 const PROVIDER_LABELS: Record<AuthProviderId, string> = {
   github: "Continue with GitHub",
   google: "Continue with Google",
+  discord: "Continue with Discord",
+  microsoft: "Continue with Microsoft",
 };
 
 function GoogleLogo() {
@@ -35,7 +37,22 @@ function GitHubLogo() {
     </svg>
   );
 }
-const PROVIDER_LOGOS: Record<AuthProviderId, () => React.ReactElement> = { github: GitHubLogo, google: GoogleLogo };
+function DiscordLogo() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true" fill="#5865F2">
+      <path d="M20.300 4.400A19.800 19.800 0 0 0 15.400 2.900l-.230.450a18.400 18.400 0 0 0-5.500 0L9.400 2.900a19.700 19.700 0 0 0-4.900 1.500C1.400 9 .560 13.500.980 17.900a19.900 19.900 0 0 0 6 3l1.300-2.100c-.700-.260-1.400-.600-2-1l.500-.400a14.200 14.200 0 0 0 12.400 0l.500.400c-.650.400-1.300.740-2 1l1.300 2.100a19.900 19.900 0 0 0 6-3c.500-5.100-.850-9.600-3.700-13.500ZM8.500 15.200c-1.200 0-2.100-1.100-2.100-2.400s.930-2.400 2.100-2.400 2.100 1.100 2.100 2.400-.930 2.400-2.100 2.400Zm7 0c-1.200 0-2.100-1.100-2.100-2.400s.930-2.400 2.100-2.400 2.100 1.100 2.100 2.400-.930 2.400-2.100 2.400Z" />
+    </svg>
+  );
+}
+function MicrosoftLogo() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+      <rect x="2" y="2" width="9.500" height="9.500" fill="#F25022" /><rect x="12.500" y="2" width="9.500" height="9.500" fill="#7FBA00" />
+      <rect x="2" y="12.500" width="9.500" height="9.500" fill="#00A4EF" /><rect x="12.500" y="12.500" width="9.500" height="9.500" fill="#FFB900" />
+    </svg>
+  );
+}
+const PROVIDER_LOGOS: Record<AuthProviderId, () => React.ReactElement> = { github: GitHubLogo, google: GoogleLogo, discord: DiscordLogo, microsoft: MicrosoftLogo };
 
 function getReturnTo(): string {
   const value = new URLSearchParams(window.location.search).get("returnTo") ?? "/";

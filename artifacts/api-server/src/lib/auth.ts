@@ -26,12 +26,19 @@ const githubConfigured =
 const googleConfigured =
   !!process.env.GOOGLE_CLIENT_ID && !!process.env.GOOGLE_CLIENT_SECRET;
 
-export type AuthProviderId = 'github' | 'google';
+const discordConfigured =
+  !!process.env.DISCORD_CLIENT_ID && !!process.env.DISCORD_CLIENT_SECRET;
+const microsoftConfigured =
+  !!process.env.MICROSOFT_CLIENT_ID && !!process.env.MICROSOFT_CLIENT_SECRET;
+
+export type AuthProviderId = 'github' | 'google' | 'discord' | 'microsoft';
 
 export function configuredProviders(): AuthProviderId[] {
   const providers: AuthProviderId[] = [];
   if (githubConfigured) providers.push('github');
   if (googleConfigured) providers.push('google');
+  if (discordConfigured) providers.push('discord');
+  if (microsoftConfigured) providers.push('microsoft');
   return providers;
 }
 
@@ -58,7 +65,7 @@ export const auth = betterAuth({
   },
   // `users.id` is a varchar holding UUIDs, so let Better Auth mint UUIDs.
   advanced: { database: { generateId: 'uuid' } },
-  // Sign in only through GitHub or Google; there are no passwords to manage.
+  // Sign in only through GitHub, Google, Discord or Microsoft; there are no passwords to manage.
   emailAndPassword: { enabled: false },
   account: {
     // If someone signs in with GitHub and later with Google using the same
@@ -76,6 +83,19 @@ export const auth = betterAuth({
       google: {
         clientId: process.env.GOOGLE_CLIENT_ID!,
         clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+      },
+    }),
+    ...(discordConfigured && {
+      discord: {
+        clientId: process.env.DISCORD_CLIENT_ID!,
+        clientSecret: process.env.DISCORD_CLIENT_SECRET!,
+      },
+    }),
+    ...(microsoftConfigured && {
+      microsoft: {
+        clientId: process.env.MICROSOFT_CLIENT_ID!,
+        clientSecret: process.env.MICROSOFT_CLIENT_SECRET!,
+        tenantId: 'common',
       },
     }),
   },
