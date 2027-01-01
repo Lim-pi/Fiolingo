@@ -26,7 +26,7 @@ const ART_FOR: Record<string, IllustrationName> = {
 /** A badge's art: the same glowing style as the illustrations, greyed out until earned. */
 export function BadgeIcon({ id, earned = true, className }: { id: string; earned?: boolean; className?: string }) {
   return (
-    <span className={cn("flex h-14 w-14 shrink-0 items-center justify-center", earned ? "" : "opacity-40 grayscale", className)}>
+    <span className={cn("flex h-14 w-14 shrink-0 items-center justify-center", earned ? "" : "art-still opacity-40 grayscale", className)}>
       <Illustration name={ART_FOR[id] ?? "medal"} compact className="h-14 w-14" />
     </span>
   );

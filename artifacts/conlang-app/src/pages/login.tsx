@@ -1,6 +1,9 @@
+import type React from "react";
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
-import { BookOpen, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { BrandMark } from "@/components/brand-mark";
+import { Illustration } from "@/components/illustration";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -14,6 +17,25 @@ const PROVIDER_LABELS: Record<AuthProviderId, string> = {
   github: "Continue with GitHub",
   google: "Continue with Google",
 };
+
+function GoogleLogo() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+      <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.4a5.5 5.5 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.6-5.2 3.6-8.8Z" />
+      <path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1.1.7-2.4 1.2-4 1.2-3.1 0-5.7-2.1-6.6-4.900H1.400v3.100A12 12 0 0 0 12 24Z" />
+      <path fill="#FBBC05" d="M5.400 14.400a7.200 7.200 0 0 1 0-4.800V6.500H1.400a12 12 0 0 0 0 10.900l4-3Z" />
+      <path fill="#EA4335" d="M12 4.800c1.800 0 3.300.6 4.600 1.800l3.400-3.400A12 12 0 0 0 1.400 6.500l4 3.100C6.300 6.900 8.900 4.800 12 4.800Z" />
+    </svg>
+  );
+}
+function GitHubLogo() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true" fill="currentColor">
+      <path d="M12 .5a11.500 11.500 0 0 0-3.640 22.410c.580.110.790-.250.790-.560v-2c-3.200.700-3.880-1.540-3.880-1.540-.520-1.330-1.280-1.690-1.280-1.690-1.040-.710.080-.700.080-.700 1.150.080 1.760 1.180 1.760 1.180 1.030 1.760 2.700 1.250 3.350.960.100-.750.400-1.250.730-1.540-2.550-.290-5.240-1.280-5.240-5.680 0-1.250.450-2.280 1.180-3.080-.120-.290-.510-1.460.110-3.040 0 0 .970-.310 3.170 1.180a11 11 0 0 1 5.780 0c2.200-1.490 3.170-1.180 3.170-1.180.630 1.580.230 2.750.110 3.040.740.800 1.180 1.830 1.180 3.080 0 4.410-2.690 5.380-5.250 5.660.410.360.780 1.060.780 2.140v3.170c0 .310.210.680.800.560A11.500 11.500 0 0 0 12 .5Z" />
+    </svg>
+  );
+}
+const PROVIDER_LOGOS: Record<AuthProviderId, () => React.ReactElement> = { github: GitHubLogo, google: GoogleLogo };
 
 function getReturnTo(): string {
   const value = new URLSearchParams(window.location.search).get("returnTo") ?? "/";
@@ -56,13 +78,14 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4 text-foreground">
-      <Card className="w-full max-w-sm">
+    <div className="practice-bg rings-deco rings-bl flex min-h-screen items-center justify-center p-4 text-foreground">
+      <Card className="w-full max-w-sm bg-card/80 shadow-lg backdrop-blur-md">
         <CardContent className="space-y-6 p-6">
           <div className="flex items-center gap-3">
-            <BookOpen className="h-6 w-6 text-primary" />
-            <span className="font-serif text-xl font-bold tracking-tight">Fiolingo</span>
+            <BrandMark className="h-9 w-9" />
+            <span className="font-serif text-2xl font-bold tracking-tight">Fiolingo</span>
           </div>
+          <Illustration name="globe" className="mb-4 h-28" />
           <div>
             <h1 className="text-xl font-semibold">Sign in</h1>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -86,12 +109,12 @@ export default function LoginPage() {
               {providers.map((provider) => (
                 <Button
                   key={provider}
-                  className="w-full"
+                  className="h-11 w-full"
                   variant="outline"
                   disabled={busy !== null}
                   onClick={() => handleSignIn(provider)}
                 >
-                  {busy === provider && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  {busy === provider ? <Loader2 className="h-5 w-5 animate-spin" /> : (() => { const Logo = PROVIDER_LOGOS[provider]; return <Logo />; })()}
                   {PROVIDER_LABELS[provider]}
                 </Button>
               ))}
