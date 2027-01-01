@@ -362,7 +362,7 @@ export default function LibraryPage() {
               const Icon = ICON[i.kind] ?? FileIcon;
               const hasText = i.saved && i.chars > 0;
               return (
-                <li key={i.key} className="relative flex gap-3 rounded-2xl border bg-card/90 backdrop-blur-sm p-3">
+                <li key={i.key} className="relative flex gap-3 rounded-2xl border bg-card/90 p-3">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button size="icon" variant="ghost" className="absolute right-1.5 top-1.5 h-7 w-7 text-muted-foreground" aria-label={`More for ${i.title}`}><MoreHorizontal className="h-4 w-4" /></Button>

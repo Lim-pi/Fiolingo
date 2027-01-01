@@ -289,7 +289,7 @@ export default function WordsPage() {
         </header>
 
         {isOwner && adding && (
-          <section className="space-y-3 rounded-2xl border bg-card/90 backdrop-blur-sm p-4">
+          <section className="space-y-3 rounded-2xl border bg-card/90 p-4">
             <EntryForm draft={draft} onChange={setDraft} onSubmit={() => add.mutate(draft)} onCancel={() => setAdding(false)} submitLabel="Add word" busy={add.isPending || !!dupe} font={font} existing={dupe} />
           </section>
         )}
@@ -351,7 +351,7 @@ export default function WordsPage() {
             {groups.map((g) => (
               <section key={g.label}>
                 <h2 className={cn("mb-1.5 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground", reverse && "normal-case tracking-normal text-sm text-foreground")}>{g.label}</h2>
-                <ul className="divide-y rounded-2xl border bg-card/90 backdrop-blur-sm">
+                <ul className="divide-y rounded-2xl border bg-card/90">
                   {"entries" in g
                     ? g.entries.map((w) => <li key={w.id} className="p-3">{entryView(w)}</li>)
                     : g.reverse.map(({ w, note }) => (

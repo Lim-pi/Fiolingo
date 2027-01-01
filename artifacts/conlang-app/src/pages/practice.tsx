@@ -456,7 +456,7 @@ function PracticeSession() {
     const art = isPerfect ? "star" : isGreat ? "flame" : score >= 50 ? "sprout" : "book";
     return (
       <div className="min-h-screen practice-bg rings-deco rings-bl flex flex-col items-center justify-center p-4 animate-in fade-in zoom-in-95 duration-500">
-        <Card className="max-w-md w-full border-border bg-card/75 backdrop-blur-md shadow-xl">
+        <Card className="max-w-md w-full border-border bg-card/75 shadow-xl">
           <CardContent className="p-8 text-center space-y-5">
             <div className="relative animate-in zoom-in duration-700">
               <span className="ring-ripple absolute left-1/2 top-1/2 h-14 w-14 -translate-x-1/2 -translate-y-1/2" />
@@ -526,7 +526,7 @@ function PracticeSession() {
 
   return (
     <div className="min-h-screen practice-bg rings-deco rings-bl flex flex-col">
-      <header className="p-4 border-b border-border bg-card/70 backdrop-blur-md sticky top-0 z-10">
+      <header className="p-4 border-b border-border bg-card/70 sticky top-0 z-10">
         <div className="max-w-3xl mx-auto flex items-center gap-4">
           <Button aria-label="Leave practice" variant="ghost" size="icon" onClick={() => setLocation("/practice")}>
             <XCircle className="h-5 w-5 text-muted-foreground" />
@@ -579,7 +579,7 @@ function PracticeSession() {
 
         {feedback && (
           <div role="status" aria-live="polite" className={cn(
-            "rings-corner backdrop-blur-sm w-full p-6 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-in slide-in-from-bottom-4",
+            "rings-corner w-full p-6 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-in slide-in-from-bottom-4",
             feedback === "correct"
               ? "bg-gradient-to-br from-hue-sage/15 to-hue-sage/5 border-hue-sage/20 [--rc:hsl(var(--hue-sage)/0.3)]"
               : "bg-gradient-to-br from-destructive/15 to-destructive/5 border-destructive/20 [--rc:hsl(var(--destructive)/0.25)]"

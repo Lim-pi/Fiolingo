@@ -57,7 +57,7 @@ export default function BadgesPage() {
                   .map((b) => (
                     <div
                       key={b.id}
-                      className={`flex items-center gap-4 rounded-2xl border bg-card/90 backdrop-blur-sm p-4 ${b.earnedAt ? "" : "opacity-80"}`}
+                      className={`flex items-center gap-4 rounded-2xl border bg-card/90 p-4 ${b.earnedAt ? "" : "opacity-80"}`}
                     >
                       <BadgeIcon id={b.id} earned={!!b.earnedAt} />
                       <div className="min-w-0 flex-1">

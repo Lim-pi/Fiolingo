@@ -96,7 +96,7 @@ export default function LoginPage() {
 
   return (
     <div className="practice-bg rings-deco rings-bl flex min-h-screen items-center justify-center p-4 text-foreground">
-      <Card className="w-full max-w-sm bg-card/80 shadow-lg backdrop-blur-md">
+      <Card className="w-full max-w-sm bg-card/80 shadow-lg">
         <CardContent className="space-y-6 p-6">
           <div className="flex items-center gap-3">
             <BrandMark className="h-9 w-9" />

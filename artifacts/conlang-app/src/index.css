@@ -68,8 +68,8 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
   --radius-2xl: 1.25rem;
-  --radius-pill: 0.875rem;
-  --radius-chip: 0.625rem;
+  --radius-pill: 9999px;
+  --radius-chip: 9999px;
 }
 
 :root {
@@ -284,8 +284,14 @@ html.dark[data-accent="ocean"] {
 /* ---- Fiolingo identity: resonance ----
    One idea: speech radiates in rings. Everything is round (pills, circles, soft cards),
    the page glows from a faint aurora, and concentric rings echo from the top corner. */
-:root { --ring-line: hsl(var(--primary) / 0.22); --grad-2: var(--hue-lavender); --glow-2: var(--grad-2); }
-html[data-accent="lavender"], html[data-accent="sage"] { --grad-2: var(--hue-ocean); }
+:root { --ring-line: hsl(var(--primary) / 0.22); --grad-2: 322 46% 60%; --glow-2: var(--grad-2); }
+.dark { --grad-2: 322 52% 68%; }
+html[data-accent="lavender"] { --grad-2: 226 58% 60%; }
+html[data-accent="sage"] { --grad-2: 178 42% 42%; }
+html[data-accent="ocean"] { --grad-2: 232 52% 62%; }
+html[data-accent="lavender"].dark { --grad-2: 226 64% 68%; }
+html[data-accent="sage"].dark { --grad-2: 178 46% 54%; }
+html[data-accent="ocean"].dark { --grad-2: 232 58% 70%; }
 #main { position: relative; isolation: isolate; }
 #main::before, #main::after { content: ""; position: absolute; pointer-events: none; z-index: -1; }
 #main::before {

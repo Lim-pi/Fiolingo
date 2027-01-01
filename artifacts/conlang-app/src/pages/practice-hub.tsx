@@ -33,7 +33,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
 
 function Tile({ icon: Icon, art, tone, title, text, count, disabled, onClick }: { icon?: typeof Star; art?: IllustrationName; tone?: string; title: string; text: string; count?: number; disabled?: boolean; onClick: () => void }) {
   return (
-    <button type="button" disabled={disabled} onClick={onClick} className="flex cursor-pointer items-start gap-3 rounded-2xl border bg-card/90 backdrop-blur-sm p-4 text-left transition-colors hover:border-primary/50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border">
+    <button type="button" disabled={disabled} onClick={onClick} className="flex cursor-pointer items-start gap-3 rounded-2xl border bg-card/90 p-4 text-left transition-colors hover:border-primary/50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border">
       {art ? <Illustration name={art} compact className="h-14 w-14 shrink-0" /> : Icon ? <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", tone)}><Icon className="h-4.5 w-4.5" /></span> : null}
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-2"><span className="font-medium">{title}</span>{count !== undefined && <span className="text-sm text-muted-foreground">{count}</span>}</span>
@@ -110,7 +110,7 @@ export default function PracticeHub() {
         </section>
 
         {/* 2. Options that apply to everything below */}
-        <section className="space-y-4 rounded-2xl border bg-card/70 backdrop-blur-sm p-5" aria-labelledby="opt-h">
+        <section className="space-y-4 rounded-2xl border bg-card/70 p-5" aria-labelledby="opt-h">
           <div>
             <h2 id="opt-h" className="font-semibold">Session settings</h2>
             <p className="text-sm text-muted-foreground">These apply to every option on this page.</p>
@@ -149,7 +149,7 @@ export default function PracticeHub() {
             <Tile art="cards" title="Mixed practice" text="Everything, shuffled, with words asked in both directions." count={o?.total} disabled={!o || o.total === 0} onClick={() => go({ all: "true", mix: "1" })} />
             <Tile art="blocks" title="Everything in order" text="Go through all questions, whether due or not." count={o?.total} disabled={!o || o.total === 0} onClick={() => go({ all: "true" })} />
             {language && o?.hasScript && (
-              <Link href={`/languages/${language.id}/script`} className="flex items-start gap-3 rounded-2xl border bg-card/90 backdrop-blur-sm p-4 transition-colors hover:border-primary/50 sm:col-span-2">
+              <Link href={`/languages/${language.id}/script`} className="flex items-start gap-3 rounded-2xl border bg-card/90 p-4 transition-colors hover:border-primary/50 sm:col-span-2">
                 <Illustration name="pen" compact className="h-14 w-14 shrink-0" />
                 <span><span className="block font-medium">Writing system</span><span className="block text-sm text-muted-foreground">Read and write the characters of {language.name}.</span></span>
               </Link>

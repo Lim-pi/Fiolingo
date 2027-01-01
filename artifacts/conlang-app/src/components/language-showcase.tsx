@@ -55,7 +55,7 @@ export function LanguageShowcase({
   ];
 
   return (
-    <section aria-label={`About ${language.name}`} className="space-y-5 rounded-2xl border bg-card/90 backdrop-blur-sm p-5 sm:p-6">
+    <section aria-label={`About ${language.name}`} className="space-y-5 rounded-2xl border bg-card/90 p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <dl className="flex flex-wrap gap-x-8 gap-y-3">
           {stats.map((s) => (

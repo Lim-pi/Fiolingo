@@ -1,9 +1,9 @@
 /* Fiolingo service worker: lets the app install and open its shell offline.
  * It never touches /api (your data always comes fresh from the server). */
-const CACHE = "fiolingo-shell-v2";
+const CACHE = "fiolingo-shell-v3";
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/", "/favicon.svg?v=5", "/icon-192.png?v=5"])).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/", "/favicon.svg?v=6", "/icon-192.png?v=6"])).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {

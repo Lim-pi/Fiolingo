@@ -126,7 +126,7 @@ function Session({ chars, mode, count, onExit }: { chars: Char[]; mode: Mode; co
 
   if (!card) {
     return (
-      <div className="space-y-4 rounded-2xl border bg-card/90 backdrop-blur-sm p-8 text-center">
+      <div className="space-y-4 rounded-2xl border bg-card/90 p-8 text-center">
         <h2 className="font-serif text-2xl font-bold">Done!</h2>
         <p className="text-muted-foreground">
           {missed.length === 0 ? "No slips this time." : `${total - missed.length} of ${total} right the first time.`}
@@ -149,7 +149,7 @@ function Session({ chars, mode, count, onExit }: { chars: Char[]; mode: Mode; co
   }
 
   return (
-    <div className="space-y-5 rounded-2xl border bg-card/90 backdrop-blur-sm p-6">
+    <div className="space-y-5 rounded-2xl border bg-card/90 p-6">
       <div className="flex items-center gap-3">
         <Progress value={(done / total) * 100} className="h-2" />
         <button type="button" onClick={onExit} className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">
@@ -374,7 +374,7 @@ export default function ScriptPage() {
                 {data?.canEdit ? "No characters yet. Add them below." : "The owner hasn't added a writing system yet."}
               </div>
             ) : (
-              <section className="space-y-4 rounded-2xl border bg-card/90 backdrop-blur-sm p-5">
+              <section className="space-y-4 rounded-2xl border bg-card/90 p-5">
                 <h2 className="font-semibold">Practise</h2>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {MODES.filter((m) => m.id !== "meaning" || hasMeanings).map((m) => (
@@ -426,7 +426,7 @@ export default function ScriptPage() {
             )}
 
             {data?.canEdit && (
-              <section className="space-y-3 rounded-2xl border bg-card/90 backdrop-blur-sm p-5">
+              <section className="space-y-3 rounded-2xl border bg-card/90 p-5">
                 <div className="flex items-center justify-between">
                   <h2 className="font-semibold">Edit characters</h2>
                   {!editing && <Button variant="outline" size="sm" onClick={() => { setRows(all.length ? all : [{ ...EMPTY }]); setEditing(true); }}>{all.length ? "Edit" : "Add characters"}</Button>}
