@@ -201,7 +201,7 @@ export default function FriendsPage() {
                         </div>
                         {c.shared && c.badges.length > 0 && (
                           <div className="hidden gap-1 sm:flex" title={`${c.badges.length} badges`}>
-                            {c.badges.slice(0, 4).map((b) => <BadgeIcon key={b} id={b} className="h-7 w-7 [&_svg]:h-3.5 [&_svg]:w-3.5" />)}
+                            {c.badges.slice(0, 4).map((b) => <BadgeIcon key={b} id={b} className="h-8 w-8 [&_svg]:h-8 [&_svg]:w-8" />)}
                           </div>
                         )}
                         {c.shared && <span className="w-20 text-right text-sm font-semibold">{xp} XP</span>}

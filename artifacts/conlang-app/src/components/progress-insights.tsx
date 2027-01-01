@@ -7,7 +7,8 @@ import {
 } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Flame, RotateCcw, Target, TrendingUp } from "lucide-react";
+import { RotateCcw } from "lucide-react";
+import { Illustration } from "@/components/illustration";
 import { ActivityHeatmap } from "@/components/activity-heatmap";
 import { browserTimeZone } from "@/components/daily-goal";
 import { Button } from "@/components/ui/button";
@@ -40,19 +41,19 @@ export function ProgressInsights({ userId }: { userId: string }) {
         </div>
 
         <div className="grid grid-cols-3 gap-3 text-center">
-          <div className="rounded-lg bg-secondary/50 p-3">
-            <Flame className="mx-auto mb-1 h-4 w-4 text-primary" />
-            <div className="text-2xl font-bold">{stats?.streakDays ?? 0}</div>
+          <div className="rings-corner [--rc:hsl(var(--primary)/0.3)] overflow-hidden rounded-xl bg-gradient-to-br from-primary/15 to-grad-2/10 p-3">
+            <Illustration name="flame" compact className="mx-auto mb-1 h-11 w-11" />
+            <div className="bg-gradient-to-r from-primary to-grad-2 bg-clip-text text-2xl font-bold text-transparent">{stats?.streakDays ?? 0}</div>
             <div className="text-xs text-muted-foreground">day streak</div>
           </div>
-          <div className="rounded-lg bg-secondary/50 p-3">
-            <TrendingUp className="mx-auto mb-1 h-4 w-4 text-primary" />
-            <div className="text-2xl font-bold">{weekReviews}</div>
+          <div className="rings-corner [--rc:hsl(var(--hue-ocean)/0.3)] overflow-hidden rounded-xl bg-gradient-to-br from-hue-ocean/15 to-grad-2/10 p-3">
+            <Illustration name="spark" compact className="mx-auto mb-1 h-11 w-11" />
+            <div className="bg-gradient-to-r from-hue-ocean to-grad-2 bg-clip-text text-2xl font-bold text-transparent">{weekReviews}</div>
             <div className="text-xs text-muted-foreground">answers this week</div>
           </div>
-          <div className="rounded-lg bg-secondary/50 p-3">
-            <Target className="mx-auto mb-1 h-4 w-4 text-hue-sage" />
-            <div className="text-2xl font-bold">{insights.activeDays}</div>
+          <div className="rings-corner [--rc:hsl(var(--hue-sage)/0.3)] overflow-hidden rounded-xl bg-gradient-to-br from-hue-sage/15 to-hue-ocean/10 p-3">
+            <Illustration name="target" compact className="mx-auto mb-1 h-11 w-11" />
+            <div className="bg-gradient-to-r from-hue-sage to-hue-ocean bg-clip-text text-2xl font-bold text-transparent">{insights.activeDays}</div>
             <div className="text-xs text-muted-foreground">days practiced</div>
           </div>
         </div>

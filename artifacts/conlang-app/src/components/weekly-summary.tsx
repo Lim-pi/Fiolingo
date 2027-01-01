@@ -41,7 +41,7 @@ export function WeeklySummary({ userId }: { userId: string }) {
       <CardContent className="space-y-5 p-5 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-hue-lavender text-xl font-bold text-primary-foreground shadow-md">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-grad-2 text-xl font-bold text-primary-foreground shadow-md">
               {level.level}
             </div>
             <div>
@@ -60,7 +60,7 @@ export function WeeklySummary({ userId }: { userId: string }) {
               aria-valuemax={100}
               aria-label="Progress to the next level"
             >
-              <div className="h-full rounded-full bg-gradient-to-r from-primary to-hue-lavender/80 transition-all duration-700" style={{ width: `${pct}%` }} />
+              <div className="h-full rounded-full bg-gradient-to-r from-primary to-grad-2/80 transition-all duration-700" style={{ width: `${pct}%` }} />
             </div>
             <div className="mt-1 text-xs text-muted-foreground">
               {level.xpForNextLevel - level.xpIntoLevel} XP to level {level.level + 1}

@@ -448,7 +448,7 @@ function PracticeSession() {
     const isPerfect = score === 100 && cardsReviewed > 0;
     const isGreat = score >= 80;
     const trophy = isPerfect
-      ? { bg: "", icon: "", score: "bg-gradient-to-r from-primary to-hue-lavender bg-clip-text text-transparent", card: "bg-gradient-to-br from-primary/15 to-hue-lavender/15" }
+      ? { bg: "", icon: "", score: "bg-gradient-to-r from-primary to-grad-2 bg-clip-text text-transparent", card: "bg-gradient-to-br from-primary/15 to-grad-2/15" }
       : isGreat
       ? { bg: "bg-hue-sage/12", icon: "text-hue-sage", score: "text-hue-sage", card: "bg-hue-sage/12" }
       : { bg: "bg-secondary", icon: "text-muted-foreground", score: "text-primary", card: "bg-secondary/50" };
