@@ -448,7 +448,7 @@ function PracticeSession() {
     const isPerfect = score === 100 && cardsReviewed > 0;
     const isGreat = score >= 80;
     const trophy = isPerfect
-      ? { bg: "bg-hue-sun/12", icon: "text-hue-sun", score: "text-hue-sun", card: "bg-hue-sun/12" }
+      ? { bg: "", icon: "", score: "bg-gradient-to-r from-primary to-hue-lavender bg-clip-text text-transparent", card: "bg-gradient-to-br from-primary/15 to-hue-lavender/15" }
       : isGreat
       ? { bg: "bg-hue-sage/12", icon: "text-hue-sage", score: "text-hue-sage", card: "bg-hue-sage/12" }
       : { bg: "bg-secondary", icon: "text-muted-foreground", score: "text-primary", card: "bg-secondary/50" };
@@ -1907,7 +1907,7 @@ function GlossInput({
         disabled={!!feedback}
         aria-label={label}
         onChange={e => set(i, k, e.target.value)}
-        className={cn("h-9 rounded-md border bg-background px-2 text-sm", mark === true && "border-hue-sage ring-1 ring-hue-sage", mark === false && "border-destructive ring-1 ring-destructive")}
+        className={cn("h-9 rounded-pill border border-input bg-background/80 px-2 text-sm", mark === true && "border-hue-sage ring-1 ring-hue-sage", mark === false && "border-destructive ring-1 ring-destructive")}
       >
         <option value="">Choose&hellip;</option>
         {options.map(o => <option key={o} value={o}>{o}</option>)}

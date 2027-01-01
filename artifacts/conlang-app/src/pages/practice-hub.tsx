@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Illustration } from "@/components/illustration";
+import { Illustration, type IllustrationName } from "@/components/illustration";
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@workspace/auth-web";
@@ -31,10 +31,10 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
   );
 }
 
-function Tile({ icon: Icon, tone, title, text, count, disabled, onClick }: { icon: typeof Star; tone: string; title: string; text: string; count?: number; disabled?: boolean; onClick: () => void }) {
+function Tile({ icon: Icon, art, tone, title, text, count, disabled, onClick }: { icon?: typeof Star; art?: IllustrationName; tone?: string; title: string; text: string; count?: number; disabled?: boolean; onClick: () => void }) {
   return (
-    <button type="button" disabled={disabled} onClick={onClick} className="flex cursor-pointer items-start gap-3 rounded-xl border bg-card p-4 text-left transition-colors hover:border-primary/50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border">
-      <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", tone)}><Icon className="h-4.5 w-4.5" /></span>
+    <button type="button" disabled={disabled} onClick={onClick} className="flex cursor-pointer items-start gap-3 rounded-2xl border bg-card/90 backdrop-blur-sm p-4 text-left transition-colors hover:border-primary/50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border">
+      {art ? <Illustration name={art} compact className="mx-0 mb-0 h-14 w-auto shrink-0" /> : Icon ? <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", tone)}><Icon className="h-4.5 w-4.5" /></span> : null}
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-2"><span className="font-medium">{title}</span>{count !== undefined && <span className="text-sm text-muted-foreground">{count}</span>}</span>
         <span className="block text-sm text-muted-foreground">{text}</span>
@@ -90,7 +90,7 @@ export default function PracticeHub() {
           </div>
           <label className="flex items-center gap-2 text-sm">
             <span className="text-muted-foreground">Language</span>
-            <select value={languageId} onChange={(e) => setLanguageId(e.target.value)} className="h-9 max-w-56 rounded-md border bg-background px-2 text-sm" aria-label="Language">
+            <select value={languageId} onChange={(e) => setLanguageId(e.target.value)} className="h-9 max-w-56 rounded-pill border border-input bg-background/80 px-2 text-sm" aria-label="Language">
               <option value="">All languages</option>
               {(languages ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
             </select>
@@ -110,7 +110,7 @@ export default function PracticeHub() {
         </section>
 
         {/* 2. Options that apply to everything below */}
-        <section className="space-y-4 rounded-2xl border p-5" aria-labelledby="opt-h">
+        <section className="space-y-4 rounded-2xl border bg-card/70 backdrop-blur-sm p-5" aria-labelledby="opt-h">
           <div>
             <h2 id="opt-h" className="font-semibold">Session settings</h2>
             <p className="text-sm text-muted-foreground">These apply to every option on this page.</p>
@@ -144,13 +144,13 @@ export default function PracticeHub() {
         <section className="space-y-3" aria-labelledby="what-h">
           <h2 id="what-h" className="font-semibold">Practise something specific</h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Tile icon={RotateCcw} tone="bg-hue-rose/12 text-hue-rose" title="My mistakes" text="Questions you got wrong in the last two weeks." count={o?.mistakes} disabled={!o || o.mistakes === 0 || !user} onClick={() => go({ mistakes: "true" })} />
-            <Tile icon={Star} tone="bg-hue-sun/15 text-hue-sun" title="Starred" text="The questions you marked with a star." count={o?.starred} disabled={!o || o.starred === 0} onClick={() => go({ starred: "true" })} />
-            <Tile icon={Dices} tone="bg-hue-lavender/12 text-hue-lavender" title="Mixed practice" text="Everything, shuffled, with words asked in both directions." count={o?.total} disabled={!o || o.total === 0} onClick={() => go({ all: "true", mix: "1" })} />
-            <Tile icon={Shuffle} tone="bg-hue-ocean/12 text-hue-ocean" title="Everything in order" text="Go through all questions, whether due or not." count={o?.total} disabled={!o || o.total === 0} onClick={() => go({ all: "true" })} />
+            <Tile art="sprout" title="My mistakes" text="Questions you got wrong in the last two weeks." count={o?.mistakes} disabled={!o || o.mistakes === 0 || !user} onClick={() => go({ mistakes: "true" })} />
+            <Tile art="star" title="Starred" text="The questions you marked with a star." count={o?.starred} disabled={!o || o.starred === 0} onClick={() => go({ starred: "true" })} />
+            <Tile art="cards" title="Mixed practice" text="Everything, shuffled, with words asked in both directions." count={o?.total} disabled={!o || o.total === 0} onClick={() => go({ all: "true", mix: "1" })} />
+            <Tile art="blocks" title="Everything in order" text="Go through all questions, whether due or not." count={o?.total} disabled={!o || o.total === 0} onClick={() => go({ all: "true" })} />
             {language && o?.hasScript && (
-              <Link href={`/languages/${language.id}/script`} className="flex items-start gap-3 rounded-xl border bg-card p-4 transition-colors hover:border-primary/50 sm:col-span-2">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-hue-coral/12 text-hue-coral"><PenLine className="h-4.5 w-4.5" /></span>
+              <Link href={`/languages/${language.id}/script`} className="flex items-start gap-3 rounded-2xl border bg-card/90 backdrop-blur-sm p-4 transition-colors hover:border-primary/50 sm:col-span-2">
+                <Illustration name="pen" compact className="mx-0 mb-0 h-14 w-auto shrink-0" />
                 <span><span className="block font-medium">Writing system</span><span className="block text-sm text-muted-foreground">Read and write the characters of {language.name}.</span></span>
               </Link>
             )}
@@ -164,9 +164,9 @@ export default function PracticeHub() {
             {o && o.courseMode !== "off" && language && <p className="text-sm text-muted-foreground">{o.courseMode === "completion" ? "Answer every question in a unit to open the next." : "Get 80% of a unit right to open the next."}</p>}
           </div>
           {!language ? (
-            <div className="rounded-xl border border-dashed p-5 text-center text-sm text-muted-foreground"><Illustration name="globe" className="mb-2 h-24" />Choose a language above to practise it unit by unit.</div>
+            <div className="rounded-2xl border border-dashed p-5 text-center text-sm text-muted-foreground"><Illustration name="globe" className="mb-2 h-24" />Choose a language above to practise it unit by unit.</div>
           ) : !o || o.units.length === 0 ? (
-            <div className="rounded-xl border border-dashed p-5 text-center text-sm text-muted-foreground"><Illustration name="cards" className="mb-2 h-24" />{language.name} has no units yet. Give questions a unit in the question form to group them into lessons.</div>
+            <div className="rounded-2xl border border-dashed p-5 text-center text-sm text-muted-foreground"><Illustration name="cards" className="mb-2 h-24" />{language.name} has no units yet. Give questions a unit in the question form to group them into lessons.</div>
           ) : (
             <ol className="space-y-2">
               {o.units.map((u, i) => {

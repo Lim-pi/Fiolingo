@@ -11,13 +11,11 @@ const GB = "url(#fg-b)"; // ocean to lavender
 const GC = "url(#fg-c)"; // soft accent glass
 const W = "hsl(0 0% 100% / 0.55)";
 const W2 = "hsl(0 0% 100% / 0.28)";
-const SHADOW = "hsl(var(--foreground) / 0.10)";
 
 const ART = {
   /** Open book: no languages yet. */
   book: (
     <>
-      <ellipse cx="80" cy="96" rx="40" ry="4.5" fill={SHADOW} />
       <path d="M80 42C68 33 50 33 36 39V82C50 76 68 76 80 85Z" fill={GA} />
       <path d="M80 42C92 33 110 33 124 39V82C110 76 92 76 80 85Z" fill={GB} opacity="0.9" />
       <rect x="44" y="48" width="26" height="4" rx="2" fill={W} /><rect x="44" y="57" width="20" height="4" rx="2" fill={W2} />
@@ -28,7 +26,6 @@ const ART = {
   /** Signpost: page not found. */
   lost: (
     <>
-      <ellipse cx="80" cy="97" rx="34" ry="4.5" fill={SHADOW} />
       <rect x="76" y="28" width="8" height="68" rx="4" fill={GC} />
       <rect x="46" y="34" width="62" height="20" rx="10" fill={GA} />
       <rect x="62" y="60" width="58" height="20" rx="10" fill={GB} />
@@ -39,7 +36,6 @@ const ART = {
   /** Two people: friends. */
   friends: (
     <>
-      <ellipse cx="80" cy="97" rx="42" ry="4.5" fill={SHADOW} />
       <path d="M38 88a22 22 0 0 1 44 0Z" fill={GA} opacity="0.95" />
       <path d="M78 88a22 22 0 0 1 44 0Z" fill={GB} opacity="0.9" />
       <circle cx="60" cy="52" r="13" fill={GA} /><circle cx="100" cy="52" r="13" fill={GB} />
@@ -50,7 +46,6 @@ const ART = {
   /** Stack of cards: no questions yet. */
   cards: (
     <>
-      <ellipse cx="80" cy="98" rx="38" ry="4.5" fill={SHADOW} />
       <rect x="46" y="34" width="58" height="54" rx="14" fill={GB} opacity="0.75" transform="rotate(-9 75 61)" />
       <rect x="54" y="30" width="58" height="54" rx="14" fill={GC} transform="rotate(7 83 57)" />
       <rect x="50" y="32" width="58" height="56" rx="14" fill={GA} />
@@ -60,7 +55,6 @@ const ART = {
   /** Globe: Discover. */
   globe: (
     <>
-      <ellipse cx="80" cy="98" rx="30" ry="4.5" fill={SHADOW} />
       <circle cx="80" cy="58" r="30" fill={GB} />
       <ellipse cx="80" cy="58" rx="12" ry="30" fill={W2} />
       <rect x="50" y="52" width="60" height="12" rx="6" fill={W2} />
@@ -70,7 +64,6 @@ const ART = {
   /** Check: nothing due. */
   done: (
     <>
-      <ellipse cx="80" cy="98" rx="30" ry="4.5" fill={SHADOW} />
       <circle cx="80" cy="58" r="30" fill={GA} />
       <path d="M66 59l10 10 19-21" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
       <circle cx="42" cy="34" r="4" fill={GB} /><circle cx="122" cy="46" r="5" fill={GC} /><circle cx="116" cy="88" r="3" fill={GA} opacity="0.7" />
@@ -79,7 +72,6 @@ const ART = {
   /** Shelf of books: Library. */
   library: (
     <>
-      <ellipse cx="80" cy="98" rx="44" ry="4.5" fill={SHADOW} />
       <rect x="40" y="40" width="20" height="54" rx="8" fill={GA} />
       <rect x="64" y="28" width="20" height="66" rx="8" fill={GB} />
       <rect x="88" y="46" width="20" height="48" rx="8" fill={GC} />
@@ -90,7 +82,6 @@ const ART = {
   /** Magnifier: search. */
   search: (
     <>
-      <ellipse cx="80" cy="98" rx="34" ry="4.5" fill={SHADOW} />
       <circle cx="74" cy="52" r="25" fill={W2} />
       <circle cx="74" cy="52" r="25" fill="none" stroke={GA} strokeWidth="9" />
       <rect x="92" y="70" width="34" height="11" rx="5.5" fill={GB} transform="rotate(45 92 70)" />
@@ -100,7 +91,6 @@ const ART = {
   /** Trophy: badges. */
   trophy: (
     <>
-      <ellipse cx="80" cy="98" rx="30" ry="4.5" fill={SHADOW} />
       <path d="M56 30H104V52a24 24 0 0 1-48 0Z" fill={GA} />
       <circle cx="50" cy="42" r="10" fill="none" stroke={GC} strokeWidth="6" /><circle cx="110" cy="42" r="10" fill="none" stroke={GC} strokeWidth="6" />
       <rect x="74" y="72" width="12" height="14" rx="3" fill={GB} /><rect x="60" y="84" width="40" height="12" rx="6" fill={GB} />
@@ -110,7 +100,6 @@ const ART = {
   /** Seedling: getting started. */
   sprout: (
     <>
-      <ellipse cx="80" cy="98" rx="30" ry="4.5" fill={SHADOW} />
       <path d="M56 68H104L98 90a8 8 0 0 1-8 6H70a8 8 0 0 1-8-6Z" fill={GB} />
       <rect x="77" y="40" width="6" height="30" rx="3" fill={GC} />
       <path d="M80 56C80 42 66 36 52 40C52 54 66 60 80 56Z" fill={GA} />
@@ -121,7 +110,6 @@ const ART = {
   /** Pen nib: writing systems. */
   pen: (
     <>
-      <ellipse cx="80" cy="98" rx="34" ry="4.5" fill={SHADOW} />
       <path d="M80 24L100 60 80 90 60 60Z" fill={GA} />
       <path d="M80 24L100 60 80 66 60 60Z" fill={W2} />
       <circle cx="80" cy="56" r="5" fill={W} /><rect x="78.500" y="62" width="3" height="26" rx="1.500" fill={W2} />
@@ -131,7 +119,6 @@ const ART = {
   /** Alphabet blocks: dictionary. */
   blocks: (
     <>
-      <ellipse cx="80" cy="98" rx="42" ry="4.5" fill={SHADOW} />
       <rect x="38" y="58" width="36" height="36" rx="11" fill={GA} />
       <rect x="82" y="58" width="36" height="36" rx="11" fill={GB} />
       <rect x="58" y="22" width="36" height="36" rx="11" fill={GC} transform="rotate(-8 76 40)" />
@@ -143,7 +130,6 @@ const ART = {
   /** Star: starred questions. */
   star: (
     <>
-      <ellipse cx="80" cy="98" rx="28" ry="4.500" fill={SHADOW} />
       <path className="art-twinkle" d="M80 24l10.500 21.500 23.500 3.300-17 16.500 4 23.500L80 77.500 59 88.800l4-23.500-17-16.500 23.500-3.300Z" fill={GA} stroke={GA} strokeWidth="8" strokeLinejoin="round" />
       <circle cx="72" cy="48" r="4" fill={W} /><circle cx="122" cy="30" r="3.500" fill={GB} /><circle cx="38" cy="70" r="3" fill={GC} />
     </>
@@ -151,7 +137,6 @@ const ART = {
   /** Flame: streaks. */
   flame: (
     <>
-      <ellipse cx="80" cy="98" rx="26" ry="4.500" fill={SHADOW} />
       <g className="art-flicker"><path d="M80 24C84 40 104 50 104 72a24 24 0 0 1-48 0c0-10 5-17 11-23 1 7 4 11 8 12C75 50 74 36 80 24Z" fill={GA} />
       <path d="M80 62C83 70 92 73 92 82a12 12 0 0 1-24 0c0-6 4-10 8-13 1 3 2 5 4 5 0-4 0-8 0-12Z" fill={W} /></g>
       <circle cx="122" cy="40" r="4" fill={GB} /><circle cx="40" cy="52" r="3" fill={GC} />
@@ -160,7 +145,6 @@ const ART = {
   /** Bell: reminders. */
   bell: (
     <>
-      <ellipse cx="80" cy="98" rx="30" ry="4.500" fill={SHADOW} />
       <g className="art-sway"><path d="M52 78c6-6 8-14 8-26a20 20 0 0 1 40 0c0 12 2 20 8 26Z" fill={GA} />
       <circle cx="80" cy="30" r="5" fill={GC} /><rect x="68" y="82" width="24" height="10" rx="5" fill={GB} />
       <rect x="66" y="46" width="12" height="5" rx="2.500" fill={W} /></g>
@@ -170,7 +154,6 @@ const ART = {
   /** Microphone: speaking practice. */
   mic: (
     <>
-      <ellipse cx="80" cy="98" rx="30" ry="4.500" fill={SHADOW} />
       <path className="art-wave art-wave-1" d="M46 40a40 40 0 0 0 0 36M114 40a40 40 0 0 1 0 36" fill="none" stroke={GB} strokeWidth="3" strokeLinecap="round" />
       <path className="art-wave art-wave-2" d="M36 34a54 54 0 0 0 0 48M124 34a54 54 0 0 1 0 48" fill="none" stroke={GB} strokeWidth="3" strokeLinecap="round" />
       <rect className="art-pulse" x="64" y="24" width="32" height="50" rx="16" fill={GA} />
@@ -183,16 +166,18 @@ const ART = {
 
 export type IllustrationName = keyof typeof ART;
 
-export function Illustration({ name, className }: { name: IllustrationName; className?: string }) {
+export function Illustration({ name, className, compact }: { name: IllustrationName; className?: string; compact?: boolean }) {
   return (
     <svg viewBox="0 0 160 116" role="presentation" aria-hidden="true" className={cn("illustration-float mx-auto mb-6 block h-32 w-auto select-none overflow-visible", className)}>
       <defs>
         <linearGradient id="fg-a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="hsl(var(--primary))" /><stop offset="1" stopColor="hsl(var(--hue-lavender))" /></linearGradient>
         <linearGradient id="fg-b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="hsl(var(--hue-ocean))" /><stop offset="1" stopColor="hsl(var(--hue-lavender))" /></linearGradient>
         <linearGradient id="fg-c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="hsl(var(--primary) / 0.45)" /><stop offset="1" stopColor="hsl(var(--hue-lavender) / 0.35)" /></linearGradient>
+        <radialGradient id="fg-glow"><stop offset="0" stopColor="hsl(var(--primary) / 0.34)" /><stop offset="0.6" stopColor="hsl(var(--hue-lavender) / 0.14)" /><stop offset="1" stopColor="hsl(var(--hue-lavender) / 0)" /></radialGradient>
         <radialGradient id="fg-r"><stop offset="0" stopColor="hsl(var(--primary))" /><stop offset="1" stopColor="hsl(var(--hue-lavender))" /></radialGradient>
       </defs>
-      {[60, 49, 38].map((r, i) => (
+      <circle className="ill-glow" cx="80" cy="60" r={compact ? 56 : 52} fill="url(#fg-glow)" />
+      {!compact && [60, 49, 38].map((r, i) => (
         <circle key={r} className={`ill-ring ill-ring-${i + 1}`} cx="80" cy="58" r={r} fill="none" stroke="url(#fg-a)" strokeWidth="1" />
       ))}
       {ART[name]}

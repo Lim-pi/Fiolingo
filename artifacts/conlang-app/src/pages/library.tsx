@@ -352,7 +352,7 @@ export default function LibraryPage() {
         ) : isLoading ? (
           <div className="grid gap-3 sm:grid-cols-2">{[0, 1, 2, 3].map((n) => <Skeleton key={n} className="h-24 rounded-xl" />)}</div>
         ) : items.length === 0 ? (
-          <div className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
+          <div className="rounded-2xl border border-dashed p-10 text-center text-sm text-muted-foreground">
             <Illustration name="library" className="mb-3" />
             {data?.items.length ? "Nothing matches." : "Your library is empty. Add a PDF, a link or a note."}
           </div>
@@ -362,7 +362,7 @@ export default function LibraryPage() {
               const Icon = ICON[i.kind] ?? FileIcon;
               const hasText = i.saved && i.chars > 0;
               return (
-                <li key={i.key} className="relative flex gap-3 rounded-xl border bg-card p-3">
+                <li key={i.key} className="relative flex gap-3 rounded-2xl border bg-card/90 backdrop-blur-sm p-3">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button size="icon" variant="ghost" className="absolute right-1.5 top-1.5 h-7 w-7 text-muted-foreground" aria-label={`More for ${i.title}`}><MoreHorizontal className="h-4 w-4" /></Button>

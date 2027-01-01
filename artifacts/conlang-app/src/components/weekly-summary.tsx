@@ -60,7 +60,7 @@ export function WeeklySummary({ userId }: { userId: string }) {
               aria-valuemax={100}
               aria-label="Progress to the next level"
             >
-              <div className="h-full rounded-full bg-primary transition-all duration-700" style={{ width: `${pct}%` }} />
+              <div className="h-full rounded-full bg-gradient-to-r from-primary to-hue-lavender/80 transition-all duration-700" style={{ width: `${pct}%` }} />
             </div>
             <div className="mt-1 text-xs text-muted-foreground">
               {level.xpForNextLevel - level.xpIntoLevel} XP to level {level.level + 1}

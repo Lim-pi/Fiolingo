@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 /** Shown when loading something failed, with a way to try again. */
 export function QueryError({ onRetry, what = "this" }: { onRetry?: () => void; what?: string }) {
   return (
-    <div role="alert" className="flex flex-col items-center gap-3 rounded-xl border border-dashed p-8 text-center">
+    <div role="alert" className="flex flex-col items-center gap-3 rounded-2xl border border-dashed p-8 text-center">
       <TriangleAlert className="h-7 w-7 text-muted-foreground" />
       <div>
         <p className="font-medium">Couldn&rsquo;t load {what}</p>

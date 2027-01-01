@@ -32,7 +32,7 @@ export function UnitNotes({ languageId, units, isOwner }: { languageId: number; 
   if (list.length === 0) return null;
 
   return (
-    <details className="group rounded-xl border bg-card p-5" open={notes.length > 0 && !isOwner}>
+    <details className="group rounded-2xl border bg-card/90 backdrop-blur-sm p-5" open={notes.length > 0 && !isOwner}>
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
         <span>
           <span className="flex items-center gap-2 font-semibold"><BookOpen className="h-4 w-4" aria-hidden /> Lessons <span className="text-sm font-normal text-muted-foreground">({notes.length} of {list.length} units)</span></span>

@@ -36,7 +36,7 @@ export function CoursePath({ languageId, course }: { languageId: number; course:
   const finished = course.units.filter((u) => u.unlocked && done(u)).length;
 
   return (
-    <section aria-labelledby="course-heading" className="space-y-3 rounded-xl border bg-card p-5">
+    <section aria-labelledby="course-heading" className="space-y-3 rounded-2xl border bg-card/90 backdrop-blur-sm p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="course-heading" className="font-semibold">Course path</h2>
         <p className="text-sm text-muted-foreground">{finished} of {course.units.length} units finished. {rule}</p>

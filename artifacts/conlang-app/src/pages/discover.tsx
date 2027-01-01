@@ -68,12 +68,12 @@ export default function DiscoverPage() {
         ) : isLoading ? (
           <div className="grid gap-4 sm:grid-cols-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-32 rounded-xl" />)}</div>
         ) : list.length === 0 ? (
-          <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground"><Illustration name="globe" className="mb-3" />{search ? "No public language matches." : "Nothing published yet. Be the first: make a language Public in Settings."}</div>
+          <div className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground"><Illustration name="globe" className="mb-3" />{search ? "No public language matches." : "Nothing published yet. Be the first: make a language Public in Settings."}</div>
         ) : (
           <ul className="grid gap-4 sm:grid-cols-2">
             {list.map((l) => (
               <li key={l.id}>
-                <Link href={`/languages/${l.id}`} className="block h-full rounded-xl border bg-card p-5 transition-colors hover:border-primary/50">
+                <Link href={`/languages/${l.id}`} className="block h-full rounded-2xl border bg-card/90 backdrop-blur-sm p-5 transition-colors hover:border-primary/50">
                   <h2 className="font-serif text-xl font-semibold">{l.name}</h2>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5"><VisibilityChip kind="public" />{(tagMap?.[l.id] ?? []).map((t) => <span key={t} className="rounded-chip bg-secondary px-2 py-0.5 text-xs text-secondary-foreground">{tagLabel(t)}</span>)}</div>
                   <p className="mt-3 line-clamp-2 text-sm text-muted-foreground">{l.description || "No description yet."}</p>

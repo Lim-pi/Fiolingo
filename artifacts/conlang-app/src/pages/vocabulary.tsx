@@ -153,7 +153,7 @@ export default function VocabularyPage() {
   };
 
   const renderRows = (rows: Row[]) => (
-    <div className="divide-y rounded-xl border bg-card">
+    <div className="divide-y rounded-2xl border bg-card/90 backdrop-blur-sm">
       {rows.map((r, i) => {
         const c = r.q.content as Record<string, unknown>;
         const audio = typeof c.audioPath === "string" && c.audioPath ? `${appBase}/api/storage${c.audioPath}` : "";

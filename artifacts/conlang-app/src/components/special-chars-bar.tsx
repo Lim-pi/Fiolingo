@@ -120,7 +120,7 @@ export function SpecialCharsBar({ chars, onInsert, disabled }: SpecialCharsBarPr
       )}
       {toggle}
       {kbOpen && letters.length > 0 && (
-        <div className="mt-1 flex w-full flex-wrap justify-center gap-1.5 rounded-xl border bg-card p-2" role="group" aria-label="Alphabet keyboard">
+        <div className="mt-1 flex w-full flex-wrap justify-center gap-1.5 rounded-2xl border bg-card/90 backdrop-blur-sm p-2" role="group" aria-label="Alphabet keyboard">
           {letters.map((l) => (
             <button key={l} type="button" disabled={disabled} onMouseDown={(e) => e.preventDefault()} onPointerDown={(e) => e.preventDefault()} onClick={() => (onInsert ?? insertIntoField)(l)} className="min-h-10 min-w-10 touch-manipulation rounded-md border border-border bg-background px-2 py-1 text-lg leading-none text-foreground shadow-sm transition hover:border-primary/60 hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40">{l}</button>
           ))}

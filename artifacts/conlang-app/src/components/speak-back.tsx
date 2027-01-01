@@ -13,7 +13,7 @@ export function SpeakBack() {
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
 
   return (
-    <div className="mt-4 flex flex-wrap items-center justify-center gap-3 rounded-xl border border-dashed p-3 text-sm">
+    <div className="mt-4 flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-dashed p-3 text-sm">
       <Illustration name="mic" className="mx-0 mb-0 h-14" />
       <span className="text-muted-foreground">Say it yourself, then compare:</span>
       <AudioRecorder

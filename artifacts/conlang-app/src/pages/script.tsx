@@ -126,7 +126,7 @@ function Session({ chars, mode, count, onExit }: { chars: Char[]; mode: Mode; co
 
   if (!card) {
     return (
-      <div className="space-y-4 rounded-xl border bg-card p-8 text-center">
+      <div className="space-y-4 rounded-2xl border bg-card/90 backdrop-blur-sm p-8 text-center">
         <h2 className="font-serif text-2xl font-bold">Done!</h2>
         <p className="text-muted-foreground">
           {missed.length === 0 ? "No slips this time." : `${total - missed.length} of ${total} right the first time.`}
@@ -149,7 +149,7 @@ function Session({ chars, mode, count, onExit }: { chars: Char[]; mode: Mode; co
   }
 
   return (
-    <div className="space-y-5 rounded-xl border bg-card p-6">
+    <div className="space-y-5 rounded-2xl border bg-card/90 backdrop-blur-sm p-6">
       <div className="flex items-center gap-3">
         <Progress value={(done / total) * 100} className="h-2" />
         <button type="button" onClick={onExit} className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">
@@ -369,12 +369,12 @@ export default function ScriptPage() {
         ) : (
           <>
             {all.length === 0 ? (
-              <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+              <div className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
                 <Illustration name="pen" className="mb-3" />
                 {data?.canEdit ? "No characters yet. Add them below." : "The owner hasn't added a writing system yet."}
               </div>
             ) : (
-              <section className="space-y-4 rounded-xl border bg-card p-5">
+              <section className="space-y-4 rounded-2xl border bg-card/90 backdrop-blur-sm p-5">
                 <h2 className="font-semibold">Practise</h2>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {MODES.filter((m) => m.id !== "meaning" || hasMeanings).map((m) => (
@@ -396,7 +396,7 @@ export default function ScriptPage() {
                 <div className="flex flex-wrap items-center gap-3">
                   <label className="flex items-center gap-2 text-sm text-muted-foreground">
                     Items
-                    <select value={count} onChange={(e) => setCount(Number(e.target.value))} className="rounded-md border bg-background px-2 py-1 text-sm text-foreground">
+                    <select value={count} onChange={(e) => setCount(Number(e.target.value))} className="rounded-pill border border-input bg-background/80 px-2 py-1 text-sm text-foreground">
                       {[5, 10, 20, 50].map((n) => <option key={n} value={n}>{n}</option>)}
                     </select>
                   </label>
@@ -426,7 +426,7 @@ export default function ScriptPage() {
             )}
 
             {data?.canEdit && (
-              <section className="space-y-3 rounded-xl border bg-card p-5">
+              <section className="space-y-3 rounded-2xl border bg-card/90 backdrop-blur-sm p-5">
                 <div className="flex items-center justify-between">
                   <h2 className="font-semibold">Edit characters</h2>
                   {!editing && <Button variant="outline" size="sm" onClick={() => { setRows(all.length ? all : [{ ...EMPTY }]); setEditing(true); }}>{all.length ? "Edit" : "Add characters"}</Button>}

@@ -56,7 +56,7 @@ function EntryForm({ draft, onChange, onSubmit, onCancel, submitLabel, busy, fon
       <div className="grid gap-2 sm:grid-cols-[1fr_1fr_9rem]">
         <Input value={draft.form} onChange={(e) => onChange({ ...draft, form: e.target.value })} placeholder="Word" aria-label="Word" style={font ? { fontFamily: font } : undefined} maxLength={80} />
         <Input value={draft.pronunciation} onChange={(e) => onChange({ ...draft, pronunciation: e.target.value })} placeholder="Pronunciation (IPA)" aria-label="Pronunciation (IPA)" maxLength={120} />
-        <select value={draft.pos} onChange={(e) => onChange({ ...draft, pos: e.target.value })} aria-label="Part of speech" className="h-9 rounded-md border bg-background px-2 text-sm">
+        <select value={draft.pos} onChange={(e) => onChange({ ...draft, pos: e.target.value })} aria-label="Part of speech" className="h-9 rounded-pill border border-input bg-background/80 px-2 text-sm">
           <option value="">Type…</option>
           {POS_LIST.map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
@@ -289,12 +289,12 @@ export default function WordsPage() {
         </header>
 
         {isOwner && adding && (
-          <section className="space-y-3 rounded-xl border bg-card p-4">
+          <section className="space-y-3 rounded-2xl border bg-card/90 backdrop-blur-sm p-4">
             <EntryForm draft={draft} onChange={setDraft} onSubmit={() => add.mutate(draft)} onCancel={() => setAdding(false)} submitLabel="Add word" busy={add.isPending || !!dupe} font={font} existing={dupe} />
           </section>
         )}
         {isOwner && suggestions.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed p-3 text-sm text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-dashed p-3 text-sm text-muted-foreground">
             <span>{suggestions.length} word{suggestions.length === 1 ? "" : "s"} from your questions {suggestions.length === 1 ? "is" : "are"} not in the dictionary yet.</span>
             <Button type="button" size="sm" variant="outline" disabled={importAll.isPending} onClick={() => importAll.mutate()}><DownloadCloud className="mr-2 h-4 w-4" />Add them</Button>
           </div>
@@ -342,7 +342,7 @@ export default function WordsPage() {
         {isLoading ? (
           <Skeleton className="h-40 w-full rounded-xl" />
         ) : groups.length === 0 ? (
-          <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+          <div className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
             <Illustration name="blocks" className="mb-3" />
             {search || posFilter ? "No entry matches." : isOwner ? "The dictionary is empty. Add a word, or import the ones from your questions." : "No entries yet."}
           </div>
@@ -351,7 +351,7 @@ export default function WordsPage() {
             {groups.map((g) => (
               <section key={g.label}>
                 <h2 className={cn("mb-1.5 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground", reverse && "normal-case tracking-normal text-sm text-foreground")}>{g.label}</h2>
-                <ul className="divide-y rounded-xl border bg-card">
+                <ul className="divide-y rounded-2xl border bg-card/90 backdrop-blur-sm">
                   {"entries" in g
                     ? g.entries.map((w) => <li key={w.id} className="p-3">{entryView(w)}</li>)
                     : g.reverse.map(({ w, note }) => (

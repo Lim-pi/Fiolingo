@@ -115,7 +115,7 @@ export default function FriendsPage() {
         ) : (
           <>
             <section className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-3 rounded-xl border bg-card p-5">
+              <div className="space-y-3 rounded-2xl border bg-card/90 backdrop-blur-sm p-5">
                 <h2 className="font-semibold">Your friend code</h2>
                 <div className="flex items-center gap-2">
                   <code className="flex-1 rounded-md bg-muted px-3 py-2 text-center font-mono text-lg tracking-widest" data-testid="friend-code">
@@ -133,7 +133,7 @@ export default function FriendsPage() {
                 </button>
               </div>
               <form
-                className="space-y-3 rounded-xl border bg-card p-5"
+                className="space-y-3 rounded-2xl border bg-card/90 backdrop-blur-sm p-5"
                 onSubmit={(e) => {
                   e.preventDefault();
                   if (code.trim()) send.mutate();
@@ -161,7 +161,7 @@ export default function FriendsPage() {
               <section className="space-y-2">
                 <h2 className="text-lg font-semibold">Requests</h2>
                 {incoming.map((r) => (
-                  <div key={r.friendshipId} className="flex items-center gap-3 rounded-xl border bg-card p-3">
+                  <div key={r.friendshipId} className="flex items-center gap-3 rounded-2xl border bg-card/90 backdrop-blur-sm p-3">
                     <Avatar name={r.displayName} src={r.profileImageUrl} />
                     <p className="flex-1 font-medium">{r.displayName}</p>
                     <Button size="sm" onClick={() => accept.mutate(r.friendshipId)}><Check className="mr-1 h-4 w-4" />Accept</Button>
@@ -179,9 +179,9 @@ export default function FriendsPage() {
                 ))}
               </div>
               {data.friends.length === 0 ? (
-                <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground"><Illustration name="friends" className="mb-2" />No friends yet. Swap codes to add one.</div>
+                <div className="rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground"><Illustration name="friends" className="mb-2" />No friends yet. Swap codes to add one.</div>
               ) : (
-                <div className="divide-y rounded-xl border bg-card">
+                <div className="divide-y rounded-2xl border bg-card/90 backdrop-blur-sm">
                   {board.map(({ c, xp }, i) => {
                     const friend = data.friends.find((f) => f.userId === c.userId);
                     return (
@@ -225,7 +225,7 @@ export default function FriendsPage() {
               )}
             </section>
 
-            <section className="space-y-3 rounded-xl border bg-card p-5">
+            <section className="space-y-3 rounded-2xl border bg-card/90 backdrop-blur-sm p-5">
               <h2 className="flex items-center gap-2 font-semibold"><ShieldCheck className="h-5 w-5 text-primary" />Privacy</h2>
               <p className="text-sm text-muted-foreground">
                 Friends see your first name and last initial, photo, level, XP, streak and badges. They never see your languages, questions, answers or email.
