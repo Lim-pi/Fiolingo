@@ -52,10 +52,13 @@ router.get("/practice/overview", async (req, res): Promise<void> => {
     .leftJoin(questionStarsTable, userId ? and(eq(questionStarsTable.questionId, questionsTable.id), eq(questionStarsTable.userId, userId)) : sql`false`)
     .where(and(visible, sql`COALESCE(${questionStarsTable.isStarred}, ${questionsTable.isStarred}) = true`));
 
-  const metaRows = await db.select({ type: questionsTable.type, tags: questionsTable.tags }).from(questionsTable).where(visible);
+  const metaRows = await db.select({ type: questionsTable.type, tags: questionsTable.tags, content: questionsTable.content }).from(questionsTable).where(visible);
   const types = new Map<string, number>();
   const tags = new Map<string, number>();
+  let reading = 0;
   for (const r of metaRows) {
+    const ps = (r.content as Record<string, unknown> | null)?.passage;
+    if (typeof ps === "string" && ps.trim()) reading++;
     types.set(r.type, (types.get(r.type) ?? 0) + 1);
     for (const t of r.tags ?? []) tags.set(t, (tags.get(t) ?? 0) + 1);
   }
@@ -82,6 +85,7 @@ router.get("/practice/overview", async (req, res): Promise<void> => {
     mistakes,
     starred: starRow?.n ?? 0,
     total: metaRows.length,
+    reading,
     unassigned: unitRows.filter((u) => !u.unit).reduce((a, u) => a + u.total, 0),
     courseMode,
     hasScript,

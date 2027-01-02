@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 interface Unit { name: string; total: number; due: number; known: number; attempted: number; unlocked: boolean; needs: string | null }
 interface Overview {
-  due: number; mistakes: number; starred: number; total: number; unassigned: number;
+  due: number; mistakes: number; starred: number; total: number; reading?: number; unassigned: number;
   courseMode: "off" | "completion" | "accuracy"; hasScript: boolean;
   units: Unit[]; tags: { tag: string; total: number }[]; types: { type: string; total: number }[];
 }
@@ -50,6 +50,7 @@ export default function PracticeHub() {
   const { data: languages } = useListLanguages({ query: { queryKey: ["languages-for-hub", user?.id], staleTime: 60_000 } });
   const [languageId, setLanguageId] = useState<string>(readLang);
   const [types, setTypes] = useState<string[]>([]);
+  const [reading, setReading] = useState(false);
   const [limit, setLimit] = useState(0);
   const [shuffle, setShuffle] = useState(false);
 
@@ -73,6 +74,7 @@ export default function PracticeHub() {
     if (languageId) p.set("languageId", languageId);
     for (const [k, v] of Object.entries(extra)) p.set(k, v);
     if (types.length) p.set("types", types.join(","));
+    if (reading) p.set("reading", "1");
     if (limit) p.set("limit", String(limit));
     if (shuffle) p.set("shuffle", "1");
     setLocation(`/practice?${p}`);
@@ -124,6 +126,11 @@ export default function PracticeHub() {
                   {typeLabel(t.type)} <span className="opacity-70">{t.total}</span>
                 </Chip>
               ))}
+              {(o?.reading ?? 0) > 0 && (
+                <Chip active={reading} onClick={() => setReading(!reading)}>
+                  Reading practice only <span className="opacity-70">{o?.reading}</span>
+                </Chip>
+              )}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-x-8 gap-y-3">

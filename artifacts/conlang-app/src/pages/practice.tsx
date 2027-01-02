@@ -206,6 +206,7 @@ function PracticeSession() {
   // Hub options: only some question types, a card limit, and plain shuffling.
   const typeFilter = (urlParams.get("types") ?? "").split(",").filter(Boolean);
   const typeKey = typeFilter.join(",");
+  const readingOnly = urlParams.get("reading") === "1";
   const cardLimit = Math.max(0, parseInt(urlParams.get("limit") ?? "", 10) || 0);
   const shuffleOnly = urlParams.get("shuffle") === "1";
 
@@ -301,10 +302,11 @@ function PracticeSession() {
       return card;
     });
 
-    const ofTypes = typeKey ? processed.filter((c) => typeKey.split(",").includes(c.question.type)) : processed;
+    const byType = typeKey ? processed.filter((c) => typeKey.split(",").includes(c.question.type)) : processed;
+    const ofTypes = readingOnly ? byType.filter((c) => { const ps = (c.question.content as Record<string, unknown> | null)?.passage; return typeof ps === "string" && ps.trim() !== ""; }) : byType;
     const ordered = isFiltered || mix || shuffleOnly ? fisherYates(ofTypes) : ofTypes;
     setCards(cardLimit ? ordered.slice(0, cardLimit) : ordered);
-  }, [dueCardsData, listQuestionsData, mistakeCardsData, isSrs, isMistakes, isAuthenticated, authLoading, isFiltered, cards, dueFetching, typeKey, cardLimit, shuffleOnly]);
+  }, [dueCardsData, listQuestionsData, mistakeCardsData, isSrs, isMistakes, isAuthenticated, authLoading, isFiltered, cards, dueFetching, typeKey, readingOnly, cardLimit, shuffleOnly]);
 
   useEffect(() => {
     if (authLoading) return;
