@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { makeSorter } from "@/lib/alphabet";
 import { normForm, POS_LIST, POS_SHORT, sensesOf, tokenize, useWords, wordsKey, type Sense, type Word } from "@/lib/words";
 import { rowsFor, type Row } from "@/pages/vocabulary";
+import { usePhonology } from "@/pages/phonology";
 
 const fold = (v: string) => v.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -39,7 +40,8 @@ const toBody = (d: Draft) => ({
   variants: d.variants.split(/\s*,\s*/).map((v) => v.trim()).filter(Boolean),
 });
 
-function EntryForm({ draft, onChange, onSubmit, onCancel, submitLabel, busy, font, existing }: {
+function EntryForm({ draft, onChange, onSubmit, onCancel, submitLabel, busy, font, existing, ipa }: {
+  ipa?: string[];
   draft: Draft; onChange: (d: Draft) => void; onSubmit: () => void; onCancel?: () => void; submitLabel: string; busy: boolean; font?: string; existing?: Word;
 }) {
   const { toast } = useToast();
@@ -61,6 +63,13 @@ function EntryForm({ draft, onChange, onSubmit, onCancel, submitLabel, busy, fon
           {POS_LIST.map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
       </div>
+      {ipa && ipa.length > 0 && (
+        <div className="flex flex-wrap gap-1" aria-label="Insert a sound">
+          {ipa.map((s) => (
+            <button key={s} type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => onChange({ ...draft, pronunciation: draft.pronunciation + s })} className="h-7 min-w-7 rounded-full border bg-background/80 px-1.5 text-sm hover:bg-accent">{s}</button>
+          ))}
+        </div>
+      )}
       {existing && <p className="text-xs text-amber-600 dark:text-amber-400">“{draft.form}” is already in the list.</p>}
       <div className="space-y-2">
         <p className="text-xs font-medium text-muted-foreground">Meanings</p>
@@ -120,6 +129,8 @@ export default function WordsPage() {
   const listParams = { languageId };
   const { data: questions } = useListQuestions(listParams, { query: { enabled: !isNaN(languageId), queryKey: getListQuestionsQueryKey(listParams) } });
   const font = useConlangFont(language?.fontPath, language?.id);
+  const { data: phon } = usePhonology(Number(language?.id ?? NaN));
+  const ipaList = phon ? [...phon.consonants, ...phon.vowels, ...phon.extra] : [];
   const isOwner = !!user && !!language && language.ownerId === user.id;
   const native = language?.nativeLanguage || "English";
 
@@ -214,7 +225,7 @@ export default function WordsPage() {
     const examples = open === w.id ? examplesFor(w, allRows).slice(0, 4) : [];
     const senses = sensesOf(w);
     return editing?.id === w.id ? (
-      <EntryForm draft={editing.draft} onChange={(d) => setEditing({ id: w.id, draft: d })} onSubmit={() => update.mutate({ id: w.id, d: editing.draft })} onCancel={() => setEditing(null)} submitLabel="Save" busy={update.isPending} font={font} />
+      <EntryForm draft={editing.draft} onChange={(d) => setEditing({ id: w.id, draft: d })} onSubmit={() => update.mutate({ id: w.id, d: editing.draft })} onCancel={() => setEditing(null)} submitLabel="Save" busy={update.isPending} font={font} ipa={ipaList} />
     ) : (
       <div>
         <div className="flex items-start gap-3">
@@ -290,7 +301,7 @@ export default function WordsPage() {
 
         {isOwner && adding && (
           <section className="space-y-3 rounded-2xl border bg-card/90 p-4">
-            <EntryForm draft={draft} onChange={setDraft} onSubmit={() => add.mutate(draft)} onCancel={() => setAdding(false)} submitLabel="Add word" busy={add.isPending || !!dupe} font={font} existing={dupe} />
+            <EntryForm draft={draft} onChange={setDraft} onSubmit={() => add.mutate(draft)} onCancel={() => setAdding(false)} submitLabel="Add word" busy={add.isPending || !!dupe} font={font} existing={dupe} ipa={ipaList} />
           </section>
         )}
         {isOwner && suggestions.length > 0 && (

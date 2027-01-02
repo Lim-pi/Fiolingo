@@ -26,6 +26,7 @@ import LibraryPage from "@/pages/library";
 import SettingsPage from "@/pages/settings";
 import FriendsPage from "@/pages/friends";
 import ScriptPage from "@/pages/script";
+import PhonologyPage from "@/pages/phonology";
 import { PrivacyPage, TermsPage } from "@/pages/legal";
 
 // Fail fast enough that an error message appears within a few seconds, with one automatic retry.
@@ -49,6 +50,7 @@ function Router() {
       <Route path="/languages/:id/dictionary" component={DictionaryPage} />
       <Route path="/discover" component={DiscoverPage} />
       <Route path="/languages/:id/script" component={ScriptPage} />
+      <Route path="/languages/:id/sounds" component={PhonologyPage} />
       <Route path="/languages/:id" component={LanguageDetailPage} />
       <Route path="/practice" component={PracticeRoute} />
       <Route path="/questions" component={QuestionsList} />

@@ -6,7 +6,7 @@ import { CoursePath, useCourse } from "@/components/course-path";
 import { SyncBanner } from "@/components/sync-banner";
 import { UnitNotes } from "@/components/unit-notes";
 import { useConfirm } from "@/components/confirm-dialog";
-import { BookText, PenLine } from "lucide-react";
+import { AudioLines, BookText, PenLine } from "lucide-react";
 import { NewQuestionButton, NewQuestionDialog } from "@/components/new-question-dialog";
 import { Layout } from "@/components/layout";
 import { Link, useLocation, useParams } from "wouter";
@@ -378,6 +378,12 @@ export default function LanguageDetailPage() {
                   <Button size="default" variant="outline" className="bg-background">
                     <PenLine className="mr-2 h-4 w-4" />
                     Writing system
+                  </Button>
+                </Link>
+                <Link href={`/languages/${language.id}/sounds`}>
+                  <Button size="default" variant="outline" className="bg-background">
+                    <AudioLines className="mr-2 h-4 w-4" />
+                    Sounds
                   </Button>
                 </Link>
                 <Link href={`/languages/${language.id}/words`}>

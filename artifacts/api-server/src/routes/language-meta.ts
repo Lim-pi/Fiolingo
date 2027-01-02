@@ -127,4 +127,30 @@ router.delete("/languages/:id/related/:otherId", async (req, res): Promise<void>
   res.json({ ok: true });
 });
 
+const cleanList = (v: unknown): string[] =>
+  Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string").map((x) => x.trim().slice(0, 8)).filter(Boolean))].slice(0, 300) : [];
+
+// The sound inventory (IPA symbols) of a language.
+router.get("/languages/:id/phonology", async (req, res): Promise<void> => {
+  res.setHeader("Cache-Control", "no-store, private");
+  const id = Number(req.params.id);
+  const lang = await visibleLanguage(id, req.user?.id);
+  if (!lang) { res.status(404).json({ error: "Language not found" }); return; }
+  const [meta] = await db.select({ phonology: languageMetaTable.phonology }).from(languageMetaTable).where(eq(languageMetaTable.languageId, id));
+  let data: { consonants?: unknown; vowels?: unknown; extra?: unknown } = {};
+  try { data = meta?.phonology ? JSON.parse(meta.phonology) : {}; } catch { data = {}; }
+  res.json({ canEdit: !!req.user && lang.ownerId === req.user.id, consonants: cleanList(data.consonants), vowels: cleanList(data.vowels), extra: cleanList(data.extra) });
+});
+
+router.put("/languages/:id/phonology", async (req, res): Promise<void> => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Sign in first." }); return; }
+  const id = Number(req.params.id);
+  if (!(await ownLanguage(id, req.user.id))) { res.status(404).json({ error: "Language not found" }); return; }
+  const out = { consonants: cleanList(req.body?.consonants), vowels: cleanList(req.body?.vowels), extra: cleanList(req.body?.extra) };
+  const phonology = JSON.stringify(out);
+  await db.insert(languageMetaTable).values({ languageId: id, phonology })
+    .onConflictDoUpdate({ target: languageMetaTable.languageId, set: { phonology, updatedAt: new Date() } });
+  res.json({ canEdit: true, ...out });
+});
+
 export default router;

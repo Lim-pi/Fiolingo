@@ -7,6 +7,8 @@ export const languageMetaTable = pgTable("language_meta", {
   tags: text("tags").array().notNull().default([]),
   // Letters in dictionary order, space separated; a digraph such as "ng" is one letter.
   alphabet: text("alphabet"),
+  // Sound inventory as JSON: { consonants: string[], vowels: string[], extra: string[] } of IPA symbols.
+  phonology: text("phonology"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
