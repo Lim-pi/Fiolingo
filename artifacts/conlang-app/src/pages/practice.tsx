@@ -1,6 +1,7 @@
 import { SpeakBack } from "@/components/speak-back";
 import { GlossText } from "@/components/gloss-text";
 import { Illustration } from "@/components/illustration";
+import { PassageCard } from "@/components/passage-card";
 import { useUnitNotes } from "@/components/unit-notes";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useConlangFont } from "@/lib/conlang-font";
@@ -506,6 +507,8 @@ function PracticeSession() {
   }
 
   const currentCard = cards![currentIndex];
+  const passageRaw = (currentCard.question.content as Record<string, unknown> | null)?.passage;
+  const passage = typeof passageRaw === "string" && passageRaw.trim() ? passageRaw : "";
   const progress = (currentIndex / cards!.length) * 100;
   const currentId = currentCard.question.id;
   const isStarred = starredOverrides[currentId] ?? currentCard.question.starred ?? false;
@@ -554,8 +557,9 @@ function PracticeSession() {
         </div>
       </header>
 
-      <main className="flex-1 flex flex-col items-center p-4 sm:p-8 max-w-3xl mx-auto w-full">
-        <div className="w-full flex-1 flex flex-col justify-center max-w-2xl mx-auto py-8">
+      <main className={cn("flex-1 flex flex-col items-center p-4 sm:p-8 mx-auto w-full", passage ? "max-w-6xl" : "max-w-3xl")}>
+        <div className={cn("w-full flex-1 flex flex-col justify-center mx-auto py-8", passage ? "lg:grid lg:grid-cols-2 lg:gap-x-8 lg:auto-rows-min lg:content-center lg:[&>*:not([data-passage])]:col-start-2" : "max-w-2xl")}>
+          {passage && <PassageCard passage={passage} fontPath={(allLanguages ?? []).find((l) => l.id === currentCard.question.languageId)?.fontPath} languageId={currentCard.question.languageId} className="mb-5 lg:sticky lg:top-24 lg:col-start-1 lg:row-span-6 lg:row-start-1 lg:mb-0" />}
           {(currentCard.retry ?? 0) > 0 && (
             <p className="mb-4 text-center text-xs font-medium uppercase tracking-wide text-muted-foreground">
               Another try — you missed this one earlier

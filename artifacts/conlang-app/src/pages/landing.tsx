@@ -19,7 +19,7 @@ const FEATURES: { art: IllustrationName; title: string; text: string }[] = [
   { art: "cards", title: "Spaced repetition", text: "Type the answer, fill the blank, order words, complete paradigm tables. Cards you miss come back sooner." },
   { art: "blocks", title: "A real dictionary", text: "Words with senses, parts of speech, IPA and variants. Import and export CSV or FLEx (LIFT) files." },
   { art: "pen", title: "Writing systems", text: "Teach your own script: glyphs, readings, custom fonts and drawn characters, with drills for each." },
-  { art: "mic", title: "Sounds and speaking", text: "Map out your consonants and vowels, attach audio to words and practise saying them out loud." },
+  { art: "wave", title: "Sounds and speaking", text: "Map out your consonants and vowels, attach audio to words and practise saying them out loud." },
   { art: "globe", title: "Share and discover", text: "Keep a language private, publish it, or copy someone else’s course to learn from." },
   { art: "medal", title: "Progress you can see", text: "Streaks, XP, badges, a daily goal and a heatmap of every day you practised." },
 ];

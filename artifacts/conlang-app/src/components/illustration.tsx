@@ -190,6 +190,24 @@ const ART = {
       <circle cx="116" cy="30" r="5" fill={GB} /><circle cx="44" cy="86" r="4" fill={GC} />
     </>
   ),
+  /** Scroll: reading practice. */
+  scroll: (
+    <>
+      <rect x="44" y="30" width="72" height="56" rx="10" fill={GB} opacity="0.55" />
+      <rect x="50" y="24" width="60" height="60" rx="10" fill={GA} />
+      <rect x="44" y="20" width="72" height="12" rx="6" fill={GC} /><rect x="44" y="78" width="72" height="12" rx="6" fill={GC} />
+      <rect x="60" y="44" width="40" height="4" rx="2" fill={W} /><rect x="60" y="54" width="32" height="4" rx="2" fill={W2} /><rect x="60" y="64" width="38" height="4" rx="2" fill={W2} />
+      <circle className="art-twinkle" cx="118" cy="40" r="5" fill={GB} />
+    </>
+  ),
+  /** Sound bars: phonology. */
+  wave: (
+    <>
+      {[[44, 40], [58, 24], [72, 12], [86, 30], [100, 18], [114, 42]].map(([x, h], i) => (
+        <rect key={x} className={`art-eq art-eq-${(i % 3) + 1}`} x={x} y={58 - h / 2 - 8} width="8" height={h + 16} rx="4" fill={i % 2 ? GB : GA} />
+      ))}
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IllustrationName = keyof typeof ART;

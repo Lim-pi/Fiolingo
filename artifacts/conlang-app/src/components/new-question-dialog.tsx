@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { AlignLeft, Grid3x3, Highlighter, Languages, Link2, ListChecks, TextCursorInput, Type, type LucideIcon } from "lucide-react";
+import { AlignLeft, BookOpen, Grid3x3, Highlighter, Languages, Link2, ListChecks, TextCursorInput, Type, type LucideIcon } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
@@ -27,9 +27,10 @@ export function NewQuestionDialog({
   languageId?: number | null;
 }) {
   const [, setLocation] = useLocation();
-  const go = (type: string) => {
+  const go = (type: string, reading = false) => {
     onOpenChange(false);
     const q = new URLSearchParams({ type });
+    if (reading) q.set("reading", "1");
     if (languageId) q.set("languageId", String(languageId));
     setLocation(`/questions/new?${q}`);
   };
@@ -56,6 +57,17 @@ export function NewQuestionDialog({
               </span>
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => go("type_answer", true)}
+            className="flex cursor-pointer items-start gap-3 rounded-lg border-2 border-border p-3 text-left transition-colors hover:border-primary/50 hover:bg-primary/5 sm:col-span-2"
+          >
+            <BookOpen className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+            <span className="min-w-0">
+              <span className="block text-sm font-medium">Reading practice</span>
+              <span className="block text-xs text-muted-foreground">A text to read beside a question about it. You can add several questions about the same text.</span>
+            </span>
+          </button>
         </div>
       </DialogContent>
     </Dialog>

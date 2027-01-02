@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { Illustration } from "@/components/illustration";
 
 export interface Phonology { canEdit: boolean; consonants: string[]; vowels: string[]; extra: string[] }
 
@@ -108,6 +109,7 @@ export default function PhonologyPage() {
               {!empty && ` ${cons.length} consonants, ${vow.length} vowels.`}
             </p>
           </div>
+          <Illustration name="wave" compact className="hidden h-16 w-16 sm:block" />
           {edit && <Button onClick={() => save.mutate()} disabled={!dirty || save.isPending}>{save.isPending ? "Saving…" : "Save sounds"}</Button>}
         </header>
 

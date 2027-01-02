@@ -408,3 +408,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: hsl(var(--primary));
 @keyframes art-beat { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3.5deg); } }
 @media (prefers-reduced-motion: reduce) { .art-page, .art-fan, .art-squash, .art-scan, .art-leaf, .art-write, .art-tilt, .art-pop, .art-beat { animation: none; } }
 .art-still, .art-still * { animation: none !important; }
+
+.art-eq { transform-box: fill-box; transform-origin: 50% 50%; animation: art-eq 2.6s ease-in-out infinite; }
+.art-eq-2 { animation-delay: -0.9s; } .art-eq-3 { animation-delay: -1.7s; }
+@keyframes art-eq { 0%, 100% { opacity: .95; } 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .art-eq { animation: none; } }

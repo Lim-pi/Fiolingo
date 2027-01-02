@@ -13,6 +13,7 @@ import {
 import type { Question } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -81,6 +82,8 @@ interface FormState {
   promptOverridden: boolean;
   tags: string;
   unit: string;
+  // optional text the question is about (reading practice)
+  passage: string;
   // multiple_choice
   options: string[];
   correctIndex: number;
@@ -139,6 +142,7 @@ function defaultState(): FormState {
     promptOverridden: false,
     tags: "",
     unit: "",
+    passage: "",
     options: ["", "", "", ""],
     correctIndex: 0,
     sentence: "",
@@ -203,6 +207,7 @@ function stateFromQuestion(q: Question): FormState {
     promptOverridden: true, // when editing, always treat prompt as custom
     tags: q.tags.join(", "),
     unit: q.unit ?? "",
+    passage: typeof c.passage === "string" ? c.passage : "",
     options: rawOptions.length > 0 ? rawOptions : ["", "", "", ""],
     correctIndex: (c.correctIndex as number) ?? 0,
     sentence: (c.sentence as string) ?? "",
@@ -428,6 +433,8 @@ function buildContent(state: FormState, report: (msg: string) => void): Record<s
       ...(state.glossMode === "pick" && distractors.length > 0 ? { distractors } : {}),
     };
   }
+
+  if (state.passage.trim()) content = { ...content, passage: state.passage.trim() };
 
   if (state.audioPath.trim()) {
     content = {
@@ -824,6 +831,12 @@ function QuestionForm({
           clearDraft();
           queryClient.invalidateQueries({ queryKey: getListQuestionsQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetDueCardsQueryKey() });
+          if (addAnotherRef.current) {
+            setState({ ...defaultState(), languageId: state.languageId, type: state.type, unit: state.unit, tags: state.tags, passage: state.passage });
+            toast({ title: "Question created", description: "Add another one about the same text." });
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            return;
+          }
           toast({ title: "Question created" });
           setLocation("/questions");
         },
@@ -834,6 +847,7 @@ function QuestionForm({
     }
   };
 
+  const addAnotherRef = useRef(false);
   const isSubmitting = createQuestion.isPending || updateQuestion.isPending;
 
   // Preview: try the question as a learner would, before saving.
@@ -1048,6 +1062,23 @@ function QuestionForm({
                 <datalist id="unit-options">
                   {unitSuggestions.map(u => <option key={u} value={u} />)}
                 </datalist>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="passage">
+                  Text to read{" "}
+                  <span className="text-muted-foreground font-normal text-xs">
+                    (optional, shown next to the question for reading practice)
+                  </span>
+                </Label>
+                <Textarea
+                  id="passage"
+                  value={state.passage}
+                  onChange={e => set({ passage: e.target.value })}
+                  placeholder="Paste a short text in your language. Questions can then ask about it."
+                  rows={state.passage || new URLSearchParams(window.location.search).get("reading") ? 6 : 3}
+                  maxLength={6000}
+                />
               </div>
 
               <div className="grid gap-2">
@@ -1347,7 +1378,12 @@ function QuestionForm({
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={isSubmitting}>
+            {!isEditing && state.passage.trim() && (
+              <Button type="submit" variant="outline" disabled={isSubmitting} onClick={() => { addAnotherRef.current = true; }}>
+                Create and add another about this text
+              </Button>
+            )}
+            <Button type="submit" disabled={isSubmitting} onClick={() => { addAnotherRef.current = false; }}>
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {isEditing ? "Save Changes" : "Create Question"}
             </Button>
