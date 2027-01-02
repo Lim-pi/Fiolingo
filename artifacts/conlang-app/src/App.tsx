@@ -7,6 +7,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
+import LandingPage from "@/pages/landing";
+import { Skeleton } from "@/components/ui/skeleton";
 import Practice from "@/pages/practice";
 import PracticeHub from "@/pages/practice-hub";
 import QuestionsList from "@/pages/questions";
@@ -43,7 +45,7 @@ function PracticeRoute() {
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={Dashboard} />
+      <Route path="/" component={Home} />
       <Route path="/languages" component={LanguagesPage} />
       <Route path="/languages/:id/vocabulary" component={VocabularyPage} />
       <Route path="/languages/:id/words" component={WordsPage} />
@@ -69,6 +71,12 @@ function Router() {
       <Route component={NotFound} />
     </Switch>
   );
+}
+
+function Home() {
+  const { isAuthenticated, isLoading } = useAuth();
+  if (isLoading) return <div className="p-6"><Skeleton className="h-40 w-full max-w-3xl rounded-2xl" /></div>;
+  return isAuthenticated ? <Dashboard /> : <LandingPage />;
 }
 
 function AppTour() {

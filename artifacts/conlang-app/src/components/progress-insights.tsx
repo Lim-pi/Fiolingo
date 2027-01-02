@@ -41,26 +41,26 @@ export function ProgressInsights({ userId }: { userId: string }) {
         </div>
 
         <div className="grid grid-cols-3 gap-3 text-center">
-          <div className="rings-corner [--rc:hsl(var(--primary)/0.3)] overflow-hidden rounded-xl bg-gradient-to-br from-primary/15 to-grad-2/10 p-3">
-            <Illustration name="flame" compact className="mx-auto mb-1 h-11 w-11" />
-            <div className="bg-gradient-to-r from-primary to-grad-2 bg-clip-text text-2xl font-bold text-transparent">{stats?.streakDays ?? 0}</div>
+          <div className="rounded-xl bg-secondary/40 px-3 py-2.5">
+            <Illustration name="flame" compact className="mx-auto h-9 w-9" />
+            <div className="text-xl font-semibold">{stats?.streakDays ?? 0}</div>
             <div className="text-xs text-muted-foreground">day streak</div>
           </div>
-          <div className="rings-corner [--rc:hsl(var(--hue-ocean)/0.3)] overflow-hidden rounded-xl bg-gradient-to-br from-hue-ocean/15 to-grad-2/10 p-3">
-            <Illustration name="spark" compact className="mx-auto mb-1 h-11 w-11" />
-            <div className="bg-gradient-to-r from-hue-ocean to-grad-2 bg-clip-text text-2xl font-bold text-transparent">{weekReviews}</div>
+          <div className="rounded-xl bg-secondary/40 px-3 py-2.5">
+            <Illustration name="spark" compact className="mx-auto h-9 w-9" />
+            <div className="text-xl font-semibold">{weekReviews}</div>
             <div className="text-xs text-muted-foreground">answers this week</div>
           </div>
-          <div className="rings-corner [--rc:hsl(var(--hue-sage)/0.3)] overflow-hidden rounded-xl bg-gradient-to-br from-hue-sage/15 to-hue-ocean/10 p-3">
-            <Illustration name="target" compact className="mx-auto mb-1 h-11 w-11" />
-            <div className="bg-gradient-to-r from-hue-sage to-hue-ocean bg-clip-text text-2xl font-bold text-transparent">{insights.activeDays}</div>
+          <div className="rounded-xl bg-secondary/40 px-3 py-2.5">
+            <Illustration name="target" compact className="mx-auto h-9 w-9" />
+            <div className="text-xl font-semibold">{insights.activeDays}</div>
             <div className="text-xs text-muted-foreground">days practiced</div>
           </div>
         </div>
 
         <div>
           <h3 className="mb-2 text-sm font-medium">Last 14 days</h3>
-          <div className="flex h-24 items-end gap-1" role="img" aria-label="Answers per day over the last 14 days">
+          <div className="flex h-28 items-end justify-between gap-1.5 rounded-xl bg-gradient-to-b from-transparent to-primary/5 px-2 pt-2" role="img" aria-label="Answers per day over the last 14 days">
             {insights.activity.map((day) => {
               const height = day.reviews === 0 ? 4 : Math.max(10, Math.round((day.reviews / peak) * 100));
               const label = new Date(`${day.date}T00:00:00Z`).toLocaleDateString(undefined, {
@@ -72,7 +72,7 @@ export function ProgressInsights({ userId }: { userId: string }) {
                 <div
                   key={day.date}
                   title={`${label}: ${day.reviews} answers, ${day.correct} correct`}
-                  className={cn("flex-1 rounded-sm", day.reviews === 0 ? "bg-muted" : "bg-primary/80")}
+                  className={cn("w-full max-w-5 flex-1 rounded-t-full rounded-b-[3px]", day.reviews === 0 ? "bg-muted" : "bg-gradient-to-t from-primary to-grad-2 shadow-[0_0_10px_hsl(var(--primary)/0.25)]")}
                   style={{ height: `${height}%` }}
                 />
               );

@@ -40,6 +40,20 @@ const toBody = (d: Draft) => ({
   variants: d.variants.split(/\s*,\s*/).map((v) => v.trim()).filter(Boolean),
 });
 
+const PRON_IGNORED = /[\s/.\[\]()|‖ˈˌːˑʰʲʷˠˤ\u0303\u0329\u032f\u0361\u035c\u02d0-]/g;
+/** Symbols in a pronunciation that are not in the language's sound inventory (longest inventory symbols are matched first). */
+function unknownSounds(pron: string, inventory: string[]): string[] {
+  const syms = [...inventory].sort((a, b) => b.length - a.length);
+  let rest = pron.replace(PRON_IGNORED, "");
+  const unknown: string[] = [];
+  while (rest) {
+    const hit = syms.find((x) => rest.startsWith(x));
+    if (hit) rest = rest.slice(hit.length);
+    else { const ch = [...rest][0]!; unknown.push(ch); rest = rest.slice(ch.length); }
+  }
+  return [...new Set(unknown)];
+}
+
 function EntryForm({ draft, onChange, onSubmit, onCancel, submitLabel, busy, font, existing, ipa }: {
   ipa?: string[];
   draft: Draft; onChange: (d: Draft) => void; onSubmit: () => void; onCancel?: () => void; submitLabel: string; busy: boolean; font?: string; existing?: Word;
@@ -63,6 +77,9 @@ function EntryForm({ draft, onChange, onSubmit, onCancel, submitLabel, busy, fon
           {POS_LIST.map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
       </div>
+      {ipa && ipa.length > 0 && unknownSounds(draft.pronunciation, ipa).length > 0 && (
+        <p className="text-xs text-muted-foreground">Not in this language’s sounds: {unknownSounds(draft.pronunciation, ipa).join(" ")}</p>
+      )}
       {ipa && ipa.length > 0 && (
         <div className="flex flex-wrap gap-1" aria-label="Insert a sound">
           {ipa.map((s) => (
